@@ -23,7 +23,7 @@ export default function FilmDialog({ film, onClose, onPlay, isSaved = false, onT
       <button type="button" className="detail-close" onClick={onClose} aria-label="Close film details" data-dialog-initial><X size={24} /></button>
       <div className={`detail-hero${image ? '' : ' detail-hero-empty'}`}>
         {image && <img src={image} alt="" />}
-        <div className="detail-hero-content"><span className="detail-overline"><b>Camick</b> FILMS</span><h2 id={titleId}>{title}</h2>
+        <div className="detail-hero-content"><span className="detail-overline"><b>CAMICK</b> FILMS</span><h2 id={titleId}>{title}</h2>
           <div className="detail-actions">
             <button className="detail-play" type="button" onClick={() => onPlay?.(film)}><Play size={21} fill="currentColor" />Play film</button>
             <button className="film-round detail-save" type="button" onClick={() => onToggleSaved?.(film.id)} aria-pressed={isSaved} aria-label={`${isSaved ? 'Remove' : 'Add'} ${title} ${isSaved ? 'from' : 'to'} My List`}>{isSaved ? <Check size={23} /> : <Plus size={23} />}</button>
@@ -33,7 +33,7 @@ export default function FilmDialog({ film, onClose, onPlay, isSaved = false, onT
       </div>
       <div className="detail-body">
         <div className="detail-summary">
-          <div><div className="detail-meta"><span className="detail-kind">{film.kind || (film.category === 'sports' ? 'Sports film' : 'Event film')}</span>{film.year && <span>{film.year}</span>}{film.runtime && <span>{film.runtime}</span>}</div><p className="detail-description">{film.description || 'A film by David Camick.'}</p>
+          <div><div className="detail-meta"><span className="detail-kind">{film.kind || (film.category === 'sports' ? 'Sports film' : 'Event film')}</span>{film.year && <span>{film.year}</span>}{film.runtime && <span>{film.runtime}</span>}</div><p className="detail-description">{film.description || 'A film by David CAMICK.'}</p>
             {film.href && <a className="detail-external" href={film.href} target="_blank" rel="noopener noreferrer">Watch on {film.platform || 'the original platform'}<ExternalLink size={15} /></a>}
           </div>
           <dl className="detail-credits"><div><dt>Client</dt><dd>{film.client || 'Independent project'}</dd></div>{film.credit && <div><dt>Credits</dt><dd>{film.credit}</dd></div>}{film.tags?.length > 0 && <div><dt>Category</dt><dd>{film.tags.join(' · ')}</dd></div>}</dl>

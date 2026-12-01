@@ -16,16 +16,16 @@ export const FILMS = CLIPS.map((clip) => ({
   platform: platformFor(clip.href),
   embedUrl: embedFor(clip.href),
   previewSrc: { 'two-checks': '/assets/events-lite.mp4', 'byx-rush': '/assets/events2-lite.mp4' }[clip.id],
-  credit: { 'bama-cinematic': 'Sequence, sound design & initial color by David Camick.', 'liam-mullins': 'Shot and edited by David Camick.' }[clip.id] || 'A film by David Camick.',
+  credit: { 'bama-cinematic': 'Sequence, sound design & initial color by David CAMICK.', 'liam-mullins': 'Shot and edited by David CAMICK.' }[clip.id] || 'A film by David CAMICK.',
 }));
 
 export const REEL = {
-  id: 'showreel', title: 'The 2025 Reel', client: 'David Camick', year: '2025',
-  runtime: '', description: 'Sports, events, and the moments in between. A year of David Camick films, in one cut.',
+  id: 'showreel', title: 'The 2025 Reel', client: 'David CAMICK', year: '2025',
+  runtime: '', description: 'Sports, events, and the moments in between. A year of David CAMICK films, in one cut.',
   href: CONTACT.reel, img: { sm: '/assets/hero-poster.jpg', lg: '/assets/hero-poster.jpg' },
   tags: ['SHOWREEL', 'SPORTS + EVENTS'], category: 'all', kind: 'Showreel',
   platform: 'Vimeo', embedUrl: 'https://player.vimeo.com/video/1068645245?h=3cbbac1d8f&title=0&byline=0&portrait=0',
-  previewSrc: '/assets/hero-desktop.mp4', credit: 'Films by David Camick.',
+  previewSrc: '/assets/hero-desktop.mp4', credit: 'Films by David CAMICK.',
 };
 
 export const ALL_FILMS = [...FILMS, REEL];

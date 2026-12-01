@@ -70,11 +70,11 @@ export default function FilmCard({ film, onOpen, onPlay, isSaved = false, onTogg
             sizes="(max-width: 600px) 76vw, (max-width: 1000px) 42vw, 28vw"
             alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} />
             : <span className="film-card-no-image" aria-hidden="true">CAMICK FILMS</span>}
-          <span className="film-card-wordmark" aria-hidden="true">Camick</span>
+          <span className="film-card-wordmark" aria-hidden="true">CAMICK</span>
           <span className={`film-card-title film-title-${film.id}`}>{title}</span>
           {film.year && <span className="film-card-year">{film.year}</span>}
         </button>
-        <div className="film-card-meta"><span>{film.client || 'David Camick'}</span><span>{film.kind || (film.category === 'sports' ? 'Sports' : 'Events')}</span></div>
+        <div className="film-card-meta"><span>{film.client || 'David CAMICK'}</span><span>{film.kind || (film.category === 'sports' ? 'Sports' : 'Events')}</span></div>
         <div className="film-card-controls">
           <button className="film-round film-round-play" type="button" onClick={() => action(onPlay)} aria-label={`Play ${title}`}><Play size={17} fill="currentColor" /></button>
           <button className={`film-round${isSaved ? ' film-round-saved' : ''}`} type="button" onClick={() => onToggleSaved?.(film.id)} aria-label={`${isSaved ? 'Remove' : 'Add'} ${title} ${isSaved ? 'from' : 'to'} My List`} aria-pressed={isSaved}>{isSaved ? <Check size={20} /> : <Plus size={20} />}</button>
@@ -84,7 +84,7 @@ export default function FilmCard({ film, onOpen, onPlay, isSaved = false, onTogg
       </div>
       {preview && createPortal(<aside className="film-preview" id={previewId} style={preview} aria-hidden="true">
         <div className="film-preview-heading"><strong>{title}</strong><span>{film.year}</span></div>
-        <p>{film.description || 'Explore this film by David Camick.'}</p>
+        <p>{film.description || 'Explore this film by David CAMICK.'}</p>
         <div className="film-preview-tags">{(film.tags || []).slice(0, 3).map((tag) => <span key={tag}>{tag}</span>)}</div>
       </aside>, document.body)}
     </article>

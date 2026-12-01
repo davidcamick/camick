@@ -1,16 +1,15 @@
-/* A single outlined wordmark, one light pass, and a quiet film-print dissolve.
-   The preview lab can freeze any frame with --camick-intro-play-state: paused
-   and a negative --camick-intro-offset. No external font is required. */
+/* CAMICK studio ident: full wordmark -> camera enters one existing stroke ->
+   dense red ribbon -> a full-height spectral curtain passing the camera.
+   --camick-intro-play-state / --camick-intro-offset support isolated frame QA. */
 .camick-opening {
-  --ident-crimson: #9E1B32;
   position: fixed;
   inset: 0;
   z-index: 10000;
   isolation: isolate;
   overflow: hidden;
   color: #fff;
-  background: #050505;
-  animation: camick-wordmark-exit 480ms cubic-bezier(.28, 0, .32, 1) calc(2260ms + var(--camick-intro-offset, 0ms)) both;
+  background: #000;
+  animation: camick-studio-exit 400ms cubic-bezier(.28, 0, .32, 1) calc(3670ms + var(--camick-intro-offset, 0ms)) both;
   animation-play-state: var(--camick-intro-play-state, running);
 }
 
@@ -34,13 +33,14 @@
 
 .camick-opening__word-stage {
   position: absolute;
+  z-index: 1;
   left: 50%;
-  top: 49%;
+  top: 50%;
   width: min(64vw, 730px);
   transform: translate(-50%, -50%);
-  animation: camick-wordmark-camera 2580ms cubic-bezier(.26, .04, .28, 1) var(--camick-intro-offset, 0ms) both;
+  transform-origin: 61.25% 50%;
+  animation: camick-studio-camera 2500ms cubic-bezier(.55, .03, .74, 1) var(--camick-intro-offset, 0ms) both;
   animation-play-state: var(--camick-intro-play-state, running);
-  will-change: transform;
 }
 
 .camick-opening__wordmark {
@@ -51,22 +51,68 @@
 }
 
 .camick-opening__letter-body {
-  animation: camick-wordmark-body 2240ms ease var(--camick-intro-offset, 0ms) both;
+  animation: camick-studio-word 1920ms ease var(--camick-intro-offset, 0ms) both;
   animation-play-state: var(--camick-intro-play-state, running);
 }
 
-.camick-opening__light-scan {
-  transform: translateX(-190px);
-  animation: camick-wordmark-scan 1220ms cubic-bezier(.2, .05, .2, 1) calc(110ms + var(--camick-intro-offset, 0ms)) both;
-  animation-play-state: var(--camick-intro-play-state, running);
-}
-
-.camick-opening__letter-strands {
+.camick-opening__stroke-ribbon {
   opacity: 0;
-  transform-box: view-box;
-  transform-origin: 50% 50%;
-  animation: camick-wordmark-strands 850ms cubic-bezier(.26, .02, .3, 1) calc(1740ms + var(--camick-intro-offset, 0ms)) both;
+  animation: camick-studio-ribbon 1500ms linear calc(1120ms + var(--camick-intro-offset, 0ms)) both;
   animation-play-state: var(--camick-intro-play-state, running);
+}
+
+.camick-opening__spectrum {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  animation: camick-studio-spectrum 1530ms linear calc(2140ms + var(--camick-intro-offset, 0ms)) both;
+  animation-play-state: var(--camick-intro-play-state, running);
+}
+
+.camick-opening__filament-plane {
+  position: absolute;
+  inset: -15% -20%;
+  transform-origin: 50% 50%;
+  transform: scaleX(.055);
+  animation: camick-studio-through 1530ms cubic-bezier(.35, .04, .55, 1) calc(2140ms + var(--camick-intro-offset, 0ms)) both;
+  animation-play-state: var(--camick-intro-play-state, running);
+  will-change: transform;
+}
+
+.camick-opening__filament {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--filament-left);
+  width: var(--filament-width);
+  min-width: .7px;
+  opacity: var(--filament-opacity);
+  background: linear-gradient(90deg, transparent 0%, var(--filament-color) 19%, var(--filament-color) 75%, transparent 100%);
+  box-shadow: 0 0 9px 1px var(--filament-color);
+}
+
+.camick-opening__filament::before {
+  content: '';
+  position: absolute;
+  inset: 0 -90%;
+  background: var(--filament-color);
+  filter: blur(9px);
+  opacity: .35;
+}
+
+.camick-opening__filament::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 32%;
+  width: 14%;
+  min-width: .7px;
+  background: var(--filament-core);
+  box-shadow: 0 0 3px var(--filament-core);
+  opacity: .95;
 }
 
 .camick-opening__skip {
@@ -83,7 +129,7 @@
   border: 1px solid #ffffff45;
   border-radius: 4px;
   color: #eee;
-  background: #0a0a0ac4;
+  background: #0a0a0ad9;
   font: 500 14px/1.2 Arial, sans-serif;
   cursor: pointer;
   transition: background 150ms ease, border-color 150ms ease;
@@ -101,51 +147,77 @@
 .camick-opening__skip:hover { background: #242424; border-color: #ffffffa0; }
 .camick-opening__skip:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
 
-@keyframes camick-wordmark-camera {
-  0% { transform: translate(-50%, -50%) scale(.965); }
-  66% { transform: translate(-50%, -50%) scale(1.015); }
-  100% { transform: translate(-50%, -50%) scale(1.075); }
+@keyframes camick-studio-camera {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.92); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(.985); }
+  48% { opacity: 1; transform: translate(-50%, -50%) scale(1.025); }
+  59% { transform: translate(-57%, -50%) scale(1.3, 1.5); }
+  75% { transform: translate(-61.25%, -50%) scale(2.9, 4.9); }
+  88% { transform: translate(-61.25%, -50%) scale(4.2, 8.5); }
+  100% { opacity: 1; transform: translate(-61.25%, -50%) scale(6.2, 12); }
 }
 
-@keyframes camick-wordmark-body {
-  0% { opacity: 0; }
-  19% { opacity: 1; }
-  77% { opacity: 1; }
-  87% { opacity: .78; }
+/* Tall phones need additional depth: keep the readable wordmark's proportions,
+   then let its stroke reach beyond both screen edges before the spectrum. */
+@keyframes camick-studio-camera-mobile {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.92); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(.985); }
+  48% { opacity: 1; transform: translate(-50%, -50%) scale(1.025); }
+  59% { transform: translate(-57%, -50%) scale(1.3, 1.5); }
+  75% { transform: translate(-61.25%, -50%) scale(2.9, 10); }
+  88% { transform: translate(-61.25%, -50%) scale(4.2, 18); }
+  100% { opacity: 1; transform: translate(-61.25%, -50%) scale(6.2, 24); }
+}
+
+@keyframes camick-studio-word {
+  0% { opacity: .5; }
+  17%, 72% { opacity: 1; }
+  86% { opacity: .65; }
   100% { opacity: 0; }
 }
 
-@keyframes camick-wordmark-scan {
-  0% { transform: translateX(-190px); opacity: 0; }
-  15% { opacity: .8; }
-  84% { opacity: .7; }
-  100% { transform: translateX(660px); opacity: 0; }
+@keyframes camick-studio-ribbon {
+  0% { opacity: 0; }
+  28% { opacity: 1; }
+  72% { opacity: 1; }
+  90% { opacity: .6; }
+  100% { opacity: 0; }
 }
 
-@keyframes camick-wordmark-strands {
-  0% { opacity: 0; transform: scaleY(1); }
-  23% { opacity: .78; transform: scaleY(1.12); }
-  56% { opacity: .54; transform: scaleY(2.8); }
-  100% { opacity: 0; transform: scaleY(6); }
+@keyframes camick-studio-spectrum {
+  0% { opacity: 0; }
+  9% { opacity: .2; }
+  23% { opacity: 1; }
+  79% { opacity: 1; }
+  91% { opacity: .62; }
+  100% { opacity: 0; }
 }
 
-@keyframes camick-wordmark-exit {
+@keyframes camick-studio-through {
+  0% { transform: scaleX(.055); }
+  14% { transform: scaleX(.085); }
+  38% { transform: scaleX(.5); }
+  57% { transform: scaleX(1.08); }
+  78% { transform: scaleX(1.7); }
+  100% { transform: scaleX(3.1); }
+}
+
+@keyframes camick-studio-exit {
   from { opacity: 1; }
   to { opacity: 0; }
 }
 
-.camick-opening--reduced {
-  animation: camick-wordmark-exit 140ms ease-out both;
-}
+.camick-opening--reduced { animation: camick-studio-exit 140ms ease-out both; }
 .camick-opening--reduced .camick-opening__picture { display: none; }
 
 @media (max-width: 600px) {
-  .camick-opening__word-stage { width: 82vw; max-width: 460px; }
+  .camick-opening__word-stage { width: 84vw; max-width: 460px; animation-name: camick-studio-camera-mobile; }
+  .camick-opening__filament-plane { left: -40%; right: -40%; }
   .camick-opening__skip { right: 20px; bottom: max(24px, env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .camick-opening { animation: camick-wordmark-exit 140ms ease-out both; }
+  .camick-opening { animation: camick-studio-exit 140ms ease-out both; }
   .camick-opening__picture { display: none; }
   .camick-opening__skip { transition: none; }
 }
