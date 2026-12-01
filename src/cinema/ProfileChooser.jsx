@@ -180,7 +180,7 @@ export default function ProfileChooser({ manageOnly = false, onClose }) {
   return (
     <div className={`profiles-screen ${manageOnly ? 'profiles-overlay' : ''}`} ref={rootRef} onKeyDown={handleKeys} role={manageOnly ? 'dialog' : 'main'} aria-modal={manageOnly ? true : undefined} aria-labelledby="profiles-title">
       <div className="profiles-topbar">
-        <span className="profiles-wordmark" aria-label="Camick">CAMICK</span>
+        <span className="profiles-wordmark" aria-label="Camick">Camick</span>
         {manageOnly ? <button type="button" className="profiles-close" onClick={onClose} aria-label="Close profile manager"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></button> : <span className="profiles-top-note">A portfolio by David Camick</span>}
       </div>
       <div className={`profiles-content ${editor ? 'profiles-content-editing' : ''}`}>

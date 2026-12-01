@@ -1,36 +1,19 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import './opening.css';
 
-// The band widths and spacing are deliberately irregular: this is a light print,
-// not an equalizer. The center begins in CAMICK red and opens into film color.
-const LIGHT_BANDS = [
-  [-46, 0.65, '#4973ff', 0.32, 85], [-42.5, 0.3, '#64caff', 0.48, 50],
-  [-39.5, 1.1, '#4444f2', 0.42, 25], [-35, 0.4, '#ab5dff', 0.7, 30],
-  [-32.5, 1.45, '#ed3aa5', 0.48, 0], [-29, 0.5, '#ff2e62', 0.8, 40],
-  [-26.5, 0.25, '#ffd9df', 0.75, 10], [-24, 1.8, '#f21d3c', 0.82, 0],
-  [-20.5, 0.5, '#e00830', 0.58, 20], [-18, 1.05, '#ff3f43', 0.88, 0],
-  [-14.8, 0.28, '#ffc2a5', 0.9, 5], [-12.8, 1.7, '#e90827', 0.86, 0],
-  [-9.4, 0.6, '#ff5b35', 0.8, 15], [-7.3, 0.25, '#ffd2a0', 0.85, 0],
-  [-5.5, 1.4, '#fc1834', 0.9, 0], [-2.5, 0.55, '#ff9b70', 0.95, 5],
-  [0, 0.45, '#ffd5b0', 0.8, 0], [2.2, 1.6, '#e91835', 0.9, 0],
-  [5.5, 0.4, '#ffb97c', 0.95, 10], [7.4, 1.15, '#f54c30', 0.78, 0],
-  [10.3, 0.3, '#ffb078', 0.9, 20], [12.5, 1.7, '#df1d45', 0.78, 0],
-  [16.2, 0.65, '#f73982', 0.7, 30], [18.5, 0.3, '#ffc8fa', 0.85, 10],
-  [20.5, 1.35, '#ad35d9', 0.7, 0], [24, 0.5, '#6348ee', 0.8, 20],
-  [26.4, 0.25, '#96a5ff', 0.95, 35], [28.2, 1.4, '#3648e4', 0.55, 0],
-  [32, 0.45, '#29b2d5', 0.85, 25], [34.5, 1.1, '#2757ca', 0.45, 10],
-  [38, 0.3, '#6bd8ed', 0.8, 40], [41, 1.3, '#3861ac', 0.35, 55],
-  [45, 0.45, '#7d6be5', 0.45, 70],
-];
+// Title-case Camick, outlined from the site's local Futura Heavy. Inline
+// geometry keeps the first frame crisp without waiting for a font download.
+const WORDMARK_PATH = 'M111.25 43.04Q102.90 35.57 94.11 32.10Q85.32 28.63 75.30 28.63Q54.73 28.63 42.52 40.94Q30.30 53.24 30.30 73.98Q30.30 94.29 41.64 106.19Q52.98 118.10 72.58 118.10Q83.74 118.10 93.32 114.37Q102.90 110.63 111.07 103.16L110.90 131.38Q102.11 136.56 92.48 139.11Q82.86 141.66 72.22 141.66Q41.46 141.66 21.73 122.54Q2.00 103.43 2.00 73.98Q2.00 44.63 21.78 25.55Q41.55 6.48 72.75 6.48Q83.21 6.48 92.97 8.68Q102.72 10.88 112.21 15.45ZM194.17 94.99Q194.17 83.39 188.33 76.62Q182.48 69.85 172.55 69.85Q162.36 69.85 156.51 76.58Q150.67 83.30 150.67 94.99Q150.67 106.68 156.42 113.18Q162.18 119.69 172.38 119.69Q182.75 119.69 188.46 113.18Q194.17 106.68 194.17 94.99ZM217.02 138.23L192.77 138.23L193.12 125.84Q188.02 134.01 180.86 137.83Q173.69 141.66 163.41 141.66Q146.27 141.66 135.77 128.91Q125.27 116.17 125.27 95.25Q125.27 73.46 135.59 61.28Q145.92 49.11 164.29 49.11Q173.87 49.11 181.12 53.42Q188.37 57.72 193.29 66.25L193.29 52.01L217.02 52.01ZM261.28 138.23L236.23 138.23L236.23 52.01L261.28 52.01L261.28 65.54Q267.43 57.02 274.42 53.06Q281.40 49.11 290.28 49.11Q301.00 49.11 307.73 53.50Q314.45 57.90 317.26 66.78Q323.24 57.99 330.84 53.55Q338.44 49.11 347.50 49.11Q356.64 49.11 363.01 52.49Q369.38 55.88 372.90 62.64Q374.74 66.34 375.53 70.99Q376.32 75.65 376.32 85.14L376.32 87.87L376.32 138.23L351.28 138.23L351.28 95.60Q351.28 79.87 348.07 74.69Q344.86 69.50 336.86 69.50Q327.19 69.50 322.84 76.71Q318.49 83.91 318.49 100.26L318.49 138.23L293.44 138.23L293.44 95.60Q293.44 80.40 290.46 75.04Q287.47 69.68 280.17 69.68Q270.24 69.68 265.76 76.93Q261.28 84.18 261.28 100.26ZM395.00 16.59Q395.00 10.61 399.31 6.31Q403.61 2.00 409.59 2.00Q415.65 2.00 420.00 6.26Q424.36 10.53 424.36 16.59Q424.36 22.65 420.00 26.96Q415.65 31.27 409.59 31.27Q403.61 31.27 399.31 26.87Q395.00 22.48 395.00 16.59ZM397.20 138.23L397.20 52.01L422.16 52.01L422.16 138.23ZM507.10 135.68Q502.01 138.76 496.38 140.21Q490.76 141.66 484.08 141.66Q463.69 141.66 450.85 128.69Q438.02 115.73 438.02 94.99Q438.02 74.69 450.94 61.90Q463.86 49.11 484.43 49.11Q491.28 49.11 496.73 50.43Q502.18 51.75 507.10 54.56L506.93 79.70Q502.97 75.65 497.79 73.46Q492.60 71.26 486.80 71.26Q476.25 71.26 469.93 77.72Q463.60 84.18 463.60 94.81Q463.60 105.71 470.06 112.17Q476.52 118.63 487.50 118.63Q493.57 118.63 498.27 116.43Q502.97 114.24 506.93 109.58ZM522.00 2.00L547.05 2.00L547.05 90.15L579.04 52.01L609.10 52.01L574.38 90.15L612.53 138.23L581.59 138.23L547.05 92.53L547.05 138.23L522.00 138.23Z';
 
 const FULL_DURATION = 2780;
 const REDUCED_DURATION = 180;
 
 /**
- * Original CAMICK ident. The owner decides when to mount it (session/replay).
+ * A wordmark-only Camick ident. The owner decides when to mount it (session/replay).
  * This component never creates sound, persistent state, or a network request.
  */
 export default function OpeningSequence({ onComplete }) {
+  const identId = `camick-opening-${useId().replace(/:/g, '')}`;
   const callbackRef = useRef(onComplete);
   const completedRef = useRef(false);
   const skipRef = useRef(null);
@@ -97,53 +80,48 @@ export default function OpeningSequence({ onComplete }) {
       aria-label="Opening sequence"
       onKeyDown={handleKeyDown}
     >
-      <span className="camick-opening__sr" role="status">CAMICK</span>
+      <span className="camick-opening__sr" role="status">Camick</span>
       <div className="camick-opening__picture" aria-hidden="true">
-        <div className="camick-opening__halo" />
-        <div className="camick-opening__mark-stage">
-          <svg className="camick-opening__mark" viewBox="0 0 240 300" fill="none" focusable="false">
+        <div className="camick-opening__word-stage">
+          <svg className="camick-opening__wordmark" viewBox="0 0 614.53 143.66" fill="none" focusable="false">
             <defs>
-              <linearGradient id="camick-ident-face" x1="38" y1="35" x2="212" y2="265" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#ff314a" />
-                <stop offset="0.47" stopColor="#e61630" />
-                <stop offset="1" stopColor="#a8001c" />
+              <path id={`${identId}-letters`} d={WORDMARK_PATH} />
+              <clipPath id={`${identId}-letter-clip`}>
+                <use href={`#${identId}-letters`} />
+              </clipPath>
+              <linearGradient id={`${identId}-scan`} x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#e9a9b6" stopOpacity="0" />
+                <stop offset="0.43" stopColor="#d36a80" stopOpacity="0.35" />
+                <stop offset="0.52" stopColor="#f5d4dc" stopOpacity="0.88" />
+                <stop offset="0.59" stopColor="#d36a80" stopOpacity="0.38" />
+                <stop offset="1" stopColor="#e9a9b6" stopOpacity="0" />
               </linearGradient>
-              <linearGradient id="camick-ident-fold" x1="42" y1="35" x2="92" y2="264" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#9b0019" />
-                <stop offset="0.5" stopColor="#fe3b51" />
-                <stop offset="1" stopColor="#c80025" />
+              <linearGradient id={`${identId}-filament`} x1="0" y1="0" x2="0" y2="144" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#9E1B32" stopOpacity="0.25" />
+                <stop offset="0.28" stopColor="#9E1B32" />
+                <stop offset="0.56" stopColor="#cf7184" />
+                <stop offset="0.8" stopColor="#9E1B32" />
+                <stop offset="1" stopColor="#9E1B32" stopOpacity="0.2" />
               </linearGradient>
-              <linearGradient id="camick-ident-edge" x1="36" y1="36" x2="208" y2="88" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#ff7280" />
-                <stop offset="1" stopColor="#f42a44" />
-              </linearGradient>
+              <pattern id={`${identId}-filament-pattern`} width="18" height="144" patternUnits="userSpaceOnUse">
+                <rect x="2" width="1.25" height="144" fill="white" />
+                <rect x="9" width="0.4" height="144" fill="white" opacity="0.48" />
+              </pattern>
+              <mask id={`${identId}-filament-mask`} x="0" y="0" width="615" height="144" maskUnits="userSpaceOnUse">
+                <rect width="615" height="144" fill={`url(#${identId}-filament-pattern)`} />
+              </mask>
             </defs>
-            {/* A folded, open-sided C. No borrowed streaming-service mark. */}
-            <path d="M80 34H209V84H99L88 95V205L99 216H209V266H80L35 221V79L80 34Z" fill="url(#camick-ident-face)" />
-            <path d="M35 79L80 34L88 95V205L80 266L35 221V79Z" fill="url(#camick-ident-fold)" />
-            <path d="M80 34H209V39H82L41 81V219L80 260V266L35 221V79L80 34Z" fill="url(#camick-ident-edge)" opacity="0.8" />
-            <path d="M88 95L99 84H209V90H102L94 98V202L102 210H209V216H99L88 205V95Z" fill="#760016" opacity="0.8" />
+            <g className="camick-opening__letter-body">
+              <use href={`#${identId}-letters`} fill="#9E1B32" />
+              <g clipPath={`url(#${identId}-letter-clip)`}>
+                <rect className="camick-opening__light-scan" width="180" height="144" fill={`url(#${identId}-scan)`} />
+              </g>
+            </g>
+            <g className="camick-opening__letter-strands">
+              <use href={`#${identId}-letters`} fill={`url(#${identId}-filament)`} mask={`url(#${identId}-filament-mask)`} />
+            </g>
           </svg>
-          <span className="camick-opening__wordmark">CAMICK</span>
         </div>
-        <div className="camick-opening__aperture">
-          <div className="camick-opening__bands">
-            {LIGHT_BANDS.map(([position, width, color, opacity, delay], index) => (
-              <i
-                key={index}
-                className="camick-opening__band"
-                style={{
-                  '--band-x': `${position}%`,
-                  '--band-width': `${width}%`,
-                  '--band-color': color,
-                  '--band-opacity': opacity,
-                  '--band-delay': `${delay}ms`,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-        <div className="camick-opening__vignette" />
       </div>
       <button ref={skipRef} className="camick-opening__skip" type="button" onClick={finish}>
         Skip intro<span aria-hidden="true">Esc</span>

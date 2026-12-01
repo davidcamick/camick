@@ -16,7 +16,7 @@ The production build creates root-relative assets, nine clean-route entry points
 
 ## Experience
 
-- Original CAMICK opening with colored light ribbons, Skip, Escape, reduced-motion handling, and replay.
+- Title-case Camick wordmark in Alabama crimson (#9E1B32), with an outlined SVG opening, a single light sweep, letter-derived strands, Skip, Escape, reduced-motion handling, and replay.
 - Local viewer profiles, editable avatars and browsing taste, per-profile My List and recent-film history, and playback preferences.
 - Featured-film previews, sport/nightlife collections, keyboard-accessible film cards, search, details, and embedded playback with original-platform alternatives.
 - Client credits, event coverage, contact, resume, showreel, and bio-links routes.

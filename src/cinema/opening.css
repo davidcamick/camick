@@ -1,12 +1,8 @@
-@font-face {
-  font-family: 'Camick Ident';
-  src: url('/assets/fonts/futura-heavy.ttf') format('truetype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
+/* A single outlined wordmark, one light pass, and a quiet film-print dissolve.
+   The preview lab can freeze any frame with --camick-intro-play-state: paused
+   and a negative --camick-intro-offset. No external font is required. */
 .camick-opening {
+  --ident-crimson: #9E1B32;
   position: fixed;
   inset: 0;
   z-index: 10000;
@@ -14,7 +10,8 @@
   overflow: hidden;
   color: #fff;
   background: #050505;
-  animation: camick-ident-exit 380ms ease-in 2360ms both;
+  animation: camick-wordmark-exit 480ms cubic-bezier(.28, 0, .32, 1) calc(2260ms + var(--camick-intro-offset, 0ms)) both;
+  animation-play-state: var(--camick-intro-play-state, running);
 }
 
 .camick-opening__sr {
@@ -29,94 +26,47 @@
   border: 0;
 }
 
-.camick-opening__picture,
-.camick-opening__halo,
-.camick-opening__aperture,
-.camick-opening__vignette {
+.camick-opening__picture {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-.camick-opening__picture { perspective: 900px; }
-
-.camick-opening__halo {
-  background: radial-gradient(ellipse 25% 35% at 50% 48%, #ba09251f, transparent 90%);
-  animation: camick-ident-halo 2300ms ease-in-out both;
-}
-
-.camick-opening__mark-stage {
+.camick-opening__word-stage {
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: clamp(145px, 17vw, 240px);
-  transform: translate(-50%, -55%);
-  transform-style: preserve-3d;
-  animation: camick-ident-stage 2020ms cubic-bezier(.24, .02, .22, 1) both;
-}
-
-.camick-opening__mark {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  filter: drop-shadow(0 0 22px #e1182426);
-  animation: camick-ident-material 1750ms ease-in-out both;
+  top: 49%;
+  width: min(64vw, 730px);
+  transform: translate(-50%, -50%);
+  animation: camick-wordmark-camera 2580ms cubic-bezier(.26, .04, .28, 1) var(--camick-intro-offset, 0ms) both;
+  animation-play-state: var(--camick-intro-play-state, running);
+  will-change: transform;
 }
 
 .camick-opening__wordmark {
   display: block;
-  margin-top: 12px;
-  padding-left: .34em;
-  font-family: 'Camick Ident', Futura, Arial, sans-serif;
-  font-size: clamp(17px, 1.55vw, 24px);
-  font-weight: 700;
-  line-height: 1;
-  text-align: center;
-  letter-spacing: .34em;
-  color: #f6f0f1;
-  animation: camick-ident-name 1420ms ease both;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
-.camick-opening__aperture {
-  overflow: hidden;
+.camick-opening__letter-body {
+  animation: camick-wordmark-body 2240ms ease var(--camick-intro-offset, 0ms) both;
+  animation-play-state: var(--camick-intro-play-state, running);
+}
+
+.camick-opening__light-scan {
+  transform: translateX(-190px);
+  animation: camick-wordmark-scan 1220ms cubic-bezier(.2, .05, .2, 1) calc(110ms + var(--camick-intro-offset, 0ms)) both;
+  animation-play-state: var(--camick-intro-play-state, running);
+}
+
+.camick-opening__letter-strands {
   opacity: 0;
-  animation: camick-ident-aperture 1410ms ease-out 1020ms both;
-}
-
-.camick-opening__bands {
-  position: absolute;
-  inset: -20% -12%;
+  transform-box: view-box;
   transform-origin: 50% 50%;
-  transform: scaleX(.1);
-  animation: camick-ident-spread 1500ms cubic-bezier(.36, .04, .22, .98) 1020ms both;
-}
-
-.camick-opening__band {
-  position: absolute;
-  left: calc(50% + var(--band-x));
-  top: -10%;
-  height: 120%;
-  width: var(--band-width);
-  min-width: 1px;
-  opacity: var(--band-opacity);
-  background: linear-gradient(90deg, transparent, var(--band-color) 21%, var(--band-color) 54%, transparent);
-  box-shadow: 0 0 20px 3px color-mix(in srgb, var(--band-color) 40%, transparent);
-  transform-origin: center;
-  transform: scaleY(.02);
-  animation: camick-ident-light 1320ms cubic-bezier(.21, .03, .16, 1) calc(1040ms + var(--band-delay)) both;
-}
-
-.camick-opening__band:nth-child(3n) {
-  filter: blur(2px);
-  opacity: calc(var(--band-opacity) * .65);
-}
-
-.camick-opening__band:nth-child(5n) { top: -30%; height: 160%; }
-
-.camick-opening__vignette {
-  z-index: 2;
-  background: radial-gradient(ellipse 83% 86% at 50% 50%, transparent 18%, #05050530 57%, #050505e8 100%);
+  animation: camick-wordmark-strands 850ms cubic-bezier(.26, .02, .3, 1) calc(1740ms + var(--camick-intro-offset, 0ms)) both;
+  animation-play-state: var(--camick-intro-play-state, running);
 }
 
 .camick-opening__skip {
@@ -130,9 +80,9 @@
   gap: 18px;
   min-height: 44px;
   padding: 10px 14px 10px 18px;
-  border: 1px solid #ffffff54;
+  border: 1px solid #ffffff45;
   border-radius: 4px;
-  color: #fff;
+  color: #eee;
   background: #0a0a0ac4;
   font: 500 14px/1.2 Arial, sans-serif;
   cursor: pointer;
@@ -142,80 +92,60 @@
 .camick-opening__skip span {
   display: block;
   padding: 3px 5px;
-  border: 1px solid #ffffff42;
+  border: 1px solid #ffffff30;
   border-radius: 2px;
-  color: #c9c9c9;
+  color: #aaa;
   font-size: 12px;
 }
 
 .camick-opening__skip:hover { background: #242424; border-color: #ffffffa0; }
 .camick-opening__skip:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
 
-@keyframes camick-ident-stage {
-  0% { opacity: 0; transform: translate(-50%, -55%) scale(.78) rotateY(-13deg); }
-  15% { opacity: 1; }
-  43% { opacity: 1; transform: translate(-50%, -55%) scale(1) rotateY(0); }
-  56% { opacity: 1; transform: translate(-50%, -55%) scale(1.045) rotateY(0); }
-  78% { opacity: .15; transform: translate(-50%, -55%) scale(1.6) rotateY(-7deg); }
-  100% { opacity: 0; transform: translate(-50%, -55%) scale(2.7) rotateY(-10deg); }
+@keyframes camick-wordmark-camera {
+  0% { transform: translate(-50%, -50%) scale(.965); }
+  66% { transform: translate(-50%, -50%) scale(1.015); }
+  100% { transform: translate(-50%, -50%) scale(1.075); }
 }
 
-@keyframes camick-ident-material {
-  0%, 15% { filter: drop-shadow(0 0 4px #e1182420); }
-  62% { filter: drop-shadow(0 0 26px #f6234638); }
-  100% { filter: drop-shadow(0 0 50px #f6234600); }
-}
-
-@keyframes camick-ident-name {
-  0%, 17% { opacity: 0; transform: translateY(5px); }
-  42%, 70% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(0); }
-}
-
-@keyframes camick-ident-halo {
-  0% { opacity: 0; transform: scale(.7); }
-  48% { opacity: 1; transform: scale(1); }
-  76% { opacity: .8; transform: scale(2); }
-  100% { opacity: 0; transform: scale(3); }
-}
-
-@keyframes camick-ident-aperture {
+@keyframes camick-wordmark-body {
   0% { opacity: 0; }
-  15% { opacity: .82; }
-  48%, 72% { opacity: 1; }
+  19% { opacity: 1; }
+  77% { opacity: 1; }
+  87% { opacity: .78; }
   100% { opacity: 0; }
 }
 
-@keyframes camick-ident-spread {
-  0% { transform: scaleX(.045); }
-  25% { transform: scaleX(.16); }
-  64% { transform: scaleX(.74); }
-  100% { transform: scaleX(1.45); }
+@keyframes camick-wordmark-scan {
+  0% { transform: translateX(-190px); opacity: 0; }
+  15% { opacity: .8; }
+  84% { opacity: .7; }
+  100% { transform: translateX(660px); opacity: 0; }
 }
 
-@keyframes camick-ident-light {
-  0% { transform: scaleY(.035); }
-  32% { transform: scaleY(.7); }
-  62%, 100% { transform: scaleY(1.2); }
+@keyframes camick-wordmark-strands {
+  0% { opacity: 0; transform: scaleY(1); }
+  23% { opacity: .78; transform: scaleY(1.12); }
+  56% { opacity: .54; transform: scaleY(2.8); }
+  100% { opacity: 0; transform: scaleY(6); }
 }
 
-@keyframes camick-ident-exit {
+@keyframes camick-wordmark-exit {
   from { opacity: 1; }
   to { opacity: 0; }
 }
 
-.camick-opening--reduced { animation: camick-ident-exit 140ms ease-out both; }
+.camick-opening--reduced {
+  animation: camick-wordmark-exit 140ms ease-out both;
+}
 .camick-opening--reduced .camick-opening__picture { display: none; }
 
 @media (max-width: 600px) {
-  .camick-opening__mark-stage { width: 158px; }
-  .camick-opening__wordmark { font-size: 18px; }
-  .camick-opening__bands { left: -60%; right: -60%; }
+  .camick-opening__word-stage { width: 82vw; max-width: 460px; }
   .camick-opening__skip { right: 20px; bottom: max(24px, env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .camick-opening { animation: camick-ident-exit 140ms ease-out both; }
+  .camick-opening { animation: camick-wordmark-exit 140ms ease-out both; }
   .camick-opening__picture { display: none; }
   .camick-opening__skip { transition: none; }
 }

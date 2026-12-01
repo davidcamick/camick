@@ -70,7 +70,7 @@ export default function FilmCard({ film, onOpen, onPlay, isSaved = false, onTogg
             sizes="(max-width: 600px) 76vw, (max-width: 1000px) 42vw, 28vw"
             alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} />
             : <span className="film-card-no-image" aria-hidden="true">CAMICK FILMS</span>}
-          <span className="film-card-wordmark" aria-hidden="true">C</span>
+          <span className="film-card-wordmark" aria-hidden="true">Camick</span>
           <span className={`film-card-title film-title-${film.id}`}>{title}</span>
           {film.year && <span className="film-card-year">{film.year}</span>}
         </button>
