@@ -1,6 +1,4 @@
-/* CAMICK studio ident: full wordmark -> camera enters one existing stroke ->
-   dense red ribbon -> a full-height spectral curtain passing the camera.
-   --camick-intro-play-state / --camick-intro-offset support isolated frame QA. */
+/* All optical effects and camera motion are baked into one 60fps video. */
 .camick-opening {
   position: fixed;
   inset: 0;
@@ -9,9 +7,10 @@
   overflow: hidden;
   color: #fff;
   background: #000;
-  animation: camick-studio-exit 400ms cubic-bezier(.28, 0, .32, 1) calc(3670ms + var(--camick-intro-offset, 0ms)) both;
-  animation-play-state: var(--camick-intro-play-state, running);
+  opacity: 1;
+  transition: opacity 180ms ease-out;
 }
+.camick-opening--exiting { opacity: 0; }
 
 .camick-opening__sr {
   position: absolute;
@@ -25,94 +24,24 @@
   border: 0;
 }
 
-.camick-opening__picture {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.camick-opening__word-stage {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  top: 50%;
-  width: min(64vw, 730px);
-  transform: translate(-50%, -50%);
-  transform-origin: 61.25% 50%;
-  animation: camick-studio-camera 2500ms cubic-bezier(.55, .03, .74, 1) var(--camick-intro-offset, 0ms) both;
-  animation-play-state: var(--camick-intro-play-state, running);
-}
-
-.camick-opening__wordmark {
+.camick-opening__picture { position: absolute; inset: 0; pointer-events: none; }
+.camick-opening__video {
   display: block;
   width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.camick-opening__letter-body {
-  animation: camick-studio-word 1920ms ease var(--camick-intro-offset, 0ms) both;
-  animation-play-state: var(--camick-intro-play-state, running);
-}
-
-.camick-opening__stroke-ribbon {
+  height: 100%;
+  object-fit: cover;
+  background: #000;
   opacity: 0;
-  animation: camick-studio-ribbon 1500ms linear calc(1120ms + var(--camick-intro-offset, 0ms)) both;
-  animation-play-state: var(--camick-intro-play-state, running);
 }
-
-.camick-opening__spectrum {
+.camick-opening__video.is-playing { opacity: 1; }
+.camick-opening__fallback {
   position: absolute;
-  z-index: 2;
   inset: 0;
-  overflow: hidden;
-  opacity: 0;
-  animation: camick-studio-spectrum 1530ms linear calc(2140ms + var(--camick-intro-offset, 0ms)) both;
-  animation-play-state: var(--camick-intro-play-state, running);
-}
-
-.camick-opening__filament-plane {
-  position: absolute;
-  inset: -15% -20%;
-  transform-origin: 50% 50%;
-  transform: scaleX(.055);
-  animation: camick-studio-through 1530ms cubic-bezier(.35, .04, .55, 1) calc(2140ms + var(--camick-intro-offset, 0ms)) both;
-  animation-play-state: var(--camick-intro-play-state, running);
-  will-change: transform;
-}
-
-.camick-opening__filament {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--filament-left);
-  width: var(--filament-width);
-  min-width: .7px;
-  opacity: var(--filament-opacity);
-  background: linear-gradient(90deg, transparent 0%, var(--filament-color) 19%, var(--filament-color) 75%, transparent 100%);
-  box-shadow: 0 0 9px 1px var(--filament-color);
-}
-
-.camick-opening__filament::before {
-  content: '';
-  position: absolute;
-  inset: 0 -90%;
-  background: var(--filament-color);
-  filter: blur(9px);
-  opacity: .35;
-}
-
-.camick-opening__filament::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 32%;
-  width: 14%;
-  min-width: .7px;
-  background: var(--filament-core);
-  box-shadow: 0 0 3px var(--filament-core);
-  opacity: .95;
+  display: grid;
+  place-items: center;
+  color: #9E1B32;
+  font: 900 clamp(42px, 10vw, 140px)/1 CamickHeavy, Arial, sans-serif;
+  letter-spacing: -.04em;
 }
 
 .camick-opening__skip {
@@ -134,7 +63,6 @@
   cursor: pointer;
   transition: background 150ms ease, border-color 150ms ease;
 }
-
 .camick-opening__skip span {
   display: block;
   padding: 3px 5px;
@@ -143,81 +71,18 @@
   color: #aaa;
   font-size: 12px;
 }
-
 .camick-opening__skip:hover { background: #242424; border-color: #ffffffa0; }
 .camick-opening__skip:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
 
-@keyframes camick-studio-camera {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(.92); }
-  12% { opacity: 1; transform: translate(-50%, -50%) scale(.985); }
-  48% { opacity: 1; transform: translate(-50%, -50%) scale(1.025); }
-  59% { transform: translate(-57%, -50%) scale(1.3, 1.5); }
-  75% { transform: translate(-61.25%, -50%) scale(2.9, 4.9); }
-  88% { transform: translate(-61.25%, -50%) scale(4.2, 8.5); }
-  100% { opacity: 1; transform: translate(-61.25%, -50%) scale(6.2, 12); }
+/* Both renders keep the title inside a safe crop. Very unusual displays keep
+   the entire frame instead of sacrificing readable letters to fill the screen. */
+@media (max-aspect-ratio: 2/5), (min-aspect-ratio: 5/2) {
+  .camick-opening__video { object-fit: contain; }
 }
-
-/* Tall phones need additional depth: keep the readable wordmark's proportions,
-   then let its stroke reach beyond both screen edges before the spectrum. */
-@keyframes camick-studio-camera-mobile {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(.92); }
-  12% { opacity: 1; transform: translate(-50%, -50%) scale(.985); }
-  48% { opacity: 1; transform: translate(-50%, -50%) scale(1.025); }
-  59% { transform: translate(-57%, -50%) scale(1.3, 1.5); }
-  75% { transform: translate(-61.25%, -50%) scale(2.9, 10); }
-  88% { transform: translate(-61.25%, -50%) scale(4.2, 18); }
-  100% { opacity: 1; transform: translate(-61.25%, -50%) scale(6.2, 24); }
-}
-
-@keyframes camick-studio-word {
-  0% { opacity: .5; }
-  17%, 72% { opacity: 1; }
-  86% { opacity: .65; }
-  100% { opacity: 0; }
-}
-
-@keyframes camick-studio-ribbon {
-  0% { opacity: 0; }
-  28% { opacity: 1; }
-  72% { opacity: 1; }
-  90% { opacity: .6; }
-  100% { opacity: 0; }
-}
-
-@keyframes camick-studio-spectrum {
-  0% { opacity: 0; }
-  9% { opacity: .2; }
-  23% { opacity: 1; }
-  79% { opacity: 1; }
-  91% { opacity: .62; }
-  100% { opacity: 0; }
-}
-
-@keyframes camick-studio-through {
-  0% { transform: scaleX(.055); }
-  14% { transform: scaleX(.085); }
-  38% { transform: scaleX(.5); }
-  57% { transform: scaleX(1.08); }
-  78% { transform: scaleX(1.7); }
-  100% { transform: scaleX(3.1); }
-}
-
-@keyframes camick-studio-exit {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-.camick-opening--reduced { animation: camick-studio-exit 140ms ease-out both; }
-.camick-opening--reduced .camick-opening__picture { display: none; }
-
 @media (max-width: 600px) {
-  .camick-opening__word-stage { width: 84vw; max-width: 460px; animation-name: camick-studio-camera-mobile; }
-  .camick-opening__filament-plane { left: -40%; right: -40%; }
   .camick-opening__skip { right: 20px; bottom: max(24px, env(safe-area-inset-bottom)); }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .camick-opening { animation: camick-studio-exit 140ms ease-out both; }
+  .camick-opening, .camick-opening__skip { transition: none; }
   .camick-opening__picture { display: none; }
-  .camick-opening__skip { transition: none; }
 }

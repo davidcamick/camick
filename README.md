@@ -16,7 +16,7 @@ The production build creates root-relative assets, nine clean-route entry points
 
 ## Experience
 
-- All-caps CAMICK wordmark in Alabama crimson (#9E1B32), with a cinematic push through the lettering into full-height spectral light bands, Skip, Escape, reduced-motion handling, and replay.
+- All-caps CAMICK wordmark in Alabama crimson (#9E1B32), with a pre-rendered 60 fps opening video, separate landscape and portrait compositions, Skip, Escape, reduced-motion handling, and replay.
 - Local viewer profiles, editable avatars and browsing taste, per-profile My List and recent-film history, and playback preferences.
 - Featured-film previews, sport/nightlife collections, keyboard-accessible film cards, search, details, and embedded playback with original-platform alternatives.
 - Client credits, event coverage, contact, resume, showreel, and bio-links routes.
@@ -32,4 +32,6 @@ Project years, the 2025 reel, and the 2026 resume keep their true dates. The 202
 
 Full films use their existing Instagram, Google Drive, or Vimeo sources. A host may require sign-in or restrict embedding, so each player provides a direct original link. Recent history records opened films, not fabricated watch percentages or playback positions.
 
-Automated tests cover profile isolation, persistence, malformed storage, profile management, playback history bounds, and production-route generation. Browser checks cover the chooser, saved lists, profile switching, search, details, and provider embed loading.
+Automated tests cover profile isolation, persistence, malformed storage, profile management, playback history bounds, production-route generation, and intro playback failure/cleanup paths. Browser checks cover the chooser, saved lists, profile switching, search, details, and provider embed loading.
+
+The opening uses one H.264 video at a time. The home-page background preview waits until the opening finishes. The video media clock controls completion; load failures and sustained stalls release the page. See `scripts/intro/README.md` for the reproducible Blender render and encoding workflow.
