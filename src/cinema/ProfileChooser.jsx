@@ -1,0 +1,208 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useProfiles } from './ProfileContext';
+import { MAX_PROFILES, PROFILE_AVATARS } from './profileStore.mjs';
+import './profiles.css';
+
+const AVATAR_NAMES = { crimson: 'Crimson', indigo: 'Indigo', gold: 'Gold', mint: 'Mint', rose: 'Rose' };
+const TASTES = [
+  { value: 'all', label: 'A little of everything' },
+  { value: 'nightlife', label: 'After hours' },
+  { value: 'sports', label: 'Gameday' },
+];
+
+/** Original geometric faces, shared by the chooser and the app's profile menu. */
+export function ProfileAvatar({ avatar = 'crimson', name, className = '' }) {
+  const safeAvatar = PROFILE_AVATARS.includes(avatar) ? avatar : 'crimson';
+  return (
+    <span className={`avatar-face avatar-${safeAvatar} ${className}`} role={name ? 'img' : undefined} aria-label={name ? `${name} profile` : undefined} aria-hidden={name ? undefined : true}>
+      <svg viewBox="0 0 160 160" fill="none" aria-hidden="true">
+        <path className="avatar-light" d="M-10 123 174-13v70L20 175z" />
+        {safeAvatar === 'indigo' ? <>
+          <path d="M34 60h37v23H34zM89 60h37v23H89z" stroke="currentColor" strokeWidth="8" strokeLinejoin="round" />
+          <path d="M72 67h17" stroke="currentColor" strokeWidth="7" />
+        </> : safeAvatar === 'gold' ? <>
+          <path d="m36 65 12-7 12 7M100 65l12-7 12 7" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+        </> : safeAvatar === 'rose' ? <>
+          <circle cx="49" cy="67" r="7" fill="currentColor" />
+          <path d="m99 67 15-3 10 3" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
+        </> : <>
+          <circle cx="48" cy="66" r="7" fill="currentColor" />
+          <circle cx="112" cy="66" r="7" fill="currentColor" />
+        </>}
+        <path d={safeAvatar === 'mint' ? 'M49 105c18 10 43 9 62-8' : 'M47 100c18 24 48 24 66 0'} stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
+      </svg>
+    </span>
+  );
+}
+
+function ProfileEditor({ profile, onDone, onCancel }) {
+  const { profiles, addProfile, updateProfile, deleteProfile } = useProfiles();
+  const [name, setName] = useState(profile?.name || '');
+  const [avatar, setAvatar] = useState(profile?.avatar || PROFILE_AVATARS[profiles.length % PROFILE_AVATARS.length]);
+  const [taste, setTaste] = useState(profile?.taste || 'all');
+  const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const nameRef = useRef(null);
+
+  useEffect(() => {
+    nameRef.current?.focus();
+  }, []);
+
+  function save(event) {
+    event.preventDefault();
+    try {
+      if (profile) updateProfile(profile.id, { name, avatar, taste });
+      else addProfile({ name, avatar, taste });
+      onDone();
+    } catch (problem) {
+      setError(problem.message);
+    }
+  }
+
+  function remove() {
+    try {
+      deleteProfile(profile.id);
+      onDone();
+    } catch (problem) {
+      setError(problem.message);
+    }
+  }
+
+  return (
+    <div className="profiles-editor">
+      <p className="profiles-overline">Make it yours</p>
+      <h1 id="profiles-title">{profile ? 'Edit profile' : 'Add a profile'}</h1>
+      <p className="profiles-description">Your own picks. Your own place to start.</p>
+      <form className="profiles-form" onSubmit={save}>
+        <div className="profiles-form-top">
+          <ProfileAvatar avatar={avatar} />
+          <div className="profiles-field">
+            <label htmlFor="profile-name">Profile name</label>
+            <input id="profile-name" ref={nameRef} value={name} onChange={(event) => { setName(event.target.value); setError(''); }} placeholder="Your name" maxLength={24} autoComplete="off" required aria-describedby="profile-name-help" />
+            <p id="profile-name-help">Up to 24 characters.</p>
+          </div>
+        </div>
+        <fieldset className="profiles-avatar-picker">
+          <legend>Choose a face</legend>
+          <div className="profiles-avatar-options">
+            {PROFILE_AVATARS.map((option) => (
+              <button key={option} type="button" className={`profiles-avatar-option ${avatar === option ? 'is-selected' : ''}`} onClick={() => setAvatar(option)} aria-pressed={avatar === option} aria-label={`${AVATAR_NAMES[option]} avatar`}>
+                <ProfileAvatar avatar={option} />
+                {avatar === option && <span className="profiles-avatar-check" aria-hidden="true">✓</span>}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="profiles-taste-picker">
+          <legend>What are you here for?</legend>
+          <p>This sets your first view. Every film is still yours to explore.</p>
+          <div className="profiles-taste-options">
+            {TASTES.map((option) => (
+              <label key={option.value} className={taste === option.value ? 'is-selected' : ''}>
+                <input type="radio" name="profile-taste" value={option.value} checked={taste === option.value} onChange={() => setTaste(option.value)} />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {error && <p className="profiles-error" role="alert">{error}</p>}
+        <div className="profiles-form-actions">
+          <button className="profiles-button profiles-button-primary" type="submit">Save profile</button>
+          <button className="profiles-button" type="button" onClick={onCancel}>Cancel</button>
+          {profile && profiles.length > 1 && <button className="profiles-delete" type="button" onClick={() => setConfirmDelete(true)}>Delete profile</button>}
+        </div>
+        {confirmDelete && <div className="profiles-delete-confirm" role="alert">
+          <p>Delete “{profile.name}” and its saved list from this device?</p>
+          <div><button type="button" className="profiles-button profiles-button-danger" onClick={remove}>Delete profile</button><button type="button" className="profiles-button" onClick={() => setConfirmDelete(false)}>Keep profile</button></div>
+        </div>}
+      </form>
+    </div>
+  );
+}
+
+export default function ProfileChooser({ manageOnly = false, onClose }) {
+  const { profiles, selectProfile, storageAvailable } = useProfiles();
+  const [managing, setManaging] = useState(manageOnly);
+  const [editor, setEditor] = useState(null);
+  const rootRef = useRef(null);
+  const titleRef = useRef(null);
+  const previousFocus = useRef(null);
+
+  useEffect(() => {
+    previousFocus.current = document.activeElement;
+    if (!editor) titleRef.current?.focus();
+    return () => {
+      if (manageOnly && previousFocus.current?.isConnected) previousFocus.current.focus();
+    };
+  }, [manageOnly]);
+
+  useEffect(() => {
+    if (!manageOnly) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [manageOnly]);
+
+  // Another open tab may remove the profile currently being edited.
+  useEffect(() => {
+    if (editor?.id && !profiles.some((profile) => profile.id === editor.id)) {
+      setEditor(null);
+      requestAnimationFrame(() => titleRef.current?.focus());
+    }
+  }, [profiles, editor]);
+
+  function handleKeys(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (editor) { finishEdit(); return; }
+      if (manageOnly) onClose?.();
+      else if (managing) setManaging(false);
+    }
+    if (!manageOnly || event.key !== 'Tab') return;
+    const elements = [...rootRef.current.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]')].filter((element) => element.getClientRects().length > 0);
+    const first = elements[0];
+    const last = elements[elements.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === titleRef.current)) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
+
+  function finishEdit() {
+    setEditor(null);
+    requestAnimationFrame(() => titleRef.current?.focus());
+  }
+
+  return (
+    <div className={`profiles-screen ${manageOnly ? 'profiles-overlay' : ''}`} ref={rootRef} onKeyDown={handleKeys} role={manageOnly ? 'dialog' : 'main'} aria-modal={manageOnly ? true : undefined} aria-labelledby="profiles-title">
+      <div className="profiles-topbar">
+        <span className="profiles-wordmark" aria-label="Camick">CAMICK</span>
+        {manageOnly ? <button type="button" className="profiles-close" onClick={onClose} aria-label="Close profile manager"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></button> : <span className="profiles-top-note">A portfolio by David Camick</span>}
+      </div>
+      <div className={`profiles-content ${editor ? 'profiles-content-editing' : ''}`}>
+        {editor ? <ProfileEditor key={editor.id || 'new'} profile={editor.id ? editor : null} onDone={finishEdit} onCancel={finishEdit} /> : <>
+          <p className="profiles-overline">A different kind of watchlist.</p>
+          <h1 id="profiles-title" ref={titleRef} tabIndex={-1}>{managing ? 'Make yourself at home.' : "Who's watching?"}</h1>
+          <p className="profiles-description">{managing ? 'A few familiar faces. Make one your own.' : 'Pick your mood. Find your next favorite film.'}</p>
+          <div className="profiles-grid">
+            {profiles.map((profile) => <button key={profile.id} className={`profiles-profile ${managing ? 'is-managing' : ''}`} type="button" onClick={() => managing ? setEditor(profile) : selectProfile(profile.id)} aria-label={managing ? `Edit ${profile.name} profile` : `Watch as ${profile.name}`}>
+              <span className="profiles-avatar-wrap"><ProfileAvatar avatar={profile.avatar} />{managing && <span className="profiles-edit-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 15 10-10 4 4L9 19l-5 1 1-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m13 7 4 4" stroke="currentColor" strokeWidth="1.8" /></svg></span>}</span>
+              <span className="profiles-name">{profile.name}</span>
+              <span className="profiles-taste-label">{profile.taste === 'nightlife' ? 'Nightlife & music' : profile.taste === 'sports' ? 'Sports & gameday' : 'The whole collection'}</span>
+            </button>)}
+            {profiles.length < MAX_PROFILES && <button className="profiles-profile profiles-add" type="button" onClick={() => setEditor({})}><span className="profiles-add-face"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 10v28M10 24h28" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></span><span className="profiles-name">Add profile</span><span className="profiles-taste-label">Make it yours</span></button>}
+          </div>
+          <div className="profiles-chooser-actions">
+            <button className={`profiles-button ${managing ? 'profiles-button-primary' : ''}`} type="button" onClick={() => managing && manageOnly ? onClose?.() : setManaging(!managing)}>{managing ? 'Done' : 'Manage profiles'}</button>
+            {!managing && <button className="profiles-skip" type="button" onClick={() => selectProfile(profiles[0].id)}>Just browsing? Jump in.</button>}
+          </div>
+        </>}
+      </div>
+      <div className="profiles-privacy"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="3" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.25" /><path d="M7 17h6M10 13v4" stroke="currentColor" strokeWidth="1.25" /></svg><p>{storageAvailable ? 'Profiles and lists stay on this device.' : 'Browser storage is unavailable. Changes last for this visit.'}</p></div>
+    </div>
+  );
+}

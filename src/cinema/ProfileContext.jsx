@@ -1,0 +1,99 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  PROFILE_STORAGE_KEY,
+  createProfileId,
+  parseProfileState,
+  readProfileState,
+  reduceProfileState,
+  writeProfileState,
+} from './profileStore.mjs';
+
+const ProfileContext = createContext(null);
+
+function getStorage() {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function ProfileProvider({ children }) {
+  const [storage] = useState(getStorage);
+  const [initial] = useState(() => readProfileState(storage));
+  const [state, setState] = useState(initial.state);
+  const [storageAvailable, setStorageAvailable] = useState(initial.storageAvailable);
+  const stateRef = useRef(state);
+
+  // Persist a sanitized initial state, repairing invalid JSON without losing the session.
+  useEffect(() => {
+    setStorageAvailable(writeProfileState(storage, stateRef.current));
+  }, [storage]);
+
+  // Keep another open portfolio tab in sync without causing write/event loops.
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.storageArea !== storage || (event.key !== PROFILE_STORAGE_KEY && event.key !== null)) return;
+      const next = parseProfileState(event.newValue);
+      stateRef.current = next;
+      setState(next);
+      setStorageAvailable(true);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [storage]);
+
+  const dispatch = useCallback((action) => {
+    const next = reduceProfileState(stateRef.current, action);
+    if (next === stateRef.current) return;
+    stateRef.current = next;
+    setState(next);
+    setStorageAvailable(writeProfileState(storage, next));
+  }, [storage]);
+
+  const selectProfile = useCallback((id) => dispatch({ type: 'select', id }), [dispatch]);
+  const switchProfile = useCallback(() => dispatch({ type: 'switch' }), [dispatch]);
+  const addProfile = useCallback((profile) => {
+    const id = createProfileId();
+    dispatch({ type: 'add', id, profile });
+    return id;
+  }, [dispatch]);
+  const updateProfile = useCallback((id, changes) => dispatch({ type: 'update', id, changes }), [dispatch]);
+  const deleteProfile = useCallback((id) => dispatch({ type: 'delete', id }), [dispatch]);
+  const toggleSaved = useCallback((filmId) => dispatch({ type: 'toggleSaved', filmId }), [dispatch]);
+  const markPlayed = useCallback((filmId) => dispatch({ type: 'played', filmId }), [dispatch]);
+  const setSettings = useCallback((updates) => dispatch({ type: 'settings', updates }), [dispatch]);
+
+  const activeProfile = state.profiles.find((profile) => profile.id === state.activeProfileId) || null;
+  const savedFilmIds = activeProfile?.savedIds || [];
+  const recentFilmIds = activeProfile?.recentlyPlayedIds || [];
+  const isSaved = useCallback((filmId) => Boolean(activeProfile?.savedIds.includes(filmId)), [activeProfile]);
+
+  const value = useMemo(() => ({
+    profiles: state.profiles,
+    activeProfile,
+    selectProfile,
+    switchProfile,
+    addProfile,
+    updateProfile,
+    deleteProfile,
+    toggleSaved,
+    isSaved,
+    markPlayed,
+    savedFilmIds,
+    recentFilmIds,
+    settings: state.settings,
+    setSettings,
+    storageAvailable,
+  }), [state.profiles, state.settings, activeProfile, selectProfile, switchProfile, addProfile, updateProfile, deleteProfile, toggleSaved, isSaved, markPlayed, savedFilmIds, recentFilmIds, setSettings, storageAvailable]);
+
+  return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
+}
+
+export function useProfiles() {
+  const value = useContext(ProfileContext);
+  if (!value) throw new Error('useProfiles must be used inside ProfileProvider.');
+  return value;
+}
+
+export default ProfileProvider;

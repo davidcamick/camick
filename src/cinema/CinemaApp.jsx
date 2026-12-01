@@ -1,0 +1,157 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Search, X, Play, Info, ChevronDown, Check, Pause, Plus, Mail, Phone, Instagram, FileText, Film, Settings, Users, RotateCcw, CheckCheck } from 'lucide-react';
+import { CONTACT, COVERAGE, INCLUDED, EXTRAS } from '../data/site';
+import { ALL_FILMS, FILMS, FEATURED, REEL, SPORTS_FILMS, NIGHTLIFE_FILMS, CLIENT_CREDITS, filmById, filmsByIds, searchFilms } from './library';
+import { useProfiles } from './ProfileContext';
+import ProfileChooser, { ProfileAvatar } from './ProfileChooser';
+import OpeningSequence from './OpeningSequence';
+import FilmCard from './FilmCard';
+import FilmRow from './FilmRow';
+import FilmDialog from './FilmDialog';
+import PlayerDialog from './PlayerDialog';
+import useDialogFocus from './useDialogFocus';
+import './cinema.css';
+
+const INTRO_KEY = 'camick.cinema.intro.v1';
+function openingNeeded() { try { return sessionStorage.getItem(INTRO_KEY) !== 'seen'; } catch { return true; } }
+
+function AmbientPreview({ film, enabled }) {
+  const ref = useRef(null);
+  const [loaded, setLoaded] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [permitted, setPermitted] = useState(false);
+  useEffect(() => {
+    setLoaded(false); setPaused(false);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const connection = navigator.connection;
+    const canPlay = enabled && !motion.matches && !connection?.saveData && !/(^|-)2g$/.test(connection?.effectiveType || '');
+    setPermitted(canPlay);
+    const onMotion = () => setPermitted(enabled && !motion.matches && !connection?.saveData);
+    motion.addEventListener?.('change', onMotion);
+    return () => motion.removeEventListener?.('change', onMotion);
+  }, [enabled, film.id]);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    if (paused || !permitted) video.pause();
+    else { let active = true; video.play().catch(() => { if (active) setPaused(true); }); return () => { active = false; video.pause(); }; }
+  }, [paused, permitted, film.id]);
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) ref.current?.pause();
+      else if (permitted && !paused) ref.current?.play().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [paused, permitted]);
+  return <><div className="billboard-art"><img src={film.img.lg} alt="" fetchPriority="high" />{permitted && film.previewSrc && <video key={film.id} ref={ref} src={film.previewSrc} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" onCanPlay={() => setLoaded(true)} onError={() => setLoaded(false)} style={{ opacity: loaded ? 1 : 0 }} />}</div>{permitted && film.previewSrc && <button className="preview-control" onClick={() => setPaused((v) => !v)} aria-label={paused ? 'Play background preview' : 'Pause background preview'}>{paused ? <Play size={18} /> : <Pause size={18} />}<span>Preview</span></button>}</>;
+}
+
+function Billboard({ film, onPlay, onOpen, autoplay, onFeatured, profileTaste }) {
+  return <section className={`billboard billboard-${film.id}`} aria-labelledby="featured-title">
+    <AmbientPreview key={film.id} film={film} enabled={autoplay} />
+    <div className="billboard-shade" />
+    <div className="billboard-content" key={film.id}>
+      <p className="original-label"><span aria-hidden="true">C</span> FILMS BY DAVID CAMICK</p>
+      <h1 id="featured-title" className="feature-title">{film.id === 'two-checks' ? <>FRIDAY<br />NIGHTS<span>.</span></> : film.id === 'byx-rush' ? <>RUSH<br /><span className="title-outline">2026</span></> : film.id === 'showreel' ? <>THE<br />REEL<span>.</span></> : film.title.toUpperCase()}</h1>
+      <div className="feature-meta"><span className="feature-category">{film.kind}</span><span>{film.year}</span>{film.runtime && <span>{film.runtime}</span>}<span>{film.client}</span></div>
+      <p className="feature-description">{film.id === 'two-checks' ? 'The lights. The drop. The night you wish you could play back. Now you can.' : film.description}</p>
+      <div className="feature-actions"><button className="cinema-button cinema-button-light" onClick={() => onPlay(film)}><Play size={23} fill="currentColor" />Play film</button><button className="cinema-button cinema-button-glass" onClick={() => onOpen(film)}><Info size={23} />More info</button></div>
+      <div className="hero-tagline">{profileTaste === 'sports' ? 'EVERY FRAME. EVERY FEELING.' : 'BIG MOMENTS. SMALL HOURS.'}</div>
+    </div>
+    <div className="feature-picker" aria-label="Choose featured film">{FEATURED.map((item, index) => <button key={item.id} className={item.id === film.id ? 'active' : ''} onClick={() => onFeatured(item.id)} aria-label={`Feature ${item.title}`} aria-pressed={item.id === film.id}><span /><span className="sr-only">{index + 1}</span></button>)}</div>
+    <div className="billboard-edition">THE CAMICK COLLECTION<span>2027 EDITION</span></div>
+  </section>;
+}
+
+function Credits({ onExplore }) {
+  return <section className="credits-section" aria-labelledby="credits-heading"><div className="section-heading"><div><p className="section-eyebrow">GOOD COMPANY. GREAT STORIES.</p><h2 id="credits-heading">A few names in the credits.</h2></div><Link to="/about">Meet the filmmaker</Link></div><div className="credits-grid">{CLIENT_CREDITS.map((client) => <button className="credit-card" key={client.id} onClick={() => onExplore(client)} aria-label={`About work with ${client.name}`}><img src={client.image} alt="" loading="lazy" /><div className="credit-gradient" /><div className="credit-label"><span>{client.name}</span><small>{client.role}</small></div></button>)}</div></section>;
+}
+
+function AboutPage({ onPlay }) {
+  return <main className="editorial-page"><section className="about-hero"><div className="about-copy"><p className="original-label"><span>C</span> BEHIND THE CAMERA</p><h1>Every good film<br />starts with<br /><em>a feeling.</em></h1><p className="about-lede">I'm David Camick. I make films that put you back in the moment.</p><p>Alabama gamedays. Artists on stage. The best nights of the year. I shoot sports and events, then build the cut around the energy that made them matter.</p><div className="about-actions"><button className="cinema-button cinema-button-light" onClick={() => onPlay(REEL)}><Play size={20} fill="currentColor" />Watch my reel</button><a className="cinema-button cinema-button-glass" href={CONTACT.resumePdf} target="_blank" rel="noopener noreferrer"><FileText size={20} />2026 resume</a></div></div><div className="about-portrait"><img src="/assets/other assets/hero-me.jpg" alt="David Camick on location" /><span>CAMERA / EDIT / SOUND / COLOR</span></div></section><div className="about-details"><div><span>BASED IN</span><strong>{CONTACT.base}</strong></div><div><span>ON THE ROAD</span><strong>Travel available</strong></div><div><span>IN THE EDIT</span><strong>Premiere Pro / After Effects / Blender</strong></div></div><ContactBanner /></main>;
+}
+
+function ContactBanner() { return <section className="contact-banner"><div><p className="section-eyebrow">YOUR STORY COULD BE NEXT.</p><h2>Let's make<br />something worth watching.</h2></div><Link className="cinema-button cinema-button-red" to="/contact">Start a project</Link></section>; }
+
+function ContactPage() {
+  return <main className="contact-page"><p className="original-label"><span>C</span> THE NEXT FEATURE</p><h1>What are<br />we making?</h1><p className="contact-lede">A game. A show. A night worth keeping.<br />Tell me what you have in mind.</p><div className="contact-options"><a href={`mailto:${CONTACT.email}`}><Mail /><div><span>Email me</span><strong>{CONTACT.email}</strong></div></a><a href={`tel:${CONTACT.phone}`}><Phone /><div><span>Call or text</span><strong>{CONTACT.phoneLabel}</strong></div></a><a href={CONTACT.instagram} target="_blank" rel="noopener noreferrer"><Instagram /><div><span>Find me on Instagram</span><strong>{CONTACT.instagramHandle}</strong></div></a></div><div className="contact-note">Based in {CONTACT.base}. Available for travel.</div></main>;
+}
+
+function EventCoverage() {
+  return <section className="event-coverage"><div className="section-heading"><div><p className="section-eyebrow">FROM FIRST TRACK TO LAST CALL</p><h2>Whatever the night holds.</h2></div><Link className="cinema-button cinema-button-red" to="/contact">Book coverage</Link></div><div className="coverage-grid">{COVERAGE.map((item) => <div key={item.name}><h3>{item.name}</h3><p>{item.blurb}</p></div>)}</div><div className="coverage-details"><div><h3>Every project includes</h3><ul>{INCLUDED.map((item) => <li key={item}><Check size={16} />{item}</li>)}</ul></div><div><h3>Make it yours</h3><ul>{EXTRAS.map((item) => <li key={item}><Plus size={16} />{item}</li>)}</ul></div></div></section>;
+}
+
+function Footer() { return <footer className="cinema-footer"><Link className="wordmark" to="/">CAMICK</Link><div><Link to="/about">About David</Link><Link to="/events">Event coverage</Link><Link to="/resume">Resume</Link><Link to="/contact">Contact</Link><a href={CONTACT.instagram} target="_blank" rel="noopener noreferrer">Instagram</a></div><p>Independent films. Real moments.<br /><span>© {new Date().getFullYear()} David Camick · Portfolio edition 2027</span></p></footer>; }
+
+export default function CinemaApp() {
+  const { activeProfile, switchProfile, isSaved, toggleSaved, markPlayed, savedFilmIds, recentFilmIds, settings, setSettings, storageAvailable } = useProfiles();
+  const [opening, setOpening] = useState(() => settings.intro !== false && openingNeeded());
+  const [managing, setManaging] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [playing, setPlaying] = useState(null);
+  const [clientDetail, setClientDetail] = useState(null);
+  const [toast, setToast] = useState('');
+  const [featuredId, setFeaturedId] = useState(null);
+  const [scrolled, setScrolled] = useState(false);
+  const searchRef = useRef(null);
+  const menuRef = useRef(null);
+  const toastTimer = useRef(null);
+  const location = useLocation(); const navigate = useNavigate();
+  const page = location.pathname.replace(/\/+$/, '') || '/';
+  const query = new URLSearchParams(location.search).get('q') || '';
+  const category = page === '/sports' ? 'sports' : page === '/events' ? 'nightlife' : null;
+  const featured = filmById(featuredId) || (category === 'sports' || (!category && activeProfile?.taste === 'sports') ? filmById('revenge') : filmById('two-checks'));
+  const saved = filmsByIds(savedFilmIds); const recent = filmsByIds(recentFilmIds);
+  const searchResults = useMemo(() => searchFilms(query), [query]);
+  const finishOpening = () => { setOpening(false); try { sessionStorage.setItem(INTRO_KEY, 'seen'); } catch {} };
+
+  useEffect(() => { const handle = () => setScrolled(window.scrollY > 30); handle(); window.addEventListener('scroll', handle, { passive: true }); return () => window.removeEventListener('scroll', handle); }, []);
+  useEffect(() => { setMenu(false); setFeaturedId(null); setDetail(null); setPlaying(null); setClientDetail(null); window.scrollTo({ top: 0, behavior: 'instant' }); }, [page, activeProfile?.id]);
+  useEffect(() => { setManaging(false); setPlaying(null); setSearchOpen(false); setToast(''); clearTimeout(toastTimer.current); }, [activeProfile?.id]);
+  useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
+  useEffect(() => { const onKey = (event) => { if (event.key === '/' && activeProfile && !opening && !clientDetail && !/INPUT|TEXTAREA|SELECT/.test(event.target.tagName) && !detail && !playing && !managing) { event.preventDefault(); setSearchOpen(true); } if (event.key === 'Escape') { setMenu(false); setSearchOpen(false); } }; document.addEventListener('keydown', onKey); return () => document.removeEventListener('keydown', onKey); }, [detail, playing, managing, clientDetail, activeProfile, opening]);
+  useEffect(() => { if (!menu) return; const outside = (event) => { if (!menuRef.current?.contains(event.target)) setMenu(false); }; document.addEventListener('pointerdown', outside); return () => document.removeEventListener('pointerdown', outside); }, [menu]);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  useEffect(() => { const titles = { '/about': 'Behind the Camera', '/resume': 'Resume', '/contact': 'Contact', '/events': 'Nightlife Films', '/sports': 'Sports Films', '/my-list': 'My List', '/search': 'Search Films', '/video': 'The 2025 Reel' }; document.title = `${titles[page] || 'Films by David Camick'} — CAMICK`; }, [page]);
+
+  const announce = (message) => { setToast(message); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 3000); };
+  const save = (id) => { const wasSaved = isSaved(id); toggleSaved(id); announce(`${wasSaved ? 'Removed from' : 'Added to'} ${activeProfile?.name || 'your'}${activeProfile ? "'s" : ''} list.`); };
+  const play = (film) => { markPlayed(film.id); setPlaying(film); };
+  const rowProps = { onOpen: setDetail, onPlay: play, savedIds: savedFilmIds, onToggleSaved: save };
+  const handleSearch = (value) => navigate(`/search${value ? `?q=${encodeURIComponent(value)}` : ''}`, { replace: page === '/search' });
+  const isBrowse = ['/', '/sports', '/events'].includes(page);
+
+  const openingLayer = opening ? <OpeningSequence onComplete={finishOpening} /> : null;
+  if (!activeProfile) return <><div inert={opening ? '' : undefined} aria-hidden={opening || undefined}><ProfileChooser /></div>{openingLayer}</>;
+  return <><div className="cinema-app" inert={opening ? '' : undefined} aria-hidden={opening || undefined}>
+    <a className="cinema-skip" href="#main-content">Skip to content</a>
+    <header className={`cinema-header ${scrolled || !isBrowse ? 'solid' : ''}`}><Link className="wordmark" to="/" aria-label="Camick home">CAMICK</Link><nav className="primary-nav" aria-label="Browse films">{[['/', 'Home'], ['/sports', 'Sports'], ['/events', 'Nightlife'], ['/my-list', 'My List']].map(([to, title]) => <Link key={to} to={to} aria-current={page === to ? 'page' : undefined}>{title}{to === '/my-list' && saved.length > 0 && <span className="list-count">{saved.length}</span>}</Link>)}</nav><div className="header-actions"><div className={`search-control ${searchOpen || page === '/search' ? 'expanded' : ''}`}><button aria-label={searchOpen ? 'Close search' : 'Search films'} onClick={() => setSearchOpen((value) => !value)}><Search size={21} /></button>{(searchOpen || page === '/search') && <><input ref={searchRef} aria-label="Search titles, clients, genres" placeholder="Titles, clients, genres" value={query} onChange={(event) => handleSearch(event.target.value)} />{query && <button onClick={() => handleSearch('')} aria-label="Clear search"><X size={16} /></button>}</>}</div><Link to="/contact" className="header-contact">Work with me</Link><div className="profile-menu-wrap" ref={menuRef}><button className="profile-trigger" onClick={() => setMenu((value) => !value)} aria-expanded={menu} aria-controls="profile-menu" aria-label={`Profile: ${activeProfile.name}`}><ProfileAvatar avatar={activeProfile.avatar} name={activeProfile.name} className="header-avatar" /><ChevronDown size={14} /></button>{menu && <div className="profile-menu" id="profile-menu"><div className="profile-menu-identity"><ProfileAvatar avatar={activeProfile.avatar} name={activeProfile.name} /><div><strong>{activeProfile.name}</strong><span>Your viewing space</span></div></div><button onClick={() => { setMenu(false); setManaging(true); }}><Settings size={17} />Manage profiles</button><button onClick={() => { setMenu(false); switchProfile(); }}><Users size={17} />Switch profile</button><Link to="/about"><Film size={17} />Behind the camera</Link><div className="menu-divider" /><label><span>Autoplay previews</span><input type="checkbox" checked={settings.autoplay !== false} onChange={(event) => setSettings({ autoplay: event.target.checked })} /></label><label><span>Opening animation</span><input type="checkbox" checked={settings.intro !== false} onChange={(event) => setSettings({ intro: event.target.checked })} /></label><button onClick={() => { setMenu(false); setOpening(true); }}><RotateCcw size={17} />Replay opening</button><p>{storageAvailable ? 'Profiles and lists stay on this device.' : 'Browser storage is unavailable. This session still works.'}</p></div>}</div></div></header>
+
+    {isBrowse && <main id="main-content"><Billboard film={featured} onPlay={play} onOpen={setDetail} autoplay={settings.autoplay !== false} onFeatured={setFeaturedId} profileTaste={activeProfile.taste} /><div className="browse-content"><div className="welcome-line"><span>{category ? (category === 'sports' ? 'THE SPORTS COLLECTION' : 'THE AFTER-HOURS COLLECTION') : `A GOOD NIGHT IN, ${activeProfile.name.toUpperCase()}.`}</span><Link to="/video"><Play size={13} fill="currentColor" />The 2025 reel</Link></div>{!category && recent.length > 0 && <FilmRow title="Worth another look" subtitle="Your recently opened films" films={recent} {...rowProps} />}{category ? <FilmRow title={category === 'sports' ? 'Under the stadium lights' : 'After dark. On repeat.'} subtitle={category === 'sports' ? 'All the intensity, frame by frame.' : 'Rush films, club nights, and everything in between.'} films={category === 'sports' ? SPORTS_FILMS : NIGHTLIFE_FILMS} {...rowProps} /> : <><FilmRow title={activeProfile.taste === 'sports' ? 'Every game has a story' : 'After dark. On repeat.'} subtitle={activeProfile.taste === 'sports' ? 'The moments beyond the scoreboard.' : 'For nights you wish you could play back.'} films={activeProfile.taste === 'sports' ? SPORTS_FILMS : NIGHTLIFE_FILMS} {...rowProps} /><FilmRow title="Start with these" subtitle="A curated first look at the collection" films={[filmById('two-checks'), filmById('revenge'), filmById('neon')]} ranked {...rowProps} /><FilmRow title={activeProfile.taste === 'sports' ? 'When the sun goes down' : 'Under the stadium lights'} films={activeProfile.taste === 'sports' ? NIGHTLIFE_FILMS : SPORTS_FILMS} {...rowProps} />{saved.length > 0 && <FilmRow title="On your list" subtitle={`Saved for ${activeProfile.name}`} films={saved} {...rowProps} />}</>}{category === 'nightlife' && <EventCoverage />}<Credits onExplore={setClientDetail} /><section className="reel-feature"><img src="/assets/hero-poster.jpg" alt="A frame from David Camick's showreel" loading="lazy" /><div><p className="original-label"><span>C</span> A YEAR IN ONE CUT</p><h2>The 2025 Reel.</h2><p>Sports. Events. The moments in between.<br />Get the full picture.</p><button className="cinema-button cinema-button-light" onClick={() => play(REEL)}><Play size={20} fill="currentColor" />Watch the reel</button></div></section><ContactBanner /></div></main>}
+
+    {page === '/my-list' && <main id="main-content" className="library-page"><p className="section-eyebrow">SAVED FOR {activeProfile.name.toUpperCase()}</p><h1>My List<span>{saved.length} {saved.length === 1 ? 'film' : 'films'}</span></h1>{saved.length ? <div className="film-grid">{saved.map((film) => <FilmCard key={film.id} film={film} onOpen={setDetail} onPlay={play} isSaved={isSaved(film.id)} onToggleSaved={save} />)}</div> : <div className="empty-library"><Plus size={44} strokeWidth={1} /><h2>Save a little something<br />for later.</h2><p>Tap the plus on any film to make it part of your collection.</p><Link className="cinema-button cinema-button-light" to="/">Find your next film</Link></div>}</main>}
+    {page === '/search' && <main id="main-content" className="library-page"><p className="section-eyebrow">FIND YOUR NEXT WATCH</p><h1>{query ? <>Results for “{query}”</> : 'Explore the collection'}</h1><p className="search-caption">{query ? `${searchResults.length} ${searchResults.length === 1 ? 'film' : 'films'} found` : 'Search by film, client, year, or genre.'}</p>{searchResults.length ? <div className="film-grid">{searchResults.map((film) => <FilmCard key={film.id} film={film} onOpen={setDetail} onPlay={play} isSaved={isSaved(film.id)} onToggleSaved={save} />)}</div> : <div className="empty-library"><Search size={40} /><h2>No films found.</h2><p>Try “Alabama,” “nightlife,” or “2026.”</p><button className="cinema-button cinema-button-light" onClick={() => handleSearch('')}>Show all films</button></div>}</main>}
+    {['/about', '/resume'].includes(page) && <div id="main-content"><AboutPage onPlay={play} /></div>}
+    {page === '/contact' && <div id="main-content"><ContactPage /></div>}
+    {page === '/video' && <main className="reel-page" id="main-content"><p className="original-label"><span>C</span> THE FULL PICTURE</p><h1>The 2025 Reel.</h1><p>Sports, events, and everything in between.</p><button className="reel-poster" onClick={() => play(REEL)} aria-label="Play the 2025 reel"><img src={REEL.img.lg} alt="David Camick showreel" /><span><Play fill="currentColor" size={32} /></span></button><div className="reel-page-actions"><button className="cinema-button cinema-button-light" onClick={() => play(REEL)}><Play size={20} fill="currentColor" />Play reel</button><button className="cinema-button cinema-button-glass" onClick={() => save(REEL.id)}>{isSaved(REEL.id) ? <Check /> : <Plus />}{isSaved(REEL.id) ? 'On My List' : 'My List'}</button></div></main>}
+    {page === '/links' && <main id="main-content" className="link-page"><img src="/assets/other assets/hero-me.jpg" alt="David Camick" /><h1>David Camick</h1><p>Films for the feeling.</p>{[['/', 'Explore my films'], ['/events', 'Book event coverage'], ['/video', 'The 2025 reel'], ['/resume', 'Resume'], ['/contact', 'Get in touch']].map(([to, label]) => <Link to={to} key={to}>{label}</Link>)}<a href="https://camstem.org" target="_blank" rel="noopener noreferrer">CamStem</a></main>}
+    {!['/', '/sports', '/events', '/about', '/resume', '/contact', '/video', '/links', '/my-list', '/search'].includes(page) && <main id="main-content" className="not-found"><h1>This title isn't in the collection.</h1><Link className="cinema-button cinema-button-light" to="/">Back to browsing</Link></main>}
+    <Footer />
+    {detail && <FilmDialog film={detail} onClose={() => setDetail(null)} onPlay={play} isSaved={isSaved(detail.id)} onToggleSaved={save} related={FILMS.filter((film) => film.category === detail.category && film.id !== detail.id)} onOpen={setDetail} />}
+    {playing && <PlayerDialog film={playing} onClose={() => setPlaying(null)} />}
+    {managing && <ProfileChooser manageOnly onClose={() => setManaging(false)} />}
+    {clientDetail && <ClientModal client={clientDetail} onClose={() => setClientDetail(null)} onPlay={play} onOpen={(film) => { setClientDetail(null); setDetail(film); }} />}
+    <div className={`cinema-toast ${toast ? 'visible' : ''}`} role="status" aria-live="polite">{toast && <><CheckCheck size={18} />{toast}</>}</div>
+  </div>{openingLayer}</>;
+}
+
+function ClientModal({ client, onClose, onOpen }) {
+  const closeRef = useRef(null); const panelRef = useRef(null);
+  useDialogFocus(panelRef, onClose);
+  const films = FILMS.filter((film) => client.id === 'alabama' ? film.client.includes('Alabama') : client.id === 'byx' ? film.client === 'Beta Upsilon Chi' : false);
+  return <div className="client-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section ref={panelRef} className="client-dialog" role="dialog" aria-modal="true" aria-labelledby="client-title"><button ref={closeRef} data-dialog-initial className="modal-close" onClick={onClose} aria-label="Close client details"><X /></button><img src={client.image} alt={client.name} /><div><p className="section-eyebrow">IN THE CREDITS</p><h2 id="client-title">{client.name}</h2><p>{client.role}</p>{films.length ? <div className="client-film-links">{films.map((film) => <button key={film.id} onClick={() => onOpen(film)}><Play size={16} />{film.title}</button>)}</div> : <p className="client-note">For more from this collaboration, get in touch.</p>}<Link className="cinema-button cinema-button-light" to="/contact" onClick={onClose}>Talk about a project</Link></div></section></div>;
+}
