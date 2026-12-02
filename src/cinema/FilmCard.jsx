@@ -66,7 +66,7 @@ export default function FilmCard({ film, onOpen, onPlay, isSaved = false, onTogg
       <div className="film-card-body">
         <button className="film-card-art" type="button" onClick={() => action(onOpen)} aria-label={`More about ${title}`}>
           {film.img?.sm && !imageFailed ? <img src={film.img.sm}
-            srcSet={film.img.lg ? `${film.img.sm} 640w, ${film.img.lg} 1280w` : undefined}
+            srcSet={film.img.lg ? `${film.img.sm} 640w, ${film.img.lg} ${film.sourceDriveId ? 1600 : 1280}w` : undefined}
             sizes="(max-width: 600px) 76vw, (max-width: 1000px) 42vw, 28vw"
             alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} />
             : <span className="film-card-no-image" aria-hidden="true">CAMICK FILMS</span>}

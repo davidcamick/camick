@@ -1,0 +1,72 @@
+.profile-welcome {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #09070bc4;
+  -webkit-backdrop-filter: blur(15px) saturate(.65);
+  backdrop-filter: blur(15px) saturate(.65);
+  animation: profile-welcome-backdrop 420ms ease-out both;
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.profile-welcome * { box-sizing: border-box; }
+.profile-welcome-card {
+  position: relative;
+  width: min(100%, 560px);
+  margin: auto;
+  padding: 44px 48px 32px;
+  border: 1px solid #ffffff1c;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% -10%, #49131e80, transparent 62%), #151214f2;
+  box-shadow: 0 32px 100px #0008, inset 0 1px #ffffff06;
+  text-align: center;
+  animation: profile-welcome-card-in 520ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.profile-welcome-card:focus { outline: none; }
+.profile-welcome-avatar { width: 82px; margin: 0 auto 26px; animation: profile-welcome-detail-in 500ms ease-out 90ms both; }
+.profile-welcome-avatar .avatar-face { border-radius: 8px; box-shadow: 0 9px 28px #0005, inset 0 0 0 1px #ffffff18; }
+.profile-welcome-eyebrow { margin: 0 0 10px; color: #b6a9ae; font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; animation: profile-welcome-detail-in 450ms ease-out 140ms both; }
+.profile-welcome-card h2 { max-width: 430px; margin: 0 auto; font-size: clamp(30px, 3.4vw, 39px); line-height: 1.14; font-weight: 600; letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; animation: profile-welcome-detail-in 450ms ease-out 180ms both; }
+.profile-welcome-copy { animation: profile-welcome-detail-in 450ms ease-out 225ms both; }
+.profile-welcome-collection { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 20px; color: #ead8df; font-size: 14px; font-weight: 500; }
+.profile-welcome-soon { display: inline-block; padding: 3px 7px; border: 1px solid #ffffff26; border-radius: 4px; color: #bbb1b6; font-size: 12px; font-weight: 400; }
+.profile-welcome-copy p { margin: 15px auto 0; max-width: 410px; color: #bbb3b7; font-size: 17px; line-height: 1.6; text-wrap: pretty; }
+.profile-welcome-actions { display: flex; align-items: stretch; flex-direction: column; gap: 12px; margin-top: 30px; animation: profile-welcome-detail-in 450ms ease-out 270ms both; }
+.profile-welcome-actions button { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 48px; padding: 13px 20px; border-radius: 5px; font: 600 16px/1.4 Arial, Helvetica, sans-serif; cursor: pointer; transition: background 180ms ease, color 180ms ease, transform 180ms ease; }
+.profile-welcome-actions button:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
+.profile-welcome-continue { color: #141414; border: 1px solid #fff; background: #fff; }
+.profile-welcome-continue:hover { background: #dedbde; border-color: #dedbde; transform: translateY(-1px); }
+.profile-welcome-switch { color: #bab2b7; background: transparent; border: 1px solid transparent; }
+.profile-welcome-switch:hover { color: #fff; background: #ffffff08; }
+.profile-welcome.is-leaving { pointer-events: none; animation: profile-welcome-backdrop-out 260ms ease-in both; }
+.profile-welcome.is-leaving .profile-welcome-card { animation: profile-welcome-card-out 240ms cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes profile-welcome-backdrop { from { opacity: 0; -webkit-backdrop-filter: blur(0) saturate(1); backdrop-filter: blur(0) saturate(1); } to { opacity: 1; -webkit-backdrop-filter: blur(15px) saturate(.65); backdrop-filter: blur(15px) saturate(.65); } }
+@keyframes profile-welcome-card-in { from { opacity: 0; transform: translateY(22px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes profile-welcome-detail-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes profile-welcome-backdrop-out { to { opacity: 0; -webkit-backdrop-filter: blur(0) saturate(1); backdrop-filter: blur(0) saturate(1); } }
+@keyframes profile-welcome-card-out { to { opacity: 0; transform: translateY(-10px) scale(1.015); } }
+@media (max-width: 600px) {
+  .profile-welcome { padding: 24px 18px; }
+  .profile-welcome-card { padding: 32px 25px 24px; border-radius: 12px; }
+  .profile-welcome-avatar { width: 72px; margin-bottom: 22px; }
+  .profile-welcome-card h2 { font-size: 32px; }
+  .profile-welcome-copy p { font-size: 16px; line-height: 1.55; }
+  .profile-welcome-actions { margin-top: 25px; gap: 8px; }
+}
+@media (max-height: 650px) and (min-width: 601px) {
+  .profile-welcome { padding-top: 24px; padding-bottom: 24px; }
+  .profile-welcome-card { padding-top: 26px; padding-bottom: 20px; }
+  .profile-welcome-avatar { width: 60px; margin-bottom: 17px; }
+  .profile-welcome-card h2 { font-size: 32px; }
+  .profile-welcome-actions { margin-top: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-welcome, .profile-welcome *, .profile-welcome.is-leaving, .profile-welcome.is-leaving .profile-welcome-card { animation: none !important; transition: none !important; }
+  .profile-welcome-actions button:hover { transform: none; }
+}

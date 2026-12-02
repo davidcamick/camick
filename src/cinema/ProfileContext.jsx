@@ -24,6 +24,7 @@ export function ProfileProvider({ children }) {
   const [state, setState] = useState(initial.state);
   // Profiles persist, but each visit starts at the chooser. Selection is tab-local.
   const [viewerId, setViewerId] = useState(null);
+  const [entryPending, setEntryPending] = useState(false);
   const [storageAvailable, setStorageAvailable] = useState(initial.storageAvailable);
   const stateRef = useRef(state);
 
@@ -59,8 +60,11 @@ export function ProfileProvider({ children }) {
     if (!stateRef.current.profiles.some((profile) => profile.id === id)) return;
     dispatch({ type: 'select', id });
     setViewerId(id);
+    setEntryPending(true);
   }, [dispatch]);
+  const continueProfile = useCallback(() => setEntryPending(false), []);
   const switchProfile = useCallback(() => {
+    setEntryPending(false);
     setViewerId(null);
     dispatch({ type: 'switch' });
   }, [dispatch]);
@@ -86,6 +90,8 @@ export function ProfileProvider({ children }) {
   const value = useMemo(() => ({
     profiles: state.profiles,
     activeProfile,
+    entryPending,
+    continueProfile,
     selectProfile,
     switchProfile,
     addProfile,
@@ -99,7 +105,7 @@ export function ProfileProvider({ children }) {
     settings: state.settings,
     setSettings,
     storageAvailable,
-  }), [state.profiles, state.settings, activeProfile, selectProfile, switchProfile, addProfile, updateProfile, deleteProfile, toggleSaved, isSaved, markPlayed, savedFilmIds, recentFilmIds, setSettings, storageAvailable]);
+  }), [state.profiles, state.settings, activeProfile, entryPending, continueProfile, selectProfile, switchProfile, addProfile, updateProfile, deleteProfile, toggleSaved, isSaved, markPlayed, savedFilmIds, recentFilmIds, setSettings, storageAvailable]);
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

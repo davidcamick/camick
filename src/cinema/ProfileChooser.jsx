@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useProfiles } from './ProfileContext';
 import { MAX_PROFILES, PROFILE_AVATARS } from './profileStore.mjs';
+import { getProfileCollection } from './profileCollections.mjs';
 import './profiles.css';
 
 const AVATAR_NAMES = { crimson: 'Crimson', indigo: 'Indigo', gold: 'Gold', mint: 'Mint', rose: 'Rose' };
@@ -8,6 +9,7 @@ const TASTES = [
   { value: 'all', label: 'A little of everything' },
   { value: 'nightlife', label: 'After hours' },
   { value: 'sports', label: 'Gameday' },
+  { value: 'faith', label: 'Faith & church' },
 ];
 
 /** Original geometric faces, shared by the chooser and the app's profile menu. */
@@ -93,7 +95,7 @@ function ProfileEditor({ profile, onDone, onCancel }) {
         </fieldset>
         <fieldset className="profiles-taste-picker">
           <legend>What are you here for?</legend>
-          <p>This sets your first view. Every film is still yours to explore.</p>
+          <p>Choose the collection this profile opens.</p>
           <div className="profiles-taste-options">
             {TASTES.map((option) => (
               <label key={option.value} className={taste === option.value ? 'is-selected' : ''}>
@@ -122,6 +124,7 @@ export default function ProfileChooser({ manageOnly = false, onClose }) {
   const { profiles, selectProfile, storageAvailable } = useProfiles();
   const [managing, setManaging] = useState(manageOnly);
   const [editor, setEditor] = useState(null);
+  const [dismissedTooltip, setDismissedTooltip] = useState(null);
   const rootRef = useRef(null);
   const titleRef = useRef(null);
   const previousFocus = useRef(null);
@@ -185,9 +188,10 @@ export default function ProfileChooser({ manageOnly = false, onClose }) {
         {editor ? <ProfileEditor key={editor.id || 'new'} profile={editor.id ? editor : null} onDone={finishEdit} onCancel={finishEdit} /> : <>
           <h1 id="profiles-title" className="profiles-heading" ref={titleRef} tabIndex={-1}>{managing ? 'Manage profiles' : 'Who’s watching?'}</h1>
           <div className="profiles-grid">
-            {profiles.map((profile, index) => <button key={profile.id} className={`profiles-profile ${managing ? 'is-managing' : ''}`} style={{ '--entry-delay': `${160 + index * 70}ms` }} type="button" onClick={() => managing ? setEditor(profile) : selectProfile(profile.id)} aria-label={managing ? `Edit ${profile.name} profile` : `Watch as ${profile.name}`}>
+            {profiles.map((profile, index) => <button key={profile.id} className={`profiles-profile ${managing ? 'is-managing' : ''}`} style={{ '--entry-delay': `${160 + index * 70}ms` }} type="button" onClick={() => managing ? setEditor(profile) : selectProfile(profile.id)} aria-label={managing ? `Edit ${profile.name} profile` : `Watch as ${profile.name}`} aria-describedby={managing ? undefined : `profile-tip-${profile.id}`} data-tip-dismissed={dismissedTooltip === profile.id || undefined} onMouseEnter={() => setDismissedTooltip(null)} onFocus={() => setDismissedTooltip(null)} onKeyDown={(event) => { if (!managing && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDismissedTooltip(profile.id); } }}>
               <span className="profiles-avatar-wrap"><ProfileAvatar avatar={profile.avatar} />{managing && <span className="profiles-edit-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 15 10-10 4 4L9 19l-5 1 1-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m13 7 4 4" stroke="currentColor" strokeWidth="1.8" /></svg></span>}</span>
               <span className="profiles-name">{profile.name}</span>
+              {!managing && <span className="profiles-tooltip" id={`profile-tip-${profile.id}`} role="tooltip"><span className="profiles-tooltip-label">{getProfileCollection(profile.taste).label}</span>{getProfileCollection(profile.taste).tooltip}</span>}
             </button>)}
             {managing && profiles.length < MAX_PROFILES && <button className="profiles-profile profiles-add" style={{ '--entry-delay': `${160 + profiles.length * 70}ms` }} type="button" onClick={() => setEditor({})}><span className="profiles-add-face"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 10v28M10 24h28" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></span><span className="profiles-name">Add profile</span></button>}
           </div>

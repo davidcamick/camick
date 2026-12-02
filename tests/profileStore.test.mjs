@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  MAX_PROFILES,
   MAX_RECENT_FILMS,
+  PROFILE_STORE_VERSION,
   PROFILE_STORAGE_KEY,
   createDefaultProfileState,
   parseProfileState,
@@ -11,17 +13,20 @@ import {
   writeProfileState,
 } from '../src/cinema/profileStore.mjs';
 
+import { filmInCollection, getProfileCollection } from '../src/cinema/profileCollections.mjs';
+
 const apply = (state, ...actions) => actions.reduce(reduceProfileState, state);
+const profile = (state, id) => state.profiles.find((entry) => entry.id === id);
 
 test('first visit asks for a profile; valid stored selection is restored', () => {
   const initial = createDefaultProfileState();
   assert.equal(initial.activeProfileId, null);
-  assert.deepEqual(initial.profiles.map(({ taste }) => taste), ['all', 'nightlife', 'sports']);
+  assert.deepEqual(initial.profiles.map(({ taste }) => taste), ['all', 'sports', 'nightlife', 'faith']);
   const selected = reduceProfileState(initial, { type: 'select', id: 'after-hours' });
   assert.equal(parseProfileState(JSON.stringify(selected)).activeProfileId, 'after-hours');
 });
 
-test('invalid JSON, old schemas, and invalid profile collections recover safely', () => {
+test('invalid JSON, unsupported schemas, and invalid profile collections recover safely', () => {
   for (const value of ['broken-json', 'null', '[]', '{"version":99,"profiles":[]}', '{"version":1,"profiles":[]}']) {
     assert.deepEqual(parseProfileState(value), createDefaultProfileState());
   }
@@ -40,7 +45,7 @@ test('persisted names, ids, arrays, settings, and unknown fields are sanitized',
   state.profiles.push({ ...state.profiles[0] });
   state.settings = { autoplay: 'false', intro: false, unknown: true };
   const clean = sanitizeProfileState(state);
-  assert.equal(clean.profiles.length, 3);
+  assert.equal(clean.profiles.length, 4);
   assert.equal(clean.profiles[0].name, 'A viewer');
   assert.equal(clean.profiles[0].avatar, 'crimson');
   assert.equal(clean.profiles[0].taste, 'all');
@@ -61,19 +66,19 @@ test('watchlists and playback history stay isolated between profiles', () => {
   );
   assert.deepEqual(state.profiles[0].savedIds, ['revenge']);
   assert.deepEqual(state.profiles[0].recentlyPlayedIds, ['revenge']);
-  assert.deepEqual(state.profiles[1].savedIds, ['neon']);
-  assert.deepEqual(state.profiles[1].recentlyPlayedIds, ['neon']);
-  assert.deepEqual(state.profiles[2].savedIds, []);
+  assert.deepEqual(profile(state, 'after-hours').savedIds, ['neon']);
+  assert.deepEqual(profile(state, 'after-hours').recentlyPlayedIds, ['neon']);
+  assert.deepEqual(profile(state, 'sports').savedIds, []);
   const removed = reduceProfileState(state, { type: 'toggleSaved', filmId: 'neon' });
-  assert.deepEqual(removed.profiles[1].savedIds, []);
-  assert.deepEqual(state.profiles[1].savedIds, ['neon'], 'operations do not mutate the previous snapshot');
+  assert.deepEqual(profile(removed, 'after-hours').savedIds, []);
+  assert.deepEqual(profile(state, 'after-hours').savedIds, ['neon'], 'operations do not mutate the previous snapshot');
 });
 
 test('history is newest-first, deduplicated, and bounded', () => {
   let state = reduceProfileState(createDefaultProfileState(), { type: 'select', id: 'sports' });
   for (let index = 0; index < 40; index++) state = reduceProfileState(state, { type: 'played', filmId: `film-${index}` });
   state = reduceProfileState(state, { type: 'played', filmId: 'film-20' });
-  const history = state.profiles[2].recentlyPlayedIds;
+  const history = profile(state, 'sports').recentlyPlayedIds;
   assert.equal(history.length, MAX_RECENT_FILMS);
   assert.equal(history[0], 'film-20');
   assert.equal(new Set(history).size, history.length);
@@ -85,13 +90,13 @@ test('adding and editing enforce profile limits without overwriting another list
     { type: 'add', id: 'new-1', profile: { name: 'Guest', avatar: 'mint', taste: 'nightlife' } },
     { type: 'add', id: 'new-2', profile: { name: 'Another guest', avatar: 'rose', taste: 'all' } },
   );
-  assert.equal(state.profiles.length, 5);
-  assert.throws(() => reduceProfileState(state, { type: 'add', id: 'new-3', profile: { name: 'Too many' } }), /five profiles/);
+  assert.equal(state.profiles.length, MAX_PROFILES);
+  assert.throws(() => reduceProfileState(state, { type: 'add', id: 'new-3', profile: { name: 'Too many' } }), /six profiles/);
   assert.throws(() => reduceProfileState(state, { type: 'update', id: 'new-1', changes: { name: '   ' } }), /name/);
   state = reduceProfileState(state, { type: 'update', id: 'new-1', changes: { name: 'Updated', savedIds: ['injected'], id: 'sports' } });
-  assert.equal(state.profiles[3].id, 'new-1');
-  assert.equal(state.profiles[3].name, 'Updated');
-  assert.deepEqual(state.profiles[3].savedIds, []);
+  assert.equal(profile(state, 'new-1').id, 'new-1');
+  assert.equal(profile(state, 'new-1').name, 'Updated');
+  assert.deepEqual(profile(state, 'new-1').savedIds, []);
 });
 
 test('delete removes the selected profile but never the last profile', () => {
@@ -99,6 +104,7 @@ test('delete removes the selected profile but never the last profile', () => {
     { type: 'select', id: 'after-hours' },
     { type: 'delete', id: 'after-hours' },
     { type: 'delete', id: 'sports' },
+    { type: 'delete', id: 'faithful' },
   );
   assert.equal(state.activeProfileId, null);
   assert.equal(state.profiles.length, 1);
@@ -134,4 +140,84 @@ test('unselected profiles and invalid film ids cannot change saved lists', () =>
   const selected = reduceProfileState(initial, { type: 'select', id: 'all-access' });
   assert.equal(reduceProfileState(selected, { type: 'toggleSaved', filmId: 'https://unknown.example' }), selected);
   assert.equal(reduceProfileState(selected, { type: 'played', filmId: null }), selected);
+});
+
+
+const legacyState = () => ({
+  version: 1,
+  profiles: [
+    { id: 'all-access', name: 'All access', avatar: 'crimson', taste: 'all', savedIds: ['neon'], recentlyPlayedIds: ['revenge'] },
+    { id: 'after-hours', name: 'After hours', avatar: 'indigo', taste: 'nightlife', savedIds: ['two-checks'], recentlyPlayedIds: ['neon'] },
+    { id: 'sports', name: 'Sports', avatar: 'gold', taste: 'sports', savedIds: ['revenge'], recentlyPlayedIds: ['bama-cinematic'] },
+  ],
+  activeProfileId: 'sports',
+  settings: { autoplay: false, intro: false },
+});
+
+test('the four defaults use the requested names, order and collection scopes', () => {
+  const state = createDefaultProfileState();
+  assert.deepEqual(state.profiles.map(({ name, taste }) => [name, taste]), [
+    ['All Access', 'all'], ['The Athlete', 'sports'],
+    ['The Usual at the Club', 'nightlife'], ['The Faithful', 'faith'],
+  ]);
+  assert.equal(profile(state, 'faithful').avatar, 'mint');
+  assert.equal(getProfileCollection('faith').empty, true);
+  assert.match(getProfileCollection('faith').description, /church and faith.*coming soon/);
+});
+
+test('v1 migration renames and reorders built-ins without losing lists, history or settings', () => {
+  const legacy = legacyState();
+  legacy.profiles[2].avatar = 'rose';
+  const migrated = parseProfileState(JSON.stringify(legacy));
+  assert.equal(migrated.version, PROFILE_STORE_VERSION);
+  assert.deepEqual(migrated.profiles.map(({ id }) => id), ['all-access', 'sports', 'after-hours', 'faithful']);
+  for (const old of legacy.profiles) {
+    const current = profile(migrated, old.id);
+    assert.deepEqual(current.savedIds, old.savedIds);
+    assert.deepEqual(current.recentlyPlayedIds, old.recentlyPlayedIds);
+    assert.equal(current.avatar, old.avatar);
+  }
+  assert.equal(profile(migrated, 'sports').name, 'The Athlete');
+  assert.equal(profile(migrated, 'after-hours').name, 'The Usual at the Club');
+  assert.equal(migrated.activeProfileId, 'sports');
+  assert.deepEqual(migrated.settings, legacy.settings);
+  assert.deepEqual(sanitizeProfileState(migrated), migrated, 'migration runs only once');
+  assert.equal(legacy.version, 1, 'migration does not mutate its input');
+});
+
+test('a full v1 store keeps both personal viewers when Faithful is added', () => {
+  const legacy = legacyState();
+  for (const id of ['viewer-one', 'viewer-two']) legacy.profiles.push({
+    id, name: id, avatar: 'rose', taste: 'all', savedIds: ['neon'], recentlyPlayedIds: ['two-checks'],
+  });
+  const migrated = sanitizeProfileState(legacy);
+  assert.equal(migrated.profiles.length, 6);
+  assert.deepEqual(migrated.profiles.slice(4), legacy.profiles.slice(3));
+  assert.deepEqual(parseProfileState(JSON.stringify(migrated)), migrated);
+});
+
+test('migration respects removed old profiles and does not recreate removed v2 profiles', () => {
+  const legacy = legacyState();
+  legacy.profiles = legacy.profiles.filter(({ id }) => id !== 'after-hours');
+  const migrated = sanitizeProfileState(legacy);
+  assert.equal(profile(migrated, 'after-hours'), undefined);
+  const withoutFaithful = reduceProfileState(migrated, { type: 'delete', id: 'faithful' });
+  assert.equal(profile(sanitizeProfileState(withoutFaithful), 'faithful'), undefined);
+});
+
+test('collection matching keeps sports, nightlife and the empty faith collection separate', () => {
+  const sports = { category: 'sports' };
+  const byx = { category: 'nightlife', client: 'Beta Upsilon Chi' };
+  const reel = { category: 'all' };
+  const church = { category: 'faith' };
+  assert.equal(filmInCollection(sports, 'sports'), true);
+  assert.equal(filmInCollection(byx, 'sports'), false);
+  assert.equal(filmInCollection(byx, 'nightlife'), true);
+  assert.equal(filmInCollection(byx, 'faith'), false);
+  assert.equal(filmInCollection(reel, 'faith'), false);
+  assert.equal(filmInCollection(reel, 'sports'), false);
+  assert.equal(filmInCollection(church, 'faith'), true);
+  assert.equal(filmInCollection(church, 'all'), true);
+  assert.equal(filmInCollection(sports, 'unknown'), true);
+  assert.equal(getProfileCollection('unknown'), getProfileCollection('all'));
 });

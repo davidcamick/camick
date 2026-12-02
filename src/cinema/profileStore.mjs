@@ -1,10 +1,19 @@
 export const PROFILE_STORAGE_KEY = 'camick.cinema.profiles.v1';
-export const PROFILE_STORE_VERSION = 1;
-export const MAX_PROFILES = 5;
+export const PROFILE_STORE_VERSION = 2;
+// A legacy store may contain five viewers; the new Faithful profile needs a sixth slot.
+export const MAX_PROFILES = 6;
 export const MAX_RECENT_FILMS = 24;
 export const MAX_SAVED_FILMS = 200;
 export const PROFILE_AVATARS = ['crimson', 'indigo', 'gold', 'mint', 'rose'];
-export const PROFILE_TASTES = ['all', 'nightlife', 'sports'];
+export const PROFILE_TASTES = ['all', 'sports', 'nightlife', 'faith'];
+
+const DEFAULT_PROFILES = [
+  { id: 'all-access', name: 'All Access', avatar: 'crimson', taste: 'all' },
+  { id: 'sports', name: 'The Athlete', avatar: 'gold', taste: 'sports' },
+  { id: 'after-hours', name: 'The Usual at the Club', avatar: 'indigo', taste: 'nightlife' },
+  { id: 'faithful', name: 'The Faithful', avatar: 'mint', taste: 'faith' },
+];
+const freshProfile = (profile) => ({ ...profile, savedIds: [], recentlyPlayedIds: [] });
 
 const cleanName = (value) => typeof value === 'string'
   ? [...value.replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, 24).join('')
@@ -19,25 +28,22 @@ const cleanFilmIds = (value, max) => Array.isArray(value)
 export function createDefaultProfileState() {
   return {
     version: PROFILE_STORE_VERSION,
-    profiles: [
-      { id: 'all-access', name: 'All access', avatar: 'crimson', taste: 'all', savedIds: [], recentlyPlayedIds: [] },
-      { id: 'after-hours', name: 'After hours', avatar: 'indigo', taste: 'nightlife', savedIds: [], recentlyPlayedIds: [] },
-      { id: 'sports', name: 'Sports', avatar: 'gold', taste: 'sports', savedIds: [], recentlyPlayedIds: [] },
-    ],
+    profiles: DEFAULT_PROFILES.map(freshProfile),
     activeProfileId: null,
     settings: { autoplay: true, intro: true },
   };
 }
 
-/** Only the documented v1 fields cross the storage boundary. */
+/** Keep the existing storage key so v1 lists migrate in place without data loss. */
 export function sanitizeProfileState(value) {
-  if (!plainObject(value) || value.version !== PROFILE_STORE_VERSION || !Array.isArray(value.profiles)) {
+  if (!plainObject(value) || ![1, PROFILE_STORE_VERSION].includes(value.version) || !Array.isArray(value.profiles)) {
     return createDefaultProfileState();
   }
   const seen = new Set();
-  const profiles = [];
+  let profiles = [];
+  const profileLimit = value.version === 1 ? 5 : MAX_PROFILES;
   for (const candidate of value.profiles) {
-    if (profiles.length >= MAX_PROFILES) break;
+    if (profiles.length >= profileLimit) break;
     if (!plainObject(candidate) || !validId(candidate.id) || seen.has(candidate.id)) continue;
     const name = cleanName(candidate.name);
     if (!name) continue;
@@ -52,6 +58,21 @@ export function sanitizeProfileState(value) {
     });
   }
   if (!profiles.length) return createDefaultProfileState();
+  if (value.version === 1) {
+    // Change only the built-in identities; retain their lists, history and avatars.
+    profiles = profiles.map((profile) => {
+      const preset = DEFAULT_PROFILES.find(({ id }) => id === profile.id);
+      return preset ? { ...profile, name: preset.name, taste: preset.taste } : profile;
+    });
+    if (!profiles.some(({ id }) => id === 'faithful')) {
+      profiles.push(freshProfile(DEFAULT_PROFILES.find(({ id }) => id === 'faithful')));
+    }
+    const rank = (profile) => {
+      const index = DEFAULT_PROFILES.findIndex(({ id }) => id === profile.id);
+      return index < 0 ? DEFAULT_PROFILES.length : index;
+    };
+    profiles.sort((a, b) => rank(a) - rank(b));
+  }
   return {
     version: PROFILE_STORE_VERSION,
     profiles,
@@ -106,7 +127,7 @@ export function reduceProfileState(state, action) {
     case 'switch':
       return { ...state, activeProfileId: null };
     case 'add': {
-      if (state.profiles.length >= MAX_PROFILES) throw new Error('You can have up to five profiles on this device.');
+      if (state.profiles.length >= MAX_PROFILES) throw new Error('You can have up to six profiles on this device.');
       const name = cleanName(action.profile?.name);
       if (!name) throw new Error('Give this profile a name.');
       const id = action.id;
