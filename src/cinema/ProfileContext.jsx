@@ -22,6 +22,8 @@ export function ProfileProvider({ children }) {
   const [storage] = useState(getStorage);
   const [initial] = useState(() => readProfileState(storage));
   const [state, setState] = useState(initial.state);
+  // Profiles persist, but each visit starts at the chooser. Selection is tab-local.
+  const [viewerId, setViewerId] = useState(null);
   const [storageAvailable, setStorageAvailable] = useState(initial.storageAvailable);
   const stateRef = useRef(state);
 
@@ -34,9 +36,11 @@ export function ProfileProvider({ children }) {
   useEffect(() => {
     const onStorage = (event) => {
       if (event.storageArea !== storage || (event.key !== PROFILE_STORAGE_KEY && event.key !== null)) return;
-      const next = parseProfileState(event.newValue);
+      const next = { ...parseProfileState(event.newValue), activeProfileId: stateRef.current.activeProfileId };
+      if (!next.profiles.some((profile) => profile.id === next.activeProfileId)) next.activeProfileId = null;
       stateRef.current = next;
       setState(next);
+      setViewerId((current) => next.profiles.some((profile) => profile.id === current) ? current : null);
       setStorageAvailable(true);
     };
     window.addEventListener('storage', onStorage);
@@ -51,20 +55,30 @@ export function ProfileProvider({ children }) {
     setStorageAvailable(writeProfileState(storage, next));
   }, [storage]);
 
-  const selectProfile = useCallback((id) => dispatch({ type: 'select', id }), [dispatch]);
-  const switchProfile = useCallback(() => dispatch({ type: 'switch' }), [dispatch]);
+  const selectProfile = useCallback((id) => {
+    if (!stateRef.current.profiles.some((profile) => profile.id === id)) return;
+    dispatch({ type: 'select', id });
+    setViewerId(id);
+  }, [dispatch]);
+  const switchProfile = useCallback(() => {
+    setViewerId(null);
+    dispatch({ type: 'switch' });
+  }, [dispatch]);
   const addProfile = useCallback((profile) => {
     const id = createProfileId();
     dispatch({ type: 'add', id, profile });
     return id;
   }, [dispatch]);
   const updateProfile = useCallback((id, changes) => dispatch({ type: 'update', id, changes }), [dispatch]);
-  const deleteProfile = useCallback((id) => dispatch({ type: 'delete', id }), [dispatch]);
+  const deleteProfile = useCallback((id) => {
+    dispatch({ type: 'delete', id });
+    setViewerId((current) => current === id ? null : current);
+  }, [dispatch]);
   const toggleSaved = useCallback((filmId) => dispatch({ type: 'toggleSaved', filmId }), [dispatch]);
   const markPlayed = useCallback((filmId) => dispatch({ type: 'played', filmId }), [dispatch]);
   const setSettings = useCallback((updates) => dispatch({ type: 'settings', updates }), [dispatch]);
 
-  const activeProfile = state.profiles.find((profile) => profile.id === state.activeProfileId) || null;
+  const activeProfile = state.profiles.find((profile) => profile.id === viewerId) || null;
   const savedFilmIds = activeProfile?.savedIds || [];
   const recentFilmIds = activeProfile?.recentlyPlayedIds || [];
   const isSaved = useCallback((filmId) => Boolean(activeProfile?.savedIds.includes(filmId)), [activeProfile]);

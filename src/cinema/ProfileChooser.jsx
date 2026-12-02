@@ -70,9 +70,7 @@ function ProfileEditor({ profile, onDone, onCancel }) {
 
   return (
     <div className="profiles-editor">
-      <p className="profiles-overline">Make it yours</p>
       <h1 id="profiles-title">{profile ? 'Edit profile' : 'Add a profile'}</h1>
-      <p className="profiles-description">Your own picks. Your own place to start.</p>
       <form className="profiles-form" onSubmit={save}>
         <div className="profiles-form-top">
           <ProfileAvatar avatar={avatar} />
@@ -181,28 +179,24 @@ export default function ProfileChooser({ manageOnly = false, onClose }) {
     <div className={`profiles-screen ${manageOnly ? 'profiles-overlay' : ''}`} ref={rootRef} onKeyDown={handleKeys} role={manageOnly ? 'dialog' : 'main'} aria-modal={manageOnly ? true : undefined} aria-labelledby="profiles-title">
       <div className="profiles-topbar">
         <span className="profiles-wordmark" aria-label="CAMICK">CAMICK</span>
-        {manageOnly ? <button type="button" className="profiles-close" onClick={onClose} aria-label="Close profile manager"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></button> : <span className="profiles-top-note">A portfolio by David CAMICK</span>}
+        {manageOnly && <button type="button" className="profiles-close" onClick={onClose} aria-label="Close profile manager"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></button>}
       </div>
       <div className={`profiles-content ${editor ? 'profiles-content-editing' : ''}`}>
         {editor ? <ProfileEditor key={editor.id || 'new'} profile={editor.id ? editor : null} onDone={finishEdit} onCancel={finishEdit} /> : <>
-          <p className="profiles-overline">A different kind of watchlist.</p>
-          <h1 id="profiles-title" ref={titleRef} tabIndex={-1}>{managing ? 'Make yourself at home.' : "Who's watching?"}</h1>
-          <p className="profiles-description">{managing ? 'A few familiar faces. Make one your own.' : 'Pick your mood. Find your next favorite film.'}</p>
+          <h1 id="profiles-title" className="profiles-heading" ref={titleRef} tabIndex={-1}>{managing ? 'Manage profiles' : 'Who’s watching?'}</h1>
           <div className="profiles-grid">
-            {profiles.map((profile) => <button key={profile.id} className={`profiles-profile ${managing ? 'is-managing' : ''}`} type="button" onClick={() => managing ? setEditor(profile) : selectProfile(profile.id)} aria-label={managing ? `Edit ${profile.name} profile` : `Watch as ${profile.name}`}>
+            {profiles.map((profile, index) => <button key={profile.id} className={`profiles-profile ${managing ? 'is-managing' : ''}`} style={{ '--entry-delay': `${160 + index * 70}ms` }} type="button" onClick={() => managing ? setEditor(profile) : selectProfile(profile.id)} aria-label={managing ? `Edit ${profile.name} profile` : `Watch as ${profile.name}`}>
               <span className="profiles-avatar-wrap"><ProfileAvatar avatar={profile.avatar} />{managing && <span className="profiles-edit-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 15 10-10 4 4L9 19l-5 1 1-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m13 7 4 4" stroke="currentColor" strokeWidth="1.8" /></svg></span>}</span>
               <span className="profiles-name">{profile.name}</span>
-              <span className="profiles-taste-label">{profile.taste === 'nightlife' ? 'Nightlife & music' : profile.taste === 'sports' ? 'Sports & gameday' : 'The whole collection'}</span>
             </button>)}
-            {profiles.length < MAX_PROFILES && <button className="profiles-profile profiles-add" type="button" onClick={() => setEditor({})}><span className="profiles-add-face"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 10v28M10 24h28" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></span><span className="profiles-name">Add profile</span><span className="profiles-taste-label">Make it yours</span></button>}
+            {managing && profiles.length < MAX_PROFILES && <button className="profiles-profile profiles-add" style={{ '--entry-delay': `${160 + profiles.length * 70}ms` }} type="button" onClick={() => setEditor({})}><span className="profiles-add-face"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 10v28M10 24h28" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></span><span className="profiles-name">Add profile</span></button>}
           </div>
-          <div className="profiles-chooser-actions">
-            <button className={`profiles-button ${managing ? 'profiles-button-primary' : ''}`} type="button" onClick={() => managing && manageOnly ? onClose?.() : setManaging(!managing)}>{managing ? 'Done' : 'Manage profiles'}</button>
-            {!managing && <button className="profiles-skip" type="button" onClick={() => selectProfile(profiles[0].id)}>Just browsing? Jump in.</button>}
+          <div className="profiles-chooser-actions" style={{ '--entry-delay': `${240 + profiles.length * 70}ms` }}>
+            <button className={`profiles-button ${managing ? 'profiles-button-primary' : ''}`} type="button" onClick={() => managing && manageOnly ? onClose?.() : setManaging(!managing)}>{!managing && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 15 10-10 4 4L9 19l-5 1 1-5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="m13 7 4 4" stroke="currentColor" strokeWidth="1.7" /></svg>}{managing ? 'Done' : 'Manage profiles'}</button>
           </div>
         </>}
       </div>
-      <div className="profiles-privacy"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="3" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.25" /><path d="M7 17h6M10 13v4" stroke="currentColor" strokeWidth="1.25" /></svg><p>{storageAvailable ? 'Profiles and lists stay on this device.' : 'Browser storage is unavailable. Changes last for this visit.'}</p></div>
+      {(managing || editor || !storageAvailable) && <div className="profiles-privacy"><p>{storageAvailable ? 'Profiles and lists stay on this device.' : 'Browser storage is unavailable. Changes last for this visit.'}</p></div>}
     </div>
   );
 }
