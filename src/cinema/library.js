@@ -78,7 +78,7 @@ const DRIVE_PROJECTS = [
     tags: ['NIGHTLIFE', 'DJ SET'],
   },
   {
-    id: 'greg', title: 'Greg 99 at KaiFi', category: 'nightlife', kind: 'DJ recap',
+    id: 'greg', title: 'Greg 99 at Chi Phi', category: 'nightlife', kind: 'DJ recap',
     sourceDriveId: '1VY22zxlgCn80cytDG2ahdulM1Z3nnzpK', durationSeconds: 18.291678,
     description: 'A DJ performance recap with close-ups at the decks, crowd reactions and colorful stage lighting.',
     tags: ['LIVE MUSIC', 'DJ SET'],

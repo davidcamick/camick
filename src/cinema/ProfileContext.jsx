@@ -27,6 +27,9 @@ export function ProfileProvider({ children }) {
   const [entryPending, setEntryPending] = useState(false);
   const [storageAvailable, setStorageAvailable] = useState(initial.storageAvailable);
   const stateRef = useRef(state);
+  // One welcome per tab visit, independent of which profile is selected.
+  // Consume it on entry so choosing Switch profiles also counts as seeing it.
+  const welcomeSeen = useRef(false);
 
   // Persist a sanitized initial state, repairing invalid JSON without losing the session.
   useEffect(() => {
@@ -60,7 +63,8 @@ export function ProfileProvider({ children }) {
     if (!stateRef.current.profiles.some((profile) => profile.id === id)) return;
     dispatch({ type: 'select', id });
     setViewerId(id);
-    setEntryPending(true);
+    setEntryPending(!welcomeSeen.current);
+    welcomeSeen.current = true;
   }, [dispatch]);
   const continueProfile = useCallback(() => setEntryPending(false), []);
   const switchProfile = useCallback(() => {

@@ -70,7 +70,3 @@
   .profile-welcome, .profile-welcome *, .profile-welcome.is-leaving, .profile-welcome.is-leaving .profile-welcome-card { animation: none !important; transition: none !important; }
   .profile-welcome-actions button:hover { transform: none; }
 }
-
-.profile-welcome-preview { display: inline-flex; align-items: center; gap: 7px; margin: 20px auto 0; padding: 8px 12px; color: #d2cbd0; background: transparent; border: 0; border-radius: 3px; cursor: pointer; font: 400 13px/1.5 Arial, sans-serif; }
-.profile-welcome-preview:hover { color: #fff; }
-.profile-welcome-preview:focus-visible { outline: 2px solid white; outline-offset: 3px; }

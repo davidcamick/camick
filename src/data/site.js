@@ -143,9 +143,9 @@ export const CLIENTS = [
 ];
 
 export const STATS = [
-  { value: 2.7, suffix: "M+", label: "Impressions", note: "Across delivered work" },
-  { value: 80, suffix: "%", label: "Avg retention", note: "On short-form cuts" },
-  { value: 8, suffix: "HR", label: "Avg turnaround", note: "Event to delivery" },
+  { value: 3, suffix: "M+", label: "Sports impressions", note: "Across sports work" },
+  { value: 40, suffix: "%", label: "Avg retention", note: "Across sports work" },
+  { value: 2, suffix: "HR", label: "Avg turnaround", note: "After the final whistle" },
 ];
 
 export const KIT = [

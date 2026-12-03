@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Users, Pause, Play } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { ProfileAvatar } from './ProfileChooser';
 import { getProfileCollection } from './profileCollections.mjs';
 import useDialogFocus from './useDialogFocus';
@@ -9,7 +9,7 @@ import './profileWelcome.css';
 const EXIT_MS = 260;
 
 /** The portfolio is visible underneath; this notice owns focus until a choice. */
-export default function ProfileWelcome({ profile, onContinue, onSwitch, previewAvailable = false, previewPaused = false, onTogglePreview }) {
+export default function ProfileWelcome({ profile, onContinue, onSwitch }) {
   const dialogRef = useRef(null);
   const exitTimer = useRef(null);
   const actionRef = useRef(null);
@@ -50,7 +50,6 @@ export default function ProfileWelcome({ profile, onContinue, onSwitch, previewA
           <button className="profile-welcome-continue" type="button" onClick={() => leave('continue')} aria-disabled={leaving || undefined} data-dialog-initial>Continue to {collection.continueLabel}</button>
           <button className="profile-welcome-switch" type="button" onClick={() => leave('switch')} aria-disabled={leaving || undefined}><Users size={17} aria-hidden="true" />Switch profiles</button>
         </div>
-        {previewAvailable && <button className="profile-welcome-preview" type="button" onClick={onTogglePreview} aria-label={previewPaused ? 'Play background preview' : 'Pause background preview'}>{previewPaused ? <Play size={14} /> : <Pause size={14} />}<span>{previewPaused ? 'Play preview' : 'Pause preview'}</span></button>}
       </section>
     </div>,
     document.body

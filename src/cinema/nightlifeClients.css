@@ -22,14 +22,29 @@
 }
 .nightlife-clients-caption { margin: 13px 0 0; color: #bbb7bb; font-size: 16px; line-height: 1.5; }
 .nightlife-clients-hint { margin: 0 0 3px; color: #aaa3a8; font-size: 14px; text-align: right; }
+.nightlife-clients-controls { display: flex; align-items: center; gap: 24px; }
+.nightlife-cast-navigation { display: flex; gap: 8px; }
+.nightlife-cast-navigation button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #696169; border-radius: 50%; background: #242124; color: #fff; cursor: pointer; transition: background 200ms ease, border-color 200ms ease; }
+.nightlife-cast-navigation button:hover:not(:disabled) { background: #393239; border-color: #fff; }
+.nightlife-cast-navigation button:disabled { opacity: .25; cursor: default; }
+.nightlife-cast-navigation button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .nightlife-cast {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(200px, 18vw, 280px);
   gap: clamp(14px, 1.8vw, 28px);
   list-style: none;
   margin: 0;
   padding: 7px var(--cinema-gutter, 4.4vw) 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: var(--cinema-gutter, 4.4vw);
+  scrollbar-width: thin;
+  scrollbar-color: #585058 transparent;
 }
+.nightlife-cast::-webkit-scrollbar { height: 3px; }
+.nightlife-cast::-webkit-scrollbar-thumb { background: #585058; }
 .nightlife-cast-item { min-width: 0; scroll-snap-align: start; }
 .nightlife-cast-button {
   display: block;
@@ -62,18 +77,16 @@
   transition: opacity 280ms ease;
   pointer-events: none;
 }
-.nightlife-cast-art > img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.8); transition: transform 420ms ease, filter 350ms ease; }
-.nightlife-cast-button:hover .nightlife-cast-art > img,
-.nightlife-cast-button:focus-visible .nightlife-cast-art > img { transform: scale(1.045); filter: saturate(1); }
+.nightlife-cast-photo { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.8); transition: transform 420ms ease, filter 350ms ease; }
+.nightlife-cast-button:hover .nightlife-cast-photo,
+.nightlife-cast-button:focus-visible .nightlife-cast-photo { transform: scale(1.045); filter: saturate(1); }
 .nightlife-cast-button:hover .nightlife-cast-art::after,
 .nightlife-cast-button:focus-visible .nightlife-cast-art::after { opacity: 1; }
-.nightlife-cast-art-chainsmokers { background: radial-gradient(ellipse at 86% 4%, #46538e88, transparent 70%), linear-gradient(155deg, #141b35, #202030 54%, #0c0d13); }
-.nightlife-cast-art-mintz { background: radial-gradient(ellipse at 15% 0%, #0f765c99, transparent 75%), linear-gradient(160deg, #122d2b, #121a1b 65%, #090d10); }
-.nightlife-cast-type { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 12%; color: #fff; font: 800 clamp(23px, 2.5vw, 42px)/.94 CamickHeavy, Arial, sans-serif; letter-spacing: -.045em; }
-.nightlife-cast-wave { position: absolute; right: -8px; top: 5%; width: 64%; height: auto; opacity: .075; transform: rotate(-12deg); }
-.nightlife-cast-small { margin-bottom: 8px; font: 600 13px/1 Arial, sans-serif; letter-spacing: .24em; }
-.nightlife-cast-outline { margin-top: 5px; color: transparent; -webkit-text-stroke: 1px #d5f4e9; }
-.nightlife-cast-type-caption { margin-top: 22px; font: 600 11px/1.3 Arial, sans-serif; letter-spacing: .15em; color: #b8c6cf; }
+.nightlife-cast-logo { position: absolute; z-index: 1; left: 10%; right: 10%; top: 28%; display: block; pointer-events: none; }
+.nightlife-cast-logo img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 12px #000c); }
+.nightlife-cast-art-two-dimes .nightlife-cast-photo { opacity: .6; }
+.nightlife-cast-art-amphitheater .nightlife-cast-logo { top: 8%; left: 13%; right: 13%; }
+.nightlife-cast-art-amphitheater .nightlife-cast-logo img { filter: brightness(0) invert(1) drop-shadow(0 2px 7px #000); }
 .nightlife-cast-work { position: absolute; left: 18px; right: 18px; bottom: 19px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; opacity: 0; transform: translateY(8px); transition: opacity 250ms ease, transform 250ms ease; }
 .nightlife-cast-button:hover .nightlife-cast-work,
 .nightlife-cast-button:focus-visible .nightlife-cast-work { opacity: 1; transform: translateY(0); }
@@ -81,18 +94,21 @@
 .nightlife-cast-view { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: #fff; }
 .nightlife-cast-name { display: block; margin-top: 16px; font-size: clamp(19px, 1.8vw, 27px); line-height: 1.18; font-weight: 800; letter-spacing: -.035em; }
 .nightlife-cast-credit { display: block; margin-top: 7px; color: #a6a1a6; font-size: 14px; line-height: 1.4; }
+.nightlife-image-credits { margin: 17px var(--cinema-gutter, 4.4vw) 0; max-width: 860px; color: #8e878d; font-size: 12px; line-height: 1.6; }
+.nightlife-image-credits summary { width: fit-content; padding: 5px 0; cursor: pointer; }
+.nightlife-image-credits p { margin: 6px 0 0; }
+.nightlife-image-credits a { color: #b9b2b8; text-decoration: underline; text-underline-offset: 3px; }
+.nightlife-image-credits summary:focus-visible, .nightlife-image-credits a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 @media (max-width: 900px) {
   .nightlife-clients-hint { display: none; }
-  .nightlife-cast { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(190px, 28vw); gap: 18px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-left: var(--cinema-gutter, 4.4vw); scrollbar-width: thin; scrollbar-color: #585058 transparent; }
-  .nightlife-cast::-webkit-scrollbar { height: 3px; }
-  .nightlife-cast::-webkit-scrollbar-thumb { background: #585058; }
-  .nightlife-cast-type { font-size: 30px; }
+  .nightlife-cast { grid-auto-columns: minmax(190px, 28vw); gap: 18px; }
   .nightlife-cast-name { font-size: 22px; }
 }
 @media (max-width: 600px) {
   .nightlife-clients { margin: 10px 0 42px; }
   .nightlife-clients-heading { margin-bottom: 18px; }
+  .nightlife-clients-controls { flex-shrink: 0; }
   .nightlife-clients-heading h2 { font-size: 43px; }
   .nightlife-clients-caption { max-width: 300px; margin-top: 10px; }
   .nightlife-cast { grid-auto-columns: min(62vw, 245px); gap: 15px; padding-bottom: 17px; }
@@ -105,6 +121,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .nightlife-clients *, .nightlife-clients *::after { transition: none !important; scroll-behavior: auto !important; }
-  .nightlife-cast-button:hover .nightlife-cast-art > img,
-  .nightlife-cast-button:focus-visible .nightlife-cast-art > img { transform: none; }
+  .nightlife-cast-button:hover .nightlife-cast-photo,
+  .nightlife-cast-button:focus-visible .nightlife-cast-photo { transform: none; }
 }
