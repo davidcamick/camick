@@ -1,17 +1,18 @@
 export const PROFILE_STORAGE_KEY = 'camick.cinema.profiles.v1';
-export const PROFILE_STORE_VERSION = 2;
-// A legacy store may contain five viewers; the new Faithful profile needs a sixth slot.
-export const MAX_PROFILES = 6;
+export const PROFILE_STORE_VERSION = 3;
+// Preserve a full six-viewer v2 store when adding the creator destination.
+export const MAX_PROFILES = 7;
 export const MAX_RECENT_FILMS = 24;
 export const MAX_SAVED_FILMS = 200;
-export const PROFILE_AVATARS = ['crimson', 'indigo', 'gold', 'mint', 'rose'];
-export const PROFILE_TASTES = ['all', 'sports', 'nightlife', 'faith'];
+export const PROFILE_AVATARS = ['crimson', 'indigo', 'gold', 'mint', 'rose', 'portrait'];
+export const PROFILE_TASTES = ['all', 'sports', 'nightlife', 'faith', 'creator'];
 
 const DEFAULT_PROFILES = [
   { id: 'all-access', name: 'All Access', avatar: 'crimson', taste: 'all' },
   { id: 'sports', name: 'The Athlete', avatar: 'gold', taste: 'sports' },
   { id: 'after-hours', name: 'The Usual at the Club', avatar: 'indigo', taste: 'nightlife' },
   { id: 'faithful', name: 'The Faithful', avatar: 'mint', taste: 'faith' },
+  { id: 'creator', name: 'David Camick', avatar: 'portrait', taste: 'creator' },
 ];
 const freshProfile = (profile) => ({ ...profile, savedIds: [], recentlyPlayedIds: [] });
 
@@ -36,12 +37,12 @@ export function createDefaultProfileState() {
 
 /** Keep the existing storage key so v1 lists migrate in place without data loss. */
 export function sanitizeProfileState(value) {
-  if (!plainObject(value) || ![1, PROFILE_STORE_VERSION].includes(value.version) || !Array.isArray(value.profiles)) {
+  if (!plainObject(value) || ![1, 2, PROFILE_STORE_VERSION].includes(value.version) || !Array.isArray(value.profiles)) {
     return createDefaultProfileState();
   }
   const seen = new Set();
   let profiles = [];
-  const profileLimit = value.version === 1 ? 5 : MAX_PROFILES;
+  const profileLimit = value.version === 1 ? 5 : value.version === 2 ? 6 : MAX_PROFILES;
   for (const candidate of value.profiles) {
     if (profiles.length >= profileLimit) break;
     if (!plainObject(candidate) || !validId(candidate.id) || seen.has(candidate.id)) continue;
@@ -66,6 +67,11 @@ export function sanitizeProfileState(value) {
     });
     if (!profiles.some(({ id }) => id === 'faithful')) {
       profiles.push(freshProfile(DEFAULT_PROFILES.find(({ id }) => id === 'faithful')));
+    }
+  }
+  if (value.version < 3) {
+    if (!profiles.some(({ id }) => id === 'creator')) {
+      profiles.push(freshProfile(DEFAULT_PROFILES.find(({ id }) => id === 'creator')));
     }
     const rank = (profile) => {
       const index = DEFAULT_PROFILES.findIndex(({ id }) => id === profile.id);
@@ -127,7 +133,7 @@ export function reduceProfileState(state, action) {
     case 'switch':
       return { ...state, activeProfileId: null };
     case 'add': {
-      if (state.profiles.length >= MAX_PROFILES) throw new Error('You can have up to six profiles on this device.');
+      if (state.profiles.length >= MAX_PROFILES) throw new Error('You can have up to seven profiles on this device.');
       const name = cleanName(action.profile?.name);
       if (!name) throw new Error('Give this profile a name.');
       const id = action.id;

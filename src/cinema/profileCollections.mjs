@@ -28,6 +28,13 @@ const COLLECTIONS = Object.freeze({
     continueLabel: 'The Faithful',
     empty: true,
   }),
+  creator: Object.freeze({
+    label: 'About me',
+    tooltip: 'Meet David and learn about the filmmaker behind the collection.',
+    description: 'Meet David, the filmmaker behind the sports and event films in this collection.',
+    continueLabel: 'About me',
+    empty: false,
+  }),
 });
 
 export function getProfileCollection(taste) {
@@ -36,6 +43,7 @@ export function getProfileCollection(taste) {
 
 /** Collection profiles show only work explicitly tagged for that collection. */
 export function filmInCollection(film, taste) {
+  if (taste === 'creator') return false;
   if (!COLLECTIONS[taste] || taste === 'all') return true;
   return film?.category === taste;
 }

@@ -8,7 +8,7 @@
   padding: 40px 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #09070bc4;
+  background: linear-gradient(180deg, #08070ba3, #08070bbd);
   -webkit-backdrop-filter: blur(15px) saturate(.65);
   backdrop-filter: blur(15px) saturate(.65);
   animation: profile-welcome-backdrop 420ms ease-out both;
@@ -18,13 +18,13 @@
 .profile-welcome * { box-sizing: border-box; }
 .profile-welcome-card {
   position: relative;
-  width: min(100%, 560px);
+  width: min(100%, 630px);
   margin: auto;
   padding: 44px 48px 32px;
-  border: 1px solid #ffffff1c;
-  border-radius: 16px;
-  background: radial-gradient(ellipse at 50% -10%, #49131e80, transparent 62%), #151214f2;
-  box-shadow: 0 32px 100px #0008, inset 0 1px #ffffff06;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   text-align: center;
   animation: profile-welcome-card-in 520ms cubic-bezier(.16, 1, .3, 1) both;
 }
@@ -36,8 +36,8 @@
 .profile-welcome-copy { animation: profile-welcome-detail-in 450ms ease-out 225ms both; }
 .profile-welcome-collection { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 20px; color: #ead8df; font-size: 14px; font-weight: 500; }
 .profile-welcome-soon { display: inline-block; padding: 3px 7px; border: 1px solid #ffffff26; border-radius: 4px; color: #bbb1b6; font-size: 12px; font-weight: 400; }
-.profile-welcome-copy p { margin: 15px auto 0; max-width: 410px; color: #bbb3b7; font-size: 17px; line-height: 1.6; text-wrap: pretty; }
-.profile-welcome-actions { display: flex; align-items: stretch; flex-direction: column; gap: 12px; margin-top: 30px; animation: profile-welcome-detail-in 450ms ease-out 270ms both; }
+.profile-welcome-copy p { margin: 15px auto 0; max-width: 410px; color: #e0dce0; font-size: 17px; line-height: 1.6; text-wrap: pretty; }
+.profile-welcome-actions { display: flex; align-items: stretch; flex-direction: column; gap: 12px; max-width: 420px; margin: 30px auto 0; animation: profile-welcome-detail-in 450ms ease-out 270ms both; }
 .profile-welcome-actions button { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 48px; padding: 13px 20px; border-radius: 5px; font: 600 16px/1.4 Arial, Helvetica, sans-serif; cursor: pointer; transition: background 180ms ease, color 180ms ease, transform 180ms ease; }
 .profile-welcome-actions button:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
 .profile-welcome-continue { color: #141414; border: 1px solid #fff; background: #fff; }
@@ -70,3 +70,7 @@
   .profile-welcome, .profile-welcome *, .profile-welcome.is-leaving, .profile-welcome.is-leaving .profile-welcome-card { animation: none !important; transition: none !important; }
   .profile-welcome-actions button:hover { transform: none; }
 }
+
+.profile-welcome-preview { display: inline-flex; align-items: center; gap: 7px; margin: 20px auto 0; padding: 8px 12px; color: #d2cbd0; background: transparent; border: 0; border-radius: 3px; cursor: pointer; font: 400 13px/1.5 Arial, sans-serif; }
+.profile-welcome-preview:hover { color: #fff; }
+.profile-welcome-preview:focus-visible { outline: 2px solid white; outline-offset: 3px; }

@@ -17,7 +17,7 @@ The production build creates root-relative assets, nine clean-route entry points
 ## Experience
 
 - Profile selection is the landing screen on every visit, with a static all-caps CAMICK wordmark, a dark crimson background, and staggered heading/profile fades that respect reduced motion. There is no logo intro.
-- Four default profiles: All Access, The Athlete, The Usual at the Club, and The Faithful. Hover/focus explanations and an animated collection notice appear before browsing.
+- Five default profiles: All Access, The Athlete, The Usual at the Club, The Faithful, and David Camick. The creator profile opens About Me using existing bio material and a real portrait. Hover/focus explanations sit below the profile cards; a centered, cardless welcome appears over the blurred page.
 - Sports and nightlife profiles filter their collection, search, saved lists, and recently opened films. The Faithful is an explicit coming-soon collection; BYX is not categorized as faith work.
 - Local viewer profiles, editable avatars and browsing taste, per-profile My List and recent-film history, and playback preferences. Existing saved profiles migrate without losing lists.
 - Featured-film previews, sport/nightlife collections, keyboard-accessible film cards, search, details, and embedded playback with original-platform alternatives.
@@ -28,14 +28,22 @@ The production build creates root-relative assets, nine clean-route entry points
 
 `src/data/site.js` contains existing project credits, clients, contacts, and coverage. `src/cinema/library.js` integrates the new Drive collection, preserving existing project IDs and their saved lists. Update client entries in `CLIENTS` and the library’s image mapping when adding verified client credits.
 
-The 14 supplied Drive files include seven sports films, six nightlife films, and the cover reel. Their artwork was selected from actual video frames and exported as 640×360 / 1600×900 WebP images in `public/assets/portfolio`. The three featured films have lightweight muted 720p previews. Full originals remain in Drive; they are not bundled in the website.
+The 14 supplied Drive files include seven sports films, six nightlife films, and the cover reel. Artwork comes from actual source frames: 960×540 thumbnails and up to 2560×1440 covers (portrait crops are capped at their native 2160-pixel width). The three featured films have muted 14-second 1920×1080 previews, about 5.2 Mbps and 9.2 MB each, replacing 720p / 1.5 Mbps versions. No footage was upscaled or sharpened. Full originals remain in Drive and outside Git.
 
-The featured selections are Cover Reel for All Access, FSU Static for Sports, and Fetty Wap for Nightlife. The Faithful has no featured film yet. Verified project years and the 2026 resume keep their true dates; unverified years and clients are omitted. The 2027 label refers to the portfolio edition.
+The featured selections are Cover Reel for All Access, Florida State at Alabama Recap for Sports, and Fetty Wap at Mercedes-Benz Amphitheater for Nightlife. The Faithful has no featured film yet. Verified project years and the 2026 resume keep their true dates; unverified years and clients are omitted. The 2027 label refers to the portfolio edition.
 
 ## Playback and verification
 
-Full films use Google Drive or the existing verified Instagram sources. New Instagram reel/repost links were not guessed: Instagram required sign-in to inspect them. A host may require sign-in or restrict embedding, so each player provides a direct original link. Recent history records opened films, not fabricated watch percentages or playback positions.
+The private preview includes 14 source-derived 1080p HLS films with original framing and frame rates. These load only when Play opens the player, using native HLS on Safari or a lazy-loaded HLS player elsewhere. An unavailable stream offers the existing Google Drive player and original link. The four Instagram films retain their verified provider sources: Back to Business, NEON, Rush 2026, and Two Dimes Recap. Their full-playback quality has not been upgraded. New Instagram reel/repost links were not guessed: Instagram required sign-in to inspect them. A host may require sign-in or restrict embedding, so each player provides a direct original link. Recent history records opened films, not fabricated watch percentages or playback positions.
 
 Automated tests cover profile isolation, migration, collection scoping, persistence, malformed storage, profile management, playback history bounds, and production-route generation. Browser checks cover the chooser, saved lists, profile switching, search, details, and provider embed loading.
 
-Profile selection lasts for the current tab visit. Reloading opens the chooser again while each profile’s saved list and recent films stay on the device. Featured-film previews begin only after continuing through the profile notice, and respect reduced-motion and data-saving preferences.
+Profile selection lasts for the current tab visit. Reloading opens the chooser again while each profile’s saved list and recent films stay on the device. Featured-film previews begin behind the welcome immediately after profile selection and continue without restarting through Continue. Both the welcome and page offer pause controls. Reduced-motion, data-saving, and slow-connection preferences disable ambient autoplay; blocked autoplay keeps a poster and a manual play control.
+
+## Private full-film assets
+
+`scripts/encode-portfolio-streams.py` builds the 14 source-derived HLS streams from the authorized local originals. Run it with `--help` for source/output options. The output `public/assets/streams/` is ignored by Git, including in the private Sites source mirror, and copied into the owner-only deployment archive by the build. Do not upload the originals or generated full streams to GitHub or another host.
+
+The current encode preserves every source video frame, frame rate, and aspect ratio: 1920×1080 widescreen, 1440×1080 for 4:3, and 1080×1920 portrait. H.264 CRF19 / 6 Mbps cap and AAC audio yield 588 MB total across 259 files, with no file larger than 3.82 MB. Full-stream posters preserve the complete frame; browsing covers intentionally use 16:9 crops. Local frame-count, keyframe, and complete-decode checks passed.
+
+`src/cinema/playbackSources.json` holds only public-facing relative paths and dimensions. A checkout without the generated streams still builds and offers the Drive fallback when playback is requested. Keep the existing owner-private Sites project and access policy when publishing preview builds. The public GitHub repository and its `main`-based camick.org deployment are separate; changes to either audience or production deployment require explicit authorization.

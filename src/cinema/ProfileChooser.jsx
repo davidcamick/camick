@@ -4,35 +4,38 @@ import { MAX_PROFILES, PROFILE_AVATARS } from './profileStore.mjs';
 import { getProfileCollection } from './profileCollections.mjs';
 import './profiles.css';
 
-const AVATAR_NAMES = { crimson: 'Crimson', indigo: 'Indigo', gold: 'Gold', mint: 'Mint', rose: 'Rose' };
+const AVATAR_NAMES = { crimson: 'Crimson', indigo: 'Indigo', gold: 'Gold', mint: 'Mint', rose: 'Rose', portrait: 'David’s photo' };
 const TASTES = [
   { value: 'all', label: 'A little of everything' },
   { value: 'nightlife', label: 'After hours' },
   { value: 'sports', label: 'Gameday' },
   { value: 'faith', label: 'Faith & church' },
+  { value: 'creator', label: 'About David' },
 ];
 
-/** Original geometric faces, shared by the chooser and the app's profile menu. */
-export function ProfileAvatar({ avatar = 'crimson', name, className = '' }) {
+/** Shared illustrated collection symbols and the existing creator portrait. */
+export function ProfileAvatar({ avatar = 'crimson', taste, name, className = '' }) {
   const safeAvatar = PROFILE_AVATARS.includes(avatar) ? avatar : 'crimson';
+  const symbol = taste || ({ gold: 'sports', indigo: 'nightlife', mint: 'faith', portrait: 'creator' }[safeAvatar] || 'all');
+  const portrait = symbol === 'creator' || safeAvatar === 'portrait';
   return (
-    <span className={`avatar-face avatar-${safeAvatar} ${className}`} role={name ? 'img' : undefined} aria-label={name ? `${name} profile` : undefined} aria-hidden={name ? undefined : true}>
-      <svg viewBox="0 0 160 160" fill="none" aria-hidden="true">
+    <span className={`avatar-face avatar-${portrait ? 'portrait' : safeAvatar} ${className}`} role={name ? 'img' : undefined} aria-label={name ? `${name} profile` : undefined} aria-hidden={name ? undefined : true}>
+      {portrait ? <img className="avatar-portrait-image" src="/assets/other assets/hero-me.jpg" alt="" /> : <svg viewBox="0 0 160 160" fill="none" aria-hidden="true">
         <path className="avatar-light" d="M-10 123 174-13v70L20 175z" />
-        {safeAvatar === 'indigo' ? <>
-          <path d="M34 60h37v23H34zM89 60h37v23H89z" stroke="currentColor" strokeWidth="8" strokeLinejoin="round" />
-          <path d="M72 67h17" stroke="currentColor" strokeWidth="7" />
-        </> : safeAvatar === 'gold' ? <>
-          <path d="m36 65 12-7 12 7M100 65l12-7 12 7" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-        </> : safeAvatar === 'rose' ? <>
-          <circle cx="49" cy="67" r="7" fill="currentColor" />
-          <path d="m99 67 15-3 10 3" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
-        </> : <>
+        {symbol === 'sports' ? <g transform="rotate(-35 80 80)" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M24 80c13-23 33-35 56-35s43 12 56 35c-13 23-33 35-56 35S37 103 24 80Z" />
+          <path d="M45 55v50M115 55v50M61 80h38M68 72v16M80 72v16M92 72v16" />
+        </g> : symbol === 'nightlife' ? <g stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="25" y="56" width="110" height="56" rx="7" />
+          <circle cx="51" cy="84" r="15" /><circle cx="109" cy="84" r="15" />
+          <circle cx="51" cy="84" r="3" fill="currentColor" stroke="none" /><circle cx="109" cy="84" r="3" fill="currentColor" stroke="none" />
+          <path d="M75 71v25M85 71v25M71 80h8M81 89h8M43 39l-5-10M80 35V23M117 39l5-10" />
+        </g> : symbol === 'faith' ? <path d="M69 28h22v33h31v23H91v49H69V84H38V61h31V28Z" fill="currentColor" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" /> : <>
           <circle cx="48" cy="66" r="7" fill="currentColor" />
           <circle cx="112" cy="66" r="7" fill="currentColor" />
+          <path d="M47 100c18 24 48 24 66 0" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
         </>}
-        <path d={safeAvatar === 'mint' ? 'M49 105c18 10 43 9 62-8' : 'M47 100c18 24 48 24 66 0'} stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
-      </svg>
+      </svg>}
     </span>
   );
 }
@@ -75,7 +78,7 @@ function ProfileEditor({ profile, onDone, onCancel }) {
       <h1 id="profiles-title">{profile ? 'Edit profile' : 'Add a profile'}</h1>
       <form className="profiles-form" onSubmit={save}>
         <div className="profiles-form-top">
-          <ProfileAvatar avatar={avatar} />
+          <ProfileAvatar avatar={avatar} taste={taste} />
           <div className="profiles-field">
             <label htmlFor="profile-name">Profile name</label>
             <input id="profile-name" ref={nameRef} value={name} onChange={(event) => { setName(event.target.value); setError(''); }} placeholder="Your name" maxLength={24} autoComplete="off" required aria-describedby="profile-name-help" />
@@ -83,7 +86,7 @@ function ProfileEditor({ profile, onDone, onCancel }) {
           </div>
         </div>
         <fieldset className="profiles-avatar-picker">
-          <legend>Choose a face</legend>
+          <legend>Choose an avatar</legend>
           <div className="profiles-avatar-options">
             {PROFILE_AVATARS.map((option) => (
               <button key={option} type="button" className={`profiles-avatar-option ${avatar === option ? 'is-selected' : ''}`} onClick={() => setAvatar(option)} aria-pressed={avatar === option} aria-label={`${AVATAR_NAMES[option]} avatar`}>
@@ -188,9 +191,9 @@ export default function ProfileChooser({ manageOnly = false, onClose }) {
         {editor ? <ProfileEditor key={editor.id || 'new'} profile={editor.id ? editor : null} onDone={finishEdit} onCancel={finishEdit} /> : <>
           <h1 id="profiles-title" className="profiles-heading" ref={titleRef} tabIndex={-1}>{managing ? 'Manage profiles' : 'Who’s watching?'}</h1>
           <div className="profiles-grid">
-            {profiles.map((profile, index) => <button key={profile.id} className={`profiles-profile ${managing ? 'is-managing' : ''}`} style={{ '--entry-delay': `${160 + index * 70}ms` }} type="button" onClick={() => managing ? setEditor(profile) : selectProfile(profile.id)} aria-label={managing ? `Edit ${profile.name} profile` : `Watch as ${profile.name}`} aria-describedby={managing ? undefined : `profile-tip-${profile.id}`} data-tip-dismissed={dismissedTooltip === profile.id || undefined} onMouseEnter={() => setDismissedTooltip(null)} onFocus={() => setDismissedTooltip(null)} onKeyDown={(event) => { if (!managing && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDismissedTooltip(profile.id); } }}>
-              <span className="profiles-avatar-wrap"><ProfileAvatar avatar={profile.avatar} />{managing && <span className="profiles-edit-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 15 10-10 4 4L9 19l-5 1 1-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m13 7 4 4" stroke="currentColor" strokeWidth="1.8" /></svg></span>}</span>
-              <span className="profiles-name">{profile.name}</span>
+            {profiles.map((profile, index) => <button key={profile.id} className={`profiles-profile ${managing ? 'is-managing' : ''} ${profile.taste === 'creator' ? 'is-creator' : ''}`} style={{ '--entry-delay': `${160 + index * 70}ms` }} type="button" onClick={() => managing ? setEditor(profile) : selectProfile(profile.id)} aria-label={managing ? `Edit ${profile.name} profile` : profile.taste === 'creator' ? `About ${profile.name}` : `Watch as ${profile.name}`} aria-describedby={managing ? undefined : `profile-tip-${profile.id}`} data-tip-dismissed={dismissedTooltip === profile.id || undefined} onMouseEnter={() => setDismissedTooltip(null)} onFocus={() => setDismissedTooltip(null)} onKeyDown={(event) => { if (!managing && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDismissedTooltip(profile.id); } }}>
+              <span className="profiles-avatar-wrap"><ProfileAvatar avatar={profile.avatar} taste={profile.taste} />{managing && <span className="profiles-edit-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 15 10-10 4 4L9 19l-5 1 1-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m13 7 4 4" stroke="currentColor" strokeWidth="1.8" /></svg></span>}</span>
+              <span className="profiles-name">{profile.name}</span>{profile.taste === 'creator' && <span className="profiles-creator-hint">Meet the creator</span>}
               {!managing && <span className="profiles-tooltip" id={`profile-tip-${profile.id}`} role="tooltip"><span className="profiles-tooltip-label">{getProfileCollection(profile.taste).label}</span>{getProfileCollection(profile.taste).tooltip}</span>}
             </button>)}
             {managing && profiles.length < MAX_PROFILES && <button className="profiles-profile profiles-add" style={{ '--entry-delay': `${160 + profiles.length * 70}ms` }} type="button" onClick={() => setEditor({})}><span className="profiles-add-face"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 10v28M10 24h28" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></span><span className="profiles-name">Add profile</span></button>}

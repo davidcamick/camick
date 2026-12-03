@@ -14,3 +14,7 @@
 .film-card-wordmark{font-family:CamickHeavy,Arial,sans-serif;font-size:15px;letter-spacing:-.6px;color:#fff;text-shadow:0 1px 8px #000;border-bottom:2px solid var(--cinema-red);padding-bottom:3px}
 .detail-overline b{text-transform:none;font-family:CamickHeavy,Arial,sans-serif;font-size:22px;letter-spacing:-1px;color:#fff;border-bottom:2px solid var(--cinema-red);padding-bottom:3px}
 .player-overline{font-family:CamickHeavy,Arial,sans-serif;color:#e4dfe0;text-transform:none;letter-spacing:.2px;font-size:15px}
+
+.film-card-title.film-card-title-long { font-size: clamp(17px, 6.5cqw, 28px); line-height: 1.08; letter-spacing: -.025em; right: 16px; text-wrap: balance; }
+.detail-hero h2.detail-title-long { font-size: clamp(27px, 4.2vw, 49px); line-height: 1.07; letter-spacing: -.03em; max-width: 680px; text-wrap: balance; }
+@media (max-width:600px) { .detail-hero h2.detail-title-long { font-size: 31px; } }

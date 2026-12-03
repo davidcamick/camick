@@ -6,3 +6,6 @@ dist
 
 # Video masters — kept locally, never deployed or committed
 masters/
+
+# Full-film encodes are private preview build artifacts, never GitHub assets.
+public/assets/streams/

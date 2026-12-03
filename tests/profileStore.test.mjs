@@ -21,7 +21,7 @@ const profile = (state, id) => state.profiles.find((entry) => entry.id === id);
 test('first visit asks for a profile; valid stored selection is restored', () => {
   const initial = createDefaultProfileState();
   assert.equal(initial.activeProfileId, null);
-  assert.deepEqual(initial.profiles.map(({ taste }) => taste), ['all', 'sports', 'nightlife', 'faith']);
+  assert.deepEqual(initial.profiles.map(({ taste }) => taste), ['all', 'sports', 'nightlife', 'faith', 'creator']);
   const selected = reduceProfileState(initial, { type: 'select', id: 'after-hours' });
   assert.equal(parseProfileState(JSON.stringify(selected)).activeProfileId, 'after-hours');
 });
@@ -45,7 +45,7 @@ test('persisted names, ids, arrays, settings, and unknown fields are sanitized',
   state.profiles.push({ ...state.profiles[0] });
   state.settings = { autoplay: 'false', intro: false, unknown: true };
   const clean = sanitizeProfileState(state);
-  assert.equal(clean.profiles.length, 4);
+  assert.equal(clean.profiles.length, 5);
   assert.equal(clean.profiles[0].name, 'A viewer');
   assert.equal(clean.profiles[0].avatar, 'crimson');
   assert.equal(clean.profiles[0].taste, 'all');
@@ -91,7 +91,7 @@ test('adding and editing enforce profile limits without overwriting another list
     { type: 'add', id: 'new-2', profile: { name: 'Another guest', avatar: 'rose', taste: 'all' } },
   );
   assert.equal(state.profiles.length, MAX_PROFILES);
-  assert.throws(() => reduceProfileState(state, { type: 'add', id: 'new-3', profile: { name: 'Too many' } }), /six profiles/);
+  assert.throws(() => reduceProfileState(state, { type: 'add', id: 'new-3', profile: { name: 'Too many' } }), /seven profiles/);
   assert.throws(() => reduceProfileState(state, { type: 'update', id: 'new-1', changes: { name: '   ' } }), /name/);
   state = reduceProfileState(state, { type: 'update', id: 'new-1', changes: { name: 'Updated', savedIds: ['injected'], id: 'sports' } });
   assert.equal(profile(state, 'new-1').id, 'new-1');
@@ -105,6 +105,7 @@ test('delete removes the selected profile but never the last profile', () => {
     { type: 'delete', id: 'after-hours' },
     { type: 'delete', id: 'sports' },
     { type: 'delete', id: 'faithful' },
+    { type: 'delete', id: 'creator' },
   );
   assert.equal(state.activeProfileId, null);
   assert.equal(state.profiles.length, 1);
@@ -154,11 +155,11 @@ const legacyState = () => ({
   settings: { autoplay: false, intro: false },
 });
 
-test('the four defaults use the requested names, order and collection scopes', () => {
+test('the five defaults use the requested names, order and collection scopes', () => {
   const state = createDefaultProfileState();
   assert.deepEqual(state.profiles.map(({ name, taste }) => [name, taste]), [
     ['All Access', 'all'], ['The Athlete', 'sports'],
-    ['The Usual at the Club', 'nightlife'], ['The Faithful', 'faith'],
+    ['The Usual at the Club', 'nightlife'], ['The Faithful', 'faith'], ['David Camick', 'creator'],
   ]);
   assert.equal(profile(state, 'faithful').avatar, 'mint');
   assert.equal(getProfileCollection('faith').empty, true);
@@ -170,7 +171,7 @@ test('v1 migration renames and reorders built-ins without losing lists, history 
   legacy.profiles[2].avatar = 'rose';
   const migrated = parseProfileState(JSON.stringify(legacy));
   assert.equal(migrated.version, PROFILE_STORE_VERSION);
-  assert.deepEqual(migrated.profiles.map(({ id }) => id), ['all-access', 'sports', 'after-hours', 'faithful']);
+  assert.deepEqual(migrated.profiles.map(({ id }) => id), ['all-access', 'sports', 'after-hours', 'faithful', 'creator']);
   for (const old of legacy.profiles) {
     const current = profile(migrated, old.id);
     assert.deepEqual(current.savedIds, old.savedIds);
@@ -185,18 +186,18 @@ test('v1 migration renames and reorders built-ins without losing lists, history 
   assert.equal(legacy.version, 1, 'migration does not mutate its input');
 });
 
-test('a full v1 store keeps both personal viewers when Faithful is added', () => {
+test('a full v1 store keeps both personal viewers when Faithful and the creator are added', () => {
   const legacy = legacyState();
   for (const id of ['viewer-one', 'viewer-two']) legacy.profiles.push({
     id, name: id, avatar: 'rose', taste: 'all', savedIds: ['neon'], recentlyPlayedIds: ['two-checks'],
   });
   const migrated = sanitizeProfileState(legacy);
-  assert.equal(migrated.profiles.length, 6);
-  assert.deepEqual(migrated.profiles.slice(4), legacy.profiles.slice(3));
+  assert.equal(migrated.profiles.length, 7);
+  assert.deepEqual(migrated.profiles.slice(5), legacy.profiles.slice(3));
   assert.deepEqual(parseProfileState(JSON.stringify(migrated)), migrated);
 });
 
-test('migration respects removed old profiles and does not recreate removed v2 profiles', () => {
+test('migration respects removed old profiles and does not recreate removed current profiles', () => {
   const legacy = legacyState();
   legacy.profiles = legacy.profiles.filter(({ id }) => id !== 'after-hours');
   const migrated = sanitizeProfileState(legacy);
@@ -220,4 +221,45 @@ test('collection matching keeps sports, nightlife and the empty faith collection
   assert.equal(filmInCollection(church, 'all'), true);
   assert.equal(filmInCollection(sports, 'unknown'), true);
   assert.equal(getProfileCollection('unknown'), getProfileCollection('all'));
+});
+
+
+test('v2 migration adds the creator after collections without changing existing viewers', () => {
+  const legacy = { ...createDefaultProfileState(), version: 2 };
+  legacy.profiles = legacy.profiles.filter(({ id }) => id !== 'creator');
+  legacy.profiles.push({ id: 'guest-one', name: 'Guest one', avatar: 'rose', taste: 'all', savedIds: ['revenge'], recentlyPlayedIds: ['neon'] });
+  legacy.profiles.push({ id: 'guest-two', name: 'Guest two', avatar: 'indigo', taste: 'nightlife', savedIds: ['two-checks'], recentlyPlayedIds: ['byx-rush'] });
+  legacy.profiles[0].name = 'My collection';
+  legacy.activeProfileId = 'guest-two';
+  legacy.settings = { autoplay: false, intro: false };
+  const migrated = sanitizeProfileState(legacy);
+  assert.equal(migrated.version, 3);
+  assert.equal(migrated.profiles.length, 7);
+  assert.equal(migrated.profiles[4].id, 'creator');
+  assert.equal(migrated.activeProfileId, 'guest-two');
+  assert.deepEqual(migrated.settings, legacy.settings);
+  for (const old of legacy.profiles) assert.deepEqual(profile(migrated, old.id), old);
+  assert.equal(profile(migrated, 'creator').avatar, 'portrait');
+  assert.equal(profile(migrated, 'creator').taste, 'creator');
+  assert.deepEqual(sanitizeProfileState(migrated), migrated);
+});
+
+test('v2 migration respects a removed Faithful and v3 does not resurrect a removed creator', () => {
+  const legacy = { ...createDefaultProfileState(), version: 2 };
+  legacy.profiles = legacy.profiles.filter(({ id }) => !['faithful', 'creator'].includes(id));
+  const migrated = sanitizeProfileState(legacy);
+  assert.equal(profile(migrated, 'faithful'), undefined);
+  assert.equal(profile(migrated, 'creator').name, 'David Camick');
+  const removed = reduceProfileState(migrated, { type: 'delete', id: 'creator' });
+  assert.equal(profile(sanitizeProfileState(removed), 'creator'), undefined);
+});
+
+test('creator destination is about the filmmaker rather than a film collection', () => {
+  const creator = getProfileCollection('creator');
+  assert.equal(creator.label, 'About me');
+  assert.match(creator.tooltip, /filmmaker/);
+  assert.equal(creator.continueLabel, 'About me');
+  for (const category of ['all', 'sports', 'nightlife', 'faith', 'creator']) {
+    assert.equal(filmInCollection({ category }, 'creator'), false);
+  }
 });
