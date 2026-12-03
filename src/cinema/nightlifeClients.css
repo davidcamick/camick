@@ -82,11 +82,6 @@
 .nightlife-cast-button:focus-visible .nightlife-cast-photo { transform: scale(1.045); filter: saturate(1); }
 .nightlife-cast-button:hover .nightlife-cast-art::after,
 .nightlife-cast-button:focus-visible .nightlife-cast-art::after { opacity: 1; }
-.nightlife-cast-logo { position: absolute; z-index: 1; left: 10%; right: 10%; top: 28%; display: block; pointer-events: none; }
-.nightlife-cast-logo img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 12px #000c); }
-.nightlife-cast-art-two-dimes .nightlife-cast-photo { opacity: .6; }
-.nightlife-cast-art-amphitheater .nightlife-cast-logo { top: 8%; left: 13%; right: 13%; }
-.nightlife-cast-art-amphitheater .nightlife-cast-logo img { filter: brightness(0) invert(1) drop-shadow(0 2px 7px #000); }
 .nightlife-cast-work { position: absolute; left: 18px; right: 18px; bottom: 19px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; opacity: 0; transform: translateY(8px); transition: opacity 250ms ease, transform 250ms ease; }
 .nightlife-cast-button:hover .nightlife-cast-work,
 .nightlife-cast-button:focus-visible .nightlife-cast-work { opacity: 1; transform: translateY(0); }
