@@ -1,10 +1,4 @@
 {
-  "bama-cinematic": {
-    "src": "/assets/streams/bama-cinematic/index.m3u8",
-    "poster": "/assets/streams/bama-cinematic/poster.jpg",
-    "width": 1920,
-    "height": 1080
-  },
   "congress": {
     "src": "/assets/streams/congress/index.m3u8",
     "poster": "/assets/streams/congress/poster.jpg",
@@ -29,12 +23,6 @@
     "width": 1440,
     "height": 1080
   },
-  "fish-bowl": {
-    "src": "/assets/streams/fish-bowl/index.m3u8",
-    "poster": "/assets/streams/fish-bowl/poster.jpg",
-    "width": 1920,
-    "height": 1080
-  },
   "fsu-static": {
     "src": "/assets/streams/fsu-static/index.m3u8",
     "poster": "/assets/streams/fsu-static/poster.jpg",
@@ -47,40 +35,10 @@
     "width": 1080,
     "height": 1920
   },
-  "lsu-experience": {
-    "src": "/assets/streams/lsu-experience/index.m3u8",
-    "poster": "/assets/streams/lsu-experience/poster.jpg",
-    "width": 1440,
-    "height": 1080
-  },
   "mintz": {
     "src": "/assets/streams/mintz/index.m3u8",
     "poster": "/assets/streams/mintz/poster.jpg",
     "width": 1080,
     "height": 1920
-  },
-  "msu-blocking": {
-    "src": "/assets/streams/msu-blocking/index.m3u8",
-    "poster": "/assets/streams/msu-blocking/poster.jpg",
-    "width": 1440,
-    "height": 1080
-  },
-  "revenge": {
-    "src": "/assets/streams/revenge/index.m3u8",
-    "poster": "/assets/streams/revenge/poster.jpg",
-    "width": 1440,
-    "height": 1080
-  },
-  "shipwrek": {
-    "src": "/assets/streams/shipwrek/index.m3u8",
-    "poster": "/assets/streams/shipwrek/poster.jpg",
-    "width": 1440,
-    "height": 1080
-  },
-  "tennessee-recap": {
-    "src": "/assets/streams/tennessee-recap/index.m3u8",
-    "poster": "/assets/streams/tennessee-recap/poster.jpg",
-    "width": 1440,
-    "height": 1080
   }
 }
