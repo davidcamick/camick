@@ -4,6 +4,8 @@
   background: #000;
 }
 .player-dialog-source.player-dialog-portrait { width: min(650px, 100%); }
+.player-dialog-portrait:not(.player-dialog-source) { width: min(650px, 100%); }
+.player-dialog-portrait:not(.player-dialog-source) .player-screen { height: min(62svh, 660px); aspect-ratio: auto; }
 .source-video { position: relative; width: 100%; height: 100%; background: #000; }
 .source-video video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
 .source-video video:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }

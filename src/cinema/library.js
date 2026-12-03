@@ -1,5 +1,6 @@
 import { CLIPS, CLIENTS } from '../data/site';
 import playbackSources from './playbackSources.json';
+import newDriveProjects from './newDriveProjects.json';
 
 const platformFor = (href) => href.includes('instagram.com') ? 'Instagram' : href.includes('drive.google.com') ? 'Google Drive' : 'Vimeo';
 const embedFor = (href) => {
@@ -107,7 +108,7 @@ const formatRuntime = (durationSeconds) => {
   const seconds = Math.round(durationSeconds);
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 };
-const driveFilms = DRIVE_PROJECTS.map((project) => {
+const driveFilms = [...newDriveProjects, ...DRIVE_PROJECTS].map((project) => {
   const legacy = LEGACY_FILMS.find((film) => film.id === project.id);
   const href = `https://drive.google.com/file/d/${project.sourceDriveId}/view`;
   return {
@@ -116,7 +117,7 @@ const driveFilms = DRIVE_PROJECTS.map((project) => {
     ...project,
     href,
     runtime: formatRuntime(project.durationSeconds),
-    img: { sm: `/assets/portfolio/${project.id}-sm.webp`, lg: `/assets/portfolio/${project.id}-lg.webp`, smWidth: 960, lgWidth: ['congress', 'dimes-uk', 'greg', 'mintz'].includes(project.id) ? 2160 : 2560 },
+    img: project.img || { sm: `/assets/portfolio/${project.id}-sm.webp`, lg: `/assets/portfolio/${project.id}-lg.webp`, smWidth: 960, lgWidth: ['congress', 'dimes-uk', 'greg', 'mintz'].includes(project.id) ? 2160 : 2560 },
     platform: 'Google Drive', embedUrl: embedFor(href),
     playback: playbackSources[project.id],
   };
@@ -143,7 +144,8 @@ export const filmById = (id) => ALL_FILMS.find((film) => film.id === id);
 export const filmsByIds = (ids = []) => ids.map(filmById).filter(Boolean);
 export const SPORTS_FILMS = FILMS.filter((film) => film.category === 'sports');
 export const NIGHTLIFE_FILMS = FILMS.filter((film) => film.category === 'nightlife');
-export const FEATURED = ['showreel', 'fsu-static', 'fetty-wap'].map(filmById);
+export const MISC_FILMS = FILMS.filter((film) => film.category === 'misc');
+export const FEATURED = ['showreel', 'fsu-static', 'fetty-wap', 'gta-two-dimes'].map(filmById);
 export const CLIENT_CREDITS = CLIENTS.map((client) => ({ ...client, image: `/assets/clients/opt/${{ alabama: 'alabama', nle: 'nle', overtime: 'overtime', byx: 'byx', shipwrek: 'shipwrek' }[client.id]}.webp` }));
 export function searchFilms(query) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

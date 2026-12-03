@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const STATIC_ROUTES = Object.freeze([
   'events',
   'sports',
+  'other',
   'about',
   'contact',
   'resume',

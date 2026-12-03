@@ -30,7 +30,7 @@ test('all public routes and the fallback load the built app, preserving assets a
 
   const result = await finalizeBuild(dist);
 
-  assert.deepEqual(result.routes, ['events', 'sports', 'about', 'contact', 'resume', 'video', 'links', 'my-list', 'search']);
+  assert.deepEqual(result.routes, ['events', 'sports', 'other', 'about', 'contact', 'resume', 'video', 'links', 'my-list', 'search']);
   for (const route of STATIC_ROUTES) {
     const routeHtml = await readFile(join(dist, route, 'index.html'), 'utf8');
     assert.equal(routeHtml, appHtml, `${route} must use the built entry without changing root asset URLs`);
@@ -71,7 +71,7 @@ test('CLI supports a positional build directory, defaults to dist, and reports m
 
   const explicit = spawnSync(process.execPath, [scriptPath, dist], { cwd: tmpdir(), encoding: 'utf8' });
   assert.equal(explicit.status, 0, explicit.stderr);
-  assert.match(explicit.stdout, /Prepared 9 route entry points/);
+  assert.match(explicit.stdout, /Prepared 10 route entry points/);
 
   const defaultPath = spawnSync(process.execPath, [scriptPath], { cwd: directory, encoding: 'utf8' });
   assert.equal(defaultPath.status, 0, defaultPath.stderr);

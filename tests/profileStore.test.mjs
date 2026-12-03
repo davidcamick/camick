@@ -21,7 +21,7 @@ const profile = (state, id) => state.profiles.find((entry) => entry.id === id);
 test('first visit asks for a profile; valid stored selection is restored', () => {
   const initial = createDefaultProfileState();
   assert.equal(initial.activeProfileId, null);
-  assert.deepEqual(initial.profiles.map(({ taste }) => taste), ['all', 'sports', 'nightlife', 'faith', 'creator']);
+  assert.deepEqual(initial.profiles.map(({ taste }) => taste), ['all', 'sports', 'nightlife', 'misc', 'creator']);
   const selected = reduceProfileState(initial, { type: 'select', id: 'after-hours' });
   assert.equal(parseProfileState(JSON.stringify(selected)).activeProfileId, 'after-hours');
 });
@@ -159,11 +159,12 @@ test('the five defaults use the requested names, order and collection scopes', (
   const state = createDefaultProfileState();
   assert.deepEqual(state.profiles.map(({ name, taste }) => [name, taste]), [
     ['All Access', 'all'], ['The Athlete', 'sports'],
-    ['The Usual at the Club', 'nightlife'], ['The Faithful', 'faith'], ['David Camick', 'creator'],
+    ['The Usual at the Club', 'nightlife'], ['Other Projects', 'misc'], ['David Camick', 'creator'],
   ]);
   assert.equal(profile(state, 'faithful').avatar, 'mint');
-  assert.equal(getProfileCollection('faith').empty, true);
-  assert.match(getProfileCollection('faith').description, /church and faith.*coming soon/);
+  assert.equal(getProfileCollection('misc').empty, false);
+  assert.equal(getProfileCollection('misc').label, 'Other / Misc Projects');
+  assert.match(getProfileCollection('misc').description, /miscellaneous projects/);
 });
 
 test('v1 migration renames and reorders built-ins without losing lists, history or settings', () => {
@@ -186,7 +187,17 @@ test('v1 migration renames and reorders built-ins without losing lists, history 
   assert.equal(legacy.version, 1, 'migration does not mutate its input');
 });
 
-test('a full v1 store keeps both personal viewers when Faithful and the creator are added', () => {
+test('v1 migration keeps edited default profile names and collection choices', () => {
+  const legacy = legacyState();
+  legacy.profiles[2].name = 'My favorite films';
+  legacy.profiles[2].taste = 'nightlife';
+  const migrated = sanitizeProfileState(legacy);
+  assert.deepEqual(profile(migrated, 'sports'), legacy.profiles[2]);
+  assert.equal(profile(migrated, 'faithful').name, 'Other Projects');
+  assert.equal(profile(migrated, 'faithful').taste, 'misc');
+});
+
+test('a full v1 store keeps both personal viewers when Other Projects and the creator are added', () => {
   const legacy = legacyState();
   for (const id of ['viewer-one', 'viewer-two']) legacy.profiles.push({
     id, name: id, avatar: 'rose', taste: 'all', savedIds: ['neon'], recentlyPlayedIds: ['two-checks'],
@@ -206,19 +217,20 @@ test('migration respects removed old profiles and does not recreate removed curr
   assert.equal(profile(sanitizeProfileState(withoutFaithful), 'faithful'), undefined);
 });
 
-test('collection matching keeps sports, nightlife and the empty faith collection separate', () => {
+test('collection matching keeps sports, nightlife and miscellaneous projects separate', () => {
   const sports = { category: 'sports' };
   const byx = { category: 'nightlife', client: 'Beta Upsilon Chi' };
   const reel = { category: 'all' };
-  const church = { category: 'faith' };
+  const miscellaneous = { category: 'misc' };
   assert.equal(filmInCollection(sports, 'sports'), true);
   assert.equal(filmInCollection(byx, 'sports'), false);
   assert.equal(filmInCollection(byx, 'nightlife'), true);
-  assert.equal(filmInCollection(byx, 'faith'), false);
-  assert.equal(filmInCollection(reel, 'faith'), false);
+  assert.equal(filmInCollection(byx, 'misc'), false);
+  assert.equal(filmInCollection(sports, 'misc'), false);
+  assert.equal(filmInCollection(reel, 'misc'), false);
   assert.equal(filmInCollection(reel, 'sports'), false);
-  assert.equal(filmInCollection(church, 'faith'), true);
-  assert.equal(filmInCollection(church, 'all'), true);
+  assert.equal(filmInCollection(miscellaneous, 'misc'), true);
+  assert.equal(filmInCollection(miscellaneous, 'all'), true);
   assert.equal(filmInCollection(sports, 'unknown'), true);
   assert.equal(getProfileCollection('unknown'), getProfileCollection('all'));
 });
@@ -233,7 +245,7 @@ test('v2 migration adds the creator after collections without changing existing 
   legacy.activeProfileId = 'guest-two';
   legacy.settings = { autoplay: false, intro: false };
   const migrated = sanitizeProfileState(legacy);
-  assert.equal(migrated.version, 3);
+  assert.equal(migrated.version, PROFILE_STORE_VERSION);
   assert.equal(migrated.profiles.length, 7);
   assert.equal(migrated.profiles[4].id, 'creator');
   assert.equal(migrated.activeProfileId, 'guest-two');
@@ -244,7 +256,7 @@ test('v2 migration adds the creator after collections without changing existing 
   assert.deepEqual(sanitizeProfileState(migrated), migrated);
 });
 
-test('v2 migration respects a removed Faithful and v3 does not resurrect a removed creator', () => {
+test('v2 migration respects a removed collection and current schemas do not resurrect a removed creator', () => {
   const legacy = { ...createDefaultProfileState(), version: 2 };
   legacy.profiles = legacy.profiles.filter(({ id }) => !['faithful', 'creator'].includes(id));
   const migrated = sanitizeProfileState(legacy);
@@ -254,12 +266,54 @@ test('v2 migration respects a removed Faithful and v3 does not resurrect a remov
   assert.equal(profile(sanitizeProfileState(removed), 'creator'), undefined);
 });
 
+for (const version of [2, 3]) {
+  test(`v${version} faith migration keeps identity, selection, lists, history and custom names`, () => {
+    const legacy = { ...createDefaultProfileState(), version, activeProfileId: 'faithful' };
+    if (version === 2) legacy.profiles = legacy.profiles.filter(({ id }) => id !== 'creator');
+    Object.assign(profile(legacy, 'faithful'), {
+      name: 'The Faithful', taste: 'faith', avatar: 'rose',
+      savedIds: ['revenge', 'neon'], recentlyPlayedIds: ['two-checks', 'revenge'],
+    });
+    legacy.profiles.push({
+      id: 'my-collection', name: 'The Faithful', taste: 'faith', avatar: 'gold',
+      savedIds: ['byx-rush'], recentlyPlayedIds: ['neon'],
+    });
+    legacy.settings = { autoplay: false, intro: false };
+    const before = structuredClone(legacy);
+    const migrated = sanitizeProfileState(legacy);
+    assert.equal(migrated.version, PROFILE_STORE_VERSION);
+    assert.equal(migrated.activeProfileId, 'faithful');
+    assert.deepEqual(migrated.settings, legacy.settings);
+    assert.deepEqual(profile(migrated, 'faithful'), {
+      ...profile(legacy, 'faithful'), name: 'Other Projects', taste: 'misc',
+    });
+    assert.deepEqual(profile(migrated, 'my-collection'), {
+      ...profile(legacy, 'my-collection'), taste: 'misc',
+    }, 'a custom identity with the former default name keeps its name');
+    assert.deepEqual(legacy, before, 'migration leaves the input unchanged');
+    assert.deepEqual(parseProfileState(JSON.stringify(migrated)), migrated, 'migration is idempotent');
+
+    profile(legacy, 'faithful').name = 'My personal picks';
+    assert.equal(profile(sanitizeProfileState(legacy), 'faithful').name, 'My personal picks');
+  });
+}
+
+test('v3 migration leaves deleted collection and creator profiles deleted', () => {
+  const legacy = { ...createDefaultProfileState(), version: 3, activeProfileId: 'sports' };
+  legacy.profiles = legacy.profiles.filter(({ id }) => !['faithful', 'creator'].includes(id));
+  const migrated = sanitizeProfileState(legacy);
+  assert.deepEqual(migrated.profiles, legacy.profiles);
+  assert.equal(migrated.activeProfileId, 'sports');
+  assert.equal(profile(migrated, 'faithful'), undefined);
+  assert.equal(profile(migrated, 'creator'), undefined);
+});
+
 test('creator destination is about the filmmaker rather than a film collection', () => {
   const creator = getProfileCollection('creator');
   assert.equal(creator.label, 'About me');
   assert.match(creator.tooltip, /filmmaker/);
   assert.equal(creator.continueLabel, 'About me');
-  for (const category of ['all', 'sports', 'nightlife', 'faith', 'creator']) {
+  for (const category of ['all', 'sports', 'nightlife', 'misc', 'creator']) {
     assert.equal(filmInCollection({ category }, 'creator'), false);
   }
 });

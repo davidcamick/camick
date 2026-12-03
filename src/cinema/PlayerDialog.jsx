@@ -20,7 +20,9 @@ export default function PlayerDialog({ film, onClose }) {
   const isInstagram = film.platform === 'Instagram';
   const sourceSelected = Boolean(film.playback?.src) && fallbackId !== film.id;
   const sourceFailed = sourceSelected && sourceFailedId === film.id;
-  const isPortrait = sourceSelected && film.playback.width < film.playback.height;
+  const isPortrait = sourceSelected
+    ? film.playback.width < film.playback.height
+    : film.sourceWidth > 0 && film.sourceWidth < film.sourceHeight;
   const openOriginalPlayer = () => setFallbackId(film.id);
 
   return createPortal(<div className="player-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}>

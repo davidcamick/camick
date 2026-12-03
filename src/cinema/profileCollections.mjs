@@ -2,8 +2,8 @@
 const COLLECTIONS = Object.freeze({
   all: Object.freeze({
     label: 'All work',
-    tooltip: 'Explore the full collection, from sports to nightlife and entertainment.',
-    description: 'You’ll see my full collection of work, from sports and athlete stories to nightlife, music and entertainment.',
+    tooltip: 'Explore the full collection: sports, nightlife, entertainment and other projects.',
+    description: 'You’ll see my full collection of work, from sports and athlete stories to nightlife, music and other creative projects.',
     continueLabel: 'All Access',
     empty: false,
   }),
@@ -21,12 +21,12 @@ const COLLECTIONS = Object.freeze({
     continueLabel: 'Nightlife',
     empty: false,
   }),
-  faith: Object.freeze({
-    label: 'Faith & church',
-    tooltip: 'Church and faith projects are coming soon to this collection.',
-    description: 'This is the home for my church and faith projects. The collection is coming soon, with new stories on the way.',
-    continueLabel: 'The Faithful',
-    empty: true,
+  misc: Object.freeze({
+    label: 'Other / Misc Projects',
+    tooltip: 'Explore my other projects, creative experiments and stories beyond sports and nightlife.',
+    description: 'You’ll see my miscellaneous projects: creative experiments, promotional films and other stories.',
+    continueLabel: 'Other Projects',
+    empty: false,
   }),
   creator: Object.freeze({
     label: 'About me',

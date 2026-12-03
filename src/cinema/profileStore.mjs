@@ -1,17 +1,18 @@
 export const PROFILE_STORAGE_KEY = 'camick.cinema.profiles.v1';
-export const PROFILE_STORE_VERSION = 3;
+export const PROFILE_STORE_VERSION = 4;
 // Preserve a full six-viewer v2 store when adding the creator destination.
 export const MAX_PROFILES = 7;
 export const MAX_RECENT_FILMS = 24;
 export const MAX_SAVED_FILMS = 200;
 export const PROFILE_AVATARS = ['crimson', 'indigo', 'gold', 'mint', 'rose', 'portrait'];
-export const PROFILE_TASTES = ['all', 'sports', 'nightlife', 'faith', 'creator'];
+export const PROFILE_TASTES = ['all', 'sports', 'nightlife', 'misc', 'creator'];
 
 const DEFAULT_PROFILES = [
   { id: 'all-access', name: 'All Access', avatar: 'crimson', taste: 'all' },
   { id: 'sports', name: 'The Athlete', avatar: 'gold', taste: 'sports' },
   { id: 'after-hours', name: 'The Usual at the Club', avatar: 'indigo', taste: 'nightlife' },
-  { id: 'faithful', name: 'The Faithful', avatar: 'mint', taste: 'faith' },
+  // Keep this identity stable so existing lists and the selected profile survive.
+  { id: 'faithful', name: 'Other Projects', avatar: 'mint', taste: 'misc' },
   { id: 'creator', name: 'David Camick', avatar: 'portrait', taste: 'creator' },
 ];
 const freshProfile = (profile) => ({ ...profile, savedIds: [], recentlyPlayedIds: [] });
@@ -37,7 +38,7 @@ export function createDefaultProfileState() {
 
 /** Keep the existing storage key so v1 lists migrate in place without data loss. */
 export function sanitizeProfileState(value) {
-  if (!plainObject(value) || ![1, 2, PROFILE_STORE_VERSION].includes(value.version) || !Array.isArray(value.profiles)) {
+  if (!plainObject(value) || ![1, 2, 3, PROFILE_STORE_VERSION].includes(value.version) || !Array.isArray(value.profiles)) {
     return createDefaultProfileState();
   }
   const seen = new Set();
@@ -46,24 +47,27 @@ export function sanitizeProfileState(value) {
   for (const candidate of value.profiles) {
     if (profiles.length >= profileLimit) break;
     if (!plainObject(candidate) || !validId(candidate.id) || seen.has(candidate.id)) continue;
-    const name = cleanName(candidate.name);
+    let name = cleanName(candidate.name);
     if (!name) continue;
+    const taste = value.version < 4 && candidate.taste === 'faith' ? 'misc' : candidate.taste;
+    if (value.version < 4 && candidate.id === 'faithful' && name === 'The Faithful') name = 'Other Projects';
     seen.add(candidate.id);
     profiles.push({
       id: candidate.id,
       name,
       avatar: PROFILE_AVATARS.includes(candidate.avatar) ? candidate.avatar : 'crimson',
-      taste: PROFILE_TASTES.includes(candidate.taste) ? candidate.taste : 'all',
+      taste: PROFILE_TASTES.includes(taste) ? taste : 'all',
       savedIds: cleanFilmIds(candidate.savedIds, MAX_SAVED_FILMS),
       recentlyPlayedIds: cleanFilmIds(candidate.recentlyPlayedIds, MAX_RECENT_FILMS),
     });
   }
   if (!profiles.length) return createDefaultProfileState();
   if (value.version === 1) {
-    // Change only the built-in identities; retain their lists, history and avatars.
+    // Rename old defaults without replacing names or collection choices a viewer edited.
+    const oldDefaultNames = { 'all-access': 'All access', sports: 'Sports', 'after-hours': 'After hours' };
     profiles = profiles.map((profile) => {
       const preset = DEFAULT_PROFILES.find(({ id }) => id === profile.id);
-      return preset ? { ...profile, name: preset.name, taste: preset.taste } : profile;
+      return preset && profile.name === oldDefaultNames[profile.id] ? { ...profile, name: preset.name } : profile;
     });
     if (!profiles.some(({ id }) => id === 'faithful')) {
       profiles.push(freshProfile(DEFAULT_PROFILES.find(({ id }) => id === 'faithful')));

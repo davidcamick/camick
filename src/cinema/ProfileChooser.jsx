@@ -9,14 +9,14 @@ const TASTES = [
   { value: 'all', label: 'A little of everything' },
   { value: 'nightlife', label: 'After hours' },
   { value: 'sports', label: 'Gameday' },
-  { value: 'faith', label: 'Faith & church' },
+  { value: 'misc', label: 'Other / Misc Projects' },
   { value: 'creator', label: 'About David' },
 ];
 
 /** Shared illustrated collection symbols and the existing creator portrait. */
 export function ProfileAvatar({ avatar = 'crimson', taste, name, className = '' }) {
   const safeAvatar = PROFILE_AVATARS.includes(avatar) ? avatar : 'crimson';
-  const symbol = taste || ({ gold: 'sports', indigo: 'nightlife', mint: 'faith', portrait: 'creator' }[safeAvatar] || 'all');
+  const symbol = taste || ({ gold: 'sports', indigo: 'nightlife', mint: 'misc', portrait: 'creator' }[safeAvatar] || 'all');
   const portrait = symbol === 'creator' || safeAvatar === 'portrait';
   return (
     <span className={`avatar-face avatar-${portrait ? 'portrait' : safeAvatar} ${className}`} role={name ? 'img' : undefined} aria-label={name ? `${name} profile` : undefined} aria-hidden={name ? undefined : true}>
@@ -30,7 +30,12 @@ export function ProfileAvatar({ avatar = 'crimson', taste, name, className = '' 
           <circle cx="51" cy="84" r="15" /><circle cx="109" cy="84" r="15" />
           <circle cx="51" cy="84" r="3" fill="currentColor" stroke="none" /><circle cx="109" cy="84" r="3" fill="currentColor" stroke="none" />
           <path d="M75 71v25M85 71v25M71 80h8M81 89h8M43 39l-5-10M80 35V23M117 39l5-10" />
-        </g> : symbol === 'faith' ? <path d="M69 28h22v33h31v23H91v49H69V84H38V61h31V28Z" fill="currentColor" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" /> : <>
+        </g> : symbol === 'misc' ? <g stroke="currentColor" strokeWidth="5.5" strokeLinejoin="round">
+          <rect x="32" y="32" width="39" height="39" rx="7" />
+          <circle cx="109" cy="51" r="20" />
+          <path d="m50 89 23 39H27l23-39Z" />
+          <path d="m108 86 23 23-23 23-23-23 23-23Z" />
+        </g> : <>
           <circle cx="48" cy="66" r="7" fill="currentColor" />
           <circle cx="112" cy="66" r="7" fill="currentColor" />
           <path d="M47 100c18 24 48 24 66 0" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />

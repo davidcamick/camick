@@ -1,0 +1,327 @@
+[
+  {
+    "id": "uga-bama-wake-up",
+    "title": "Alabama vs. Georgia: Wake Up",
+    "category": "sports",
+    "kind": "Gameday animation",
+    "sourceDriveId": "1LkjL_mWBcwKzbP9ne7vN7xjEDhSvmnfB",
+    "durationSeconds": 15.548867,
+    "sourceWidth": 3840,
+    "sourceHeight": 2880,
+    "sourceFps": "30000/1001",
+    "img": {
+      "sm": "/assets/portfolio/uga-bama-wake-up-sm.webp",
+      "smWidth": 960,
+      "smHeight": 540,
+      "lg": "/assets/portfolio/uga-bama-wake-up-lg.webp",
+      "lgWidth": 2560,
+      "lgHeight": 1440
+    },
+    "description": "An animated Alabama gameday teaser, moving from a football on the midfield logo to stadium lights, a flyover and bold Wake Up titles.",
+    "tags": [
+      "FOOTBALL",
+      "ANIMATION",
+      "GAMEDAY"
+    ]
+  },
+  {
+    "id": "jt-chin-2025",
+    "title": "JT Chin: 2025 Highlights",
+    "category": "sports",
+    "kind": "Player highlight",
+    "sourceDriveId": "1EIjWf52wV7OBryy6i3dnpRN9D4siZaXy",
+    "durationSeconds": 54.095708,
+    "sourceWidth": 2880,
+    "sourceHeight": 3840,
+    "sourceFps": "24000/1001",
+    "img": {
+      "sm": "/assets/portfolio/jt-chin-2025-sm.webp",
+      "smWidth": 960,
+      "smHeight": 540,
+      "lg": "/assets/portfolio/jt-chin-2025-lg.webp",
+      "lgWidth": 2560,
+      "lgHeight": 1440
+    },
+    "description": "A Tulane football highlight reel combining player preparation, game action, touchdown celebrations and a championship closing montage.",
+    "tags": [
+      "FOOTBALL",
+      "PLAYER HIGHLIGHTS"
+    ]
+  },
+  {
+    "id": "gta-two-dimes",
+    "title": "GTA 6 in Real Life: Two Dimes",
+    "category": "misc",
+    "kind": "Creative short",
+    "sourceDriveId": "1O2_2fqYlkP0dcxTyzsnp_ZuOXmkYfpxL",
+    "durationSeconds": 28.645292,
+    "sourceWidth": 2160,
+    "sourceHeight": 3840,
+    "sourceFps": "60000/1001",
+    "img": {
+      "sm": "/assets/portfolio/gta-two-dimes-sm.webp",
+      "smWidth": 960,
+      "smHeight": 540,
+      "lg": "/assets/portfolio/gta-two-dimes-lg.webp",
+      "lgWidth": 2160,
+      "lgHeight": 1215
+    },
+    "description": "A video-game-inspired tour of Two Dimes, following a character from the street to the bar and DJ booth with game-style prompts and graphics.",
+    "tags": [
+      "CREATIVE SHORT",
+      "TWO DIMES",
+      "GAME INSPIRED"
+    ],
+    "previewSrc": "/assets/portfolio/gta-two-dimes-preview.mp4",
+    "previewPortrait": true,
+    "previewPoster": "/assets/portfolio/gta-two-dimes-portrait.webp"
+  },
+  {
+    "id": "dimes-baby",
+    "title": "Dimes Baby",
+    "category": "misc",
+    "kind": "Creative short",
+    "sourceDriveId": "1MSuCyirlPyrBfdzI0vifjwt67Mkaqj_q",
+    "durationSeconds": 61.094376,
+    "sourceWidth": 2160,
+    "sourceHeight": 3840,
+    "sourceFps": "30000/1001",
+    "img": {
+      "sm": "/assets/portfolio/dimes-baby-sm.webp",
+      "smWidth": 960,
+      "smHeight": 540,
+      "lg": "/assets/portfolio/dimes-baby-lg.webp",
+      "lgWidth": 2160,
+      "lgHeight": 1215
+    },
+    "description": "A mock-news short at Two Dimes, blending staged interviews, dramatic reveals, fictional headlines and bar interiors.",
+    "tags": [
+      "CREATIVE SHORT",
+      "TWO DIMES",
+      "MOCK NEWS"
+    ]
+  },
+  {
+    "id": "byx-rush",
+    "title": "Rush 2026",
+    "category": "misc",
+    "kind": "Rush film",
+    "sourceDriveId": "1ta7bRjpohKxJKgNEBQ9zKhAdbKGYiHp7",
+    "durationSeconds": 79.245833,
+    "sourceWidth": 1920,
+    "sourceHeight": 1440,
+    "sourceFps": "24000/1001",
+    "img": {
+      "sm": "/assets/portfolio/byx-rush-sm.webp",
+      "smWidth": 960,
+      "smHeight": 540,
+      "lg": "/assets/portfolio/byx-rush-lg.webp",
+      "lgWidth": 1920,
+      "lgHeight": 1080
+    },
+    "description": "A BYX rush film combining member interviews, outdoor activities, basketball, campus scenes and neon-lit party footage.",
+    "tags": [
+      "RUSH FILM",
+      "GREEK LIFE"
+    ],
+    "previewSrc": null
+  },
+  {
+    "id": "villa-vlog-dimes",
+    "title": "Villa at Two Dimes",
+    "category": "nightlife",
+    "kind": "DJ vlog",
+    "sourceDriveId": "1ILztWqZFFH5S3GLYFzw2ila57E85xhy3",
+    "durationSeconds": 39.406033,
+    "sourceWidth": 3840,
+    "sourceHeight": 2880,
+    "sourceFps": "30000/1001",
+    "img": {
+      "sm": "/assets/portfolio/villa-vlog-dimes-sm.webp",
+      "lg": "/assets/portfolio/villa-vlog-dimes-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 2560
+    },
+    "description": "Backstage arrivals lead into a packed club, DJ performances, crowd reactions, sweeping lights and stage smoke.",
+    "tags": [
+      "NIGHTLIFE",
+      "BEHIND THE SCENES"
+    ]
+  },
+  {
+    "id": "fsu-dimes",
+    "title": "Two Dimes: FSU Night",
+    "category": "nightlife",
+    "kind": "Club recap",
+    "sourceDriveId": "1Z95vV89XyWe5j0GZzfOD0muDPP495pca",
+    "durationSeconds": 16.9169,
+    "sourceWidth": 2160,
+    "sourceHeight": 3840,
+    "sourceFps": "30000/1001",
+    "img": {
+      "sm": "/assets/portfolio/fsu-dimes-sm.webp",
+      "lg": "/assets/portfolio/fsu-dimes-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 2160
+    },
+    "description": "A short club-night edit moves from a playful opening to DJs, dancing guests, bright stage lighting and a packed room.",
+    "tags": [
+      "NIGHTLIFE",
+      "DJ SET"
+    ]
+  },
+  {
+    "id": "tee-grizzley",
+    "title": "Tee Grizzley",
+    "category": "nightlife",
+    "kind": "Concert recap",
+    "sourceDriveId": "1JQWdotuFnOFC0-nuIQadpSaun3AToz4T",
+    "durationSeconds": 28.445083,
+    "sourceWidth": 2160,
+    "sourceHeight": 3840,
+    "sourceFps": "24000/1001",
+    "img": {
+      "sm": "/assets/portfolio/tee-grizzley-sm.webp",
+      "lg": "/assets/portfolio/tee-grizzley-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 2160
+    },
+    "description": "An outdoor performance, crowd close-ups and street interviews appear alongside Rolling Loud: The Movie graphics.",
+    "tags": [
+      "CONCERT",
+      "LIVE MUSIC"
+    ]
+  },
+  {
+    "id": "punk-tactics-dimes",
+    "title": "Two Dimes: Punk Tactics",
+    "category": "nightlife",
+    "kind": "Club recap",
+    "sourceDriveId": "1YFb4iH0ly-5YvXHHjEd_k9brDaGpqge0",
+    "durationSeconds": 28.261567,
+    "sourceWidth": 2160,
+    "sourceHeight": 3840,
+    "sourceFps": "30000/1001",
+    "img": {
+      "sm": "/assets/portfolio/punk-tactics-dimes-sm.webp",
+      "lg": "/assets/portfolio/punk-tactics-dimes-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 2160
+    },
+    "description": "DJs, laser beams, smoke jets and crowd reactions fill a fast-paced night inside Two Dimes.",
+    "tags": [
+      "NIGHTLIFE",
+      "DJ SET"
+    ]
+  },
+  {
+    "id": "madds",
+    "title": "MADDS",
+    "category": "nightlife",
+    "kind": "DJ recap",
+    "sourceDriveId": "12LNULbz_as1YAdogrqRdq5Adf-Egx4Bn",
+    "durationSeconds": 28.361667,
+    "sourceWidth": 2160,
+    "sourceHeight": 3840,
+    "sourceFps": "30000/1001",
+    "img": {
+      "sm": "/assets/portfolio/madds-sm.webp",
+      "lg": "/assets/portfolio/madds-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 2160
+    },
+    "description": "A nighttime DJ performance with crowd reactions, stage smoke, colorful lighting and moments around the decks.",
+    "tags": [
+      "NIGHTLIFE",
+      "DJ SET"
+    ]
+  },
+  {
+    "id": "matroda",
+    "title": "Matroda at Two Dimes",
+    "category": "nightlife",
+    "kind": "DJ recap",
+    "sourceDriveId": "1yK0OMMvNl61dNj7GYEw_zWXDlhXxunJI",
+    "durationSeconds": 25.400375,
+    "sourceWidth": 2160,
+    "sourceHeight": 3840,
+    "sourceFps": "24000/1001",
+    "img": {
+      "sm": "/assets/portfolio/matroda-sm.webp",
+      "lg": "/assets/portfolio/matroda-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 2160
+    },
+    "description": "Backstage details and close-ups at the decks lead into a crowd-filled club performance with beams of light and stage effects.",
+    "tags": [
+      "NIGHTLIFE",
+      "DJ SET"
+    ]
+  },
+  {
+    "id": "two-dimes-first-day",
+    "title": "Two Dimes: First Day of Class",
+    "category": "nightlife",
+    "kind": "Club recap",
+    "sourceDriveId": "1x3qPqvNpHN6vrhd0QYrX4EcYo4SUW2Br",
+    "durationSeconds": 19.26925,
+    "sourceWidth": 2880,
+    "sourceHeight": 2160,
+    "sourceFps": "24000/1001",
+    "img": {
+      "sm": "/assets/portfolio/two-dimes-first-day-sm.webp",
+      "lg": "/assets/portfolio/two-dimes-first-day-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 2560
+    },
+    "description": "An opening exterior shot leads into a packed club, confetti, DJs, laser effects and stage smoke.",
+    "tags": [
+      "NIGHTLIFE",
+      "CLUB RECAP"
+    ]
+  },
+  {
+    "id": "2checks-ice-cube",
+    "title": "2Checks × Ice Cube",
+    "category": "nightlife",
+    "kind": "DJ recap",
+    "sourceDriveId": "1fcGObroryDCtXXeEI6FMKCaP7ADIk2qJ",
+    "durationSeconds": 12.708333,
+    "sourceWidth": 1080,
+    "sourceHeight": 1920,
+    "sourceFps": "24/1",
+    "img": {
+      "sm": "/assets/portfolio/2checks-ice-cube-sm.webp",
+      "lg": "/assets/portfolio/2checks-ice-cube-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 1072
+    },
+    "description": "A short edit pairs backstage arrivals and close-ups at the decks with an outdoor-stage DJ set and crowd moments.",
+    "tags": [
+      "LIVE MUSIC",
+      "BEHIND THE SCENES"
+    ]
+  },
+  {
+    "id": "wild-buffalo-byx",
+    "title": "The Last Wild Buffalo at BYX",
+    "category": "nightlife",
+    "kind": "Live music recap",
+    "sourceDriveId": "1k_rGGC-OFT3i1SC1ovH5lwaLJgtB6gOX",
+    "durationSeconds": 31.906875,
+    "sourceWidth": 2160,
+    "sourceHeight": 3840,
+    "sourceFps": "24000/1001",
+    "img": {
+      "sm": "/assets/portfolio/wild-buffalo-byx-sm.webp",
+      "lg": "/assets/portfolio/wild-buffalo-byx-lg.webp",
+      "smWidth": 960,
+      "lgWidth": 2160
+    },
+    "description": "An outdoor live band performs with guitars and upright bass beneath string lights, surrounded by friends and a nighttime crowd.",
+    "tags": [
+      "LIVE MUSIC",
+      "GREEK LIFE"
+    ]
+  }
+]

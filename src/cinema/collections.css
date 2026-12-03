@@ -1,38 +1,46 @@
-.faith-collection {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  min-height: 88svh;
-  overflow: hidden;
-  padding: 160px var(--cinema-gutter) 120px;
-  background: #0d1313;
+/* The portrait feature keeps its full original frame alongside the title. */
+.billboard-portrait-feature { height: auto; max-height: none; }
+.billboard-portrait-feature .billboard-art > img {
+  filter: blur(24px) saturate(.65) brightness(.35);
+  transform: scale(1.08);
 }
-.faith-collection-glow {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(ellipse at 82% 43%, #33575188, transparent 54%), linear-gradient(115deg, #0b1011 18%, #172522 100%);
+.billboard-portrait-feature .billboard-art > video,
+.billboard-portrait-feature .billboard-art > .billboard-full-frame {
+  inset: 80px 5% 90px auto;
+  width: 44%;
+  height: calc(100% - 170px);
+  object-fit: contain;
+  object-position: center;
+  filter: none;
+  transform: none;
 }
-.faith-collection-glow::after {
-  content: '';
-  position: absolute;
-  width: 38vw;
-  height: 140%;
-  right: 13%;
-  top: -20%;
-  transform: rotate(28deg);
-  background: linear-gradient(90deg, transparent, #d9e9d310, transparent);
-  filter: blur(24px);
+.billboard-portrait-feature .billboard-shade {
+  background: linear-gradient(90deg, #09090bd9, #09090b66 46%, transparent 65%), linear-gradient(0deg, #141414, transparent 18%);
 }
-.faith-collection-content { max-width: 850px; }
-.faith-collection .section-eyebrow { color: #b5c7bc; letter-spacing: .18em; }
-.faith-collection h1 { font-size: clamp(52px, 7.5vw, 108px); line-height: 1.01; letter-spacing: -.055em; margin: 28px 0; }
-.faith-collection-content > p:not(.section-eyebrow) { font-size: clamp(18px, 2vw, 22px); line-height: 1.6; color: #b9c5c0; }
-.faith-collection-actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 34px; }
-.faith-collection-edition { position: absolute; bottom: 35px; left: var(--cinema-gutter); font-size: 12px; letter-spacing: .15em; color: #7d9188; }
+.billboard-portrait-feature .billboard-content { width: 55%; padding-bottom: 180px; }
+.billboard-portrait-feature .feature-title-main { font-size: clamp(44px, 5.5vw, 84px); }
+.billboard-portrait-feature .feature-title > .feature-title-main,
+.billboard-portrait-feature .feature-title > .feature-title-sub { color: #f5f5f1; }
+.billboard-portrait-feature .preview-control { bottom: 150px; }
 @media (max-width: 780px) {
-  .faith-collection { padding-top: 160px; min-height: 86svh; }
-  .faith-collection h1 { margin: 25px 0; }
-  .faith-collection-actions { gap: 12px; }
+  .billboard-portrait-feature { height: auto; min-height: 0; max-height: none; padding-bottom: 110px; }
+  .billboard-portrait-feature .billboard-art > video,
+  .billboard-portrait-feature .billboard-art > .billboard-full-frame {
+    inset: 124px 0 auto;
+    width: 100%;
+    height: 390px;
+  }
+  .billboard-portrait-feature .billboard-content {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    padding: 545px var(--cinema-gutter) 0;
+  }
+  .billboard-portrait-feature .feature-title-main { font-size: clamp(42px, 11vw, 62px); }
+  .billboard-portrait-feature .feature-description { font-size: 16px; }
+  .billboard-portrait-feature .preview-control { top: 136px; bottom: auto; }
+  .billboard-portrait-feature .billboard-shade { background: linear-gradient(0deg, #141414 0%, #141414ee 37%, transparent 70%); }
+}
+@media (max-width: 400px) {
+  .primary-nav { gap: 8px; font-size: 12px; }
 }
