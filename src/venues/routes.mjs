@@ -61,6 +61,17 @@ const arrivals=[null,[
   [2.55,...museumTrack.at(-1).slice(1)]
 ]]
 
+// A narrow screen crops both walls out of the wide shot. Lead each bay by
+// a few metres on phones, keeping the vanishing point ahead throughout.
+const portraitAisle=[
+  [0,0,18.85,.44,.034,1.60,0],
+  [.41,.04,17.14,.56,.016,1.62,.005],
+  [1.19,0,12.82,-.39,.001,1.59,-.008],
+  [1.53,-.04,10.94,-.55,.014,1.55,-.004],
+  [2.24,0,7.37,-.075,.033,1.55,.004],
+  [2.77,...museumTrack.at(-1).slice(1)]
+]
+
 // A short push out of the current view carries motion across the change of
 // coordinate systems. Stay inside the collision hull even from a manual stop.
 function depart(start,zone){
@@ -86,7 +97,7 @@ function approach(start,dest,portrait,doorway){
 }
 
 export function browse(start,zone,dest,portrait,fade=0){
-  const track=arrivals[dest]
+  const track=dest===3&&portrait?portraitAisle:arrivals[dest]
   const outgoingZone=zone!==0
   const entering=!!track&&!outgoingZone
   const door=entering?{x:7.47,z:gateZ(dest),yaw:-PI/2,pitch:0}:null

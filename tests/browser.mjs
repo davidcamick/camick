@@ -17,6 +17,7 @@ try {
     // Keep software-rendered CI deterministic between interactions.
     await p.emulateMedia({reducedMotion:'reduce'})
     p.on('console',m=>{if(m.text().includes('Studio cannot render'))errors.push(m.text())})
+    p.on('console',m=>{if(m.text().startsWith('Passed '))console.log(m.text())})
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
     p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}else if(m.type()==='warning')console.log(m.text().slice(0,320))})
     await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},body:'',contentType:'text/html'}))
@@ -45,10 +46,13 @@ try {
     // Observe real WebGL frames before the browser discards its back buffer.
     // Test motion separately from the reduced-motion views at each stop.
     async function fly(label,trigger){
+      // Same aspect ratio at lower resolution for software GPU travel.
+      // Restore the full viewport for every interaction and layout check.
+      await p.setViewportSize(mobile?{width:195,height:422}:{width:444,height:278})
       await p.emulateMedia({reducedMotion:'no-preference'})
-      await canvas.evaluate(node=>{
+      await canvas.evaluate((node,{mobile,label})=>{
         const sheet=document.createElement('canvas')
-        const w=innerWidth<500?120:300,h=Math.round(w*innerHeight/innerWidth)
+        const w=mobile?120:300,h=Math.round(w*innerHeight/innerWidth)
         sheet.width=w*3;sheet.height=h*3
         const ctx=sheet.getContext('2d')
         let count=0,moving=false
@@ -64,7 +68,10 @@ try {
           moving=true
           if(Number(node.style.opacity)<.995)throw new Error('Blackout during '+node.dataset.location)
           const u=Number(node.parentElement.style.getPropertyValue('--travel'))
+          if(!locations.has(node.dataset.location))console.log('Passed',label,node.dataset.location)
           locations.add(node.dataset.location)
+          // Exercise repeated scroll through the two longer approaches.
+          if(label!=='aisle'&&u<.68)window.dispatchEvent(new WheelEvent('wheel',{deltaY:93}))
           if(count<9&&u>=[.04,.10,.2,.30,.38,.45,.57,.73,.9][count]){
             ctx.drawImage(node,w*(count%3),h*Math.floor(count/3),w,h)
             count++
@@ -72,9 +79,13 @@ try {
         })
         window.travelResult=null
         observer.observe(node,{attributes:true,attributeFilter:['data-tour']})
-      })
+      },{mobile,label})
+      if(!mobile)await p.mouse.move(215,135)
       await trigger()
-      const handle=await p.waitForFunction(()=>window.travelResult,null,{timeout:180000})
+      const handle=await p.waitForFunction(()=>window.travelResult,null,{timeout:240000}).catch(async error=>{
+        console.log('Last flight frame',await canvas.evaluate(node=>[location.hash,node.dataset.pose,node.dataset.location,node.dataset.tour]))
+        throw error
+      })
       const {locations,count,picture}=await handle.jsonValue()
       await handle.dispose()
       console.log('Flight',name,label,locations)
@@ -83,6 +94,7 @@ try {
       console.log('::endgroup::')
       assert.equal(count,9)
       await p.emulateMedia({reducedMotion:'reduce'})
+      await p.setViewportSize({width,height})
       return locations
     }
     await snap('home')

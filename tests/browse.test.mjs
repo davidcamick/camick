@@ -4,7 +4,8 @@ import { browse, reverseFlight, advance, crossing, endpoint, guide, isVenue, tra
 import { scrollDrive } from '../src/world/scrollDrive.mjs'
 import { suiteInside } from '../src/venues/suitePath.mjs'
 import { clubInside } from '../src/dimes/backPath.mjs'
-import { museumInside } from '../src/venues/museumPath.mjs'
+import { tourFov } from '../src/studio/motion.mjs'
+import { museumInside, filmWalls } from '../src/venues/museumPath.mjs'
 
 const inside=[null,suiteInside,clubInside,museumInside]
 const zone=i=>isVenue(i)?i:0
@@ -91,6 +92,25 @@ test('the museum passes both side screens without stopping or turning to face a 
   }
   assert.ok(first-last>12.5)
   assert.ok(guide(endpoint(3),3,3,false,true).duration>14)
+})
+
+test('both side screens cross the phone view while the camera advances down the aisle',()=>{
+  const aspect=390/844
+  const halfWidth=aspect*Math.tan(tourFov(aspect)*Math.PI/360)
+  const trip=browse(endpoint(2,true),2,3,true)
+  for(const [x,z] of filmWalls.slice(0,2)){
+    let visible=0,prev=Infinity
+    for(let t=trip.seam+.18;t<trip.duration;t+=.01){
+      const s={}
+      trip.sample(t,s)
+      const p=s.pose
+      assert.ok(Math.abs(p.yaw)<.61&&Math.abs(p.x)<.1&&p.z<prev)
+      prev=p.z
+      const delta=Math.atan2(p.x-x,p.z-z)-p.yaw
+      if(Math.abs(delta)<Math.atan(halfWidth))visible++
+    }
+    assert.ok(visible>=20,'screen centre should cross the portrait crop')
+  }
 })
 
 test('reversing twice retraces the same path on either side of a world change',()=>{
