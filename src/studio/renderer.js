@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
 import { room } from './room.js'
 import { horizon } from './horizon.js'
@@ -67,10 +68,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     camera.position.set(x+sway*Math.cos(yaw),1.56+breath+foot,z-sway*Math.sin(yaw))
     camera.rotation.set(pitch+breath*.29+bounce,yaw+.004*weight*Math.cos(phase)+.0025*Math.sin(.95*clock),
       bank+.009*weight*Math.sin(phase+.55)+.0014*Math.sin(clock*1.25),'YXZ')
-    const aspect=camera.aspect
-    const baseFov=aspect<.84?Math.min(99,2*Math.atan(.375/aspect)*180/Math.PI+3):
-      Math.max(60,2*Math.atan(.68/aspect)*180/Math.PI)
-    const desired=Math.max(60,baseFov)+(s.walking?5:0)+Math.max(0,weight-1)*7
+    const desired=tourFov(camera.aspect)+(s.walking?5:0)+Math.max(0,weight-1)*7
     fieldOfView=fieldOfView==null||s.reduced?desired:fieldOfView+(desired-fieldOfView)*follow
     camera.fov=fieldOfView
     camera.updateProjectionMatrix()

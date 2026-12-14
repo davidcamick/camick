@@ -20,7 +20,8 @@ void main(){
 }`
 const lens=`
 varying vec2 st;
-uniform sampler2D picture, glow, depthMap;
+uniform sampler2D picture, glow;
+uniform highp sampler2D depthMap;
 uniform highp sampler2DShadow sunDepth;
 uniform mat4 invProj, world, toShadow;
 uniform float time, exposure;
@@ -30,7 +31,9 @@ float hash(vec2 p){
   return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));
 }
 vec3 positionAt(vec2 uv){
-  vec4 view=invProj*vec4(uv*2.-1.,texture(depthMap,uv).r*2.-1.,1.);
+  // Unproject at the sampled texel centre, including under barrel distortion.
+  vec2 snapped=(floor(uv/px)+.5)*px;
+  vec4 view=invProj*vec4(snapped*2.-1.,texture(depthMap,snapped).r*2.-1.,1.);
   return view.xyz/view.w;
 }
 vec3 scatter(vec3 delta,float noise){
@@ -51,8 +54,13 @@ vec3 scatter(vec3 delta,float noise){
   return vec3(.019,.0094,.0031)*(energy*dist/float(STEPS))*phase;
 }
 float cavity(vec3 p,vec2 uv,float noise) {
-  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
   if(p.z< -18.)return 1.;
+  // Derivatives of a distorted nearest-depth fetch produce false annular
+  // shadows. Use one-texel differences from the nearer side of silhouettes.
+  vec2 dx=vec2(px.x,0.),dy=vec2(0.,px.y);
+  vec3 l=p-positionAt(uv-dx),r=positionAt(uv+dx)-p;
+  vec3 b=p-positionAt(uv-dy),aTop=positionAt(uv+dy)-p;
+  vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(aTop.z)?b:aTop));
   float sum=0.;
   float a=noise*6.283185;
   vec2 axis=vec2(cos(a),sin(a));
@@ -71,6 +79,22 @@ vec3 halation(vec2 uv,float level){
   return .25*(textureLod(glow,uv+d,level).rgb+textureLod(glow,uv-d,level).rgb+
       textureLod(glow,uv+d*vec2(1.,-1.),level).rgb+textureLod(glow,uv+d*vec2(-1.,1.),level).rgb);
 }
+float luma(vec3 color){
+  return sqrt(dot(min(color,vec3(6.)),vec3(.23,.67,.1)));
+}
+vec3 antiAlias(vec2 uv,vec3 c){
+  vec2 offset=px*.73;
+  float nw=luma(texture(picture,uv-offset).rgb);
+  float ne=luma(texture(picture,uv+vec2(offset.x,-offset.y)).rgb);
+  float sw=luma(texture(picture,uv+vec2(-offset.x,offset.y)).rgb);
+  float se=luma(texture(picture,uv+offset).rgb);
+  float low=min(min(nw,ne),min(sw,se)), high=max(max(nw,ne),max(sw,se));
+  if(high-low<max(.07,high*.13))return c;
+  vec2 edge=vec2((sw+se)-(nw+ne),(nw+sw)-(ne+se));
+  edge=clamp(edge/(min(abs(edge.x),abs(edge.y))+.04*(nw+ne+sw+se)+.01),-3.,3.)*px;
+  vec3 pair=.5*(texture(picture,uv-edge*.31).rgb+texture(picture,uv+edge*.31).rgb);
+  return mix(c,pair,.67);
+}
 void main(){
   vec2 p=st-.5;
   float r=dot(p,p);
@@ -80,6 +104,7 @@ void main(){
   vec3 delta=(world*vec4(v,0.)).xyz;
   vec2 fringe=p*r*.0035;
   vec3 scene=vec3(texture(picture,uv+fringe).r,texture(picture,uv).g,texture(picture,uv-fringe).b);
+  scene=antiAlias(uv,scene);
   vec3 mist=scatter(delta,n);
   vec3 bloom=halation(uv,1.)*.07+halation(uv,3.)*.104+halation(uv,5.)*.14;
   vec3 col=scene*cavity(v,uv,n)*exp(-min(length(v),16.)*.016)+mist+bloom;

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { chapters, films, indexOfFilm } from './data/catalog.mjs'
 import { address, route, clamp, max } from './world/route.mjs'
-import { makePose, plan, move } from './studio/motion.mjs'
+import { makePose, plan, move, isPortrait } from './studio/motion.mjs'
 import { createSound } from './world/sound'
 
 const current=()=>address(location.hash || location.pathname)
-const portrait=()=>innerWidth/innerHeight<.84
+const portrait=()=>isPortrait(innerWidth/innerHeight)
 const moves=['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight']
 function stop(s){
   s.keys.clear()

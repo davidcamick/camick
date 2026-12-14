@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { makePose, move, plan } from '../src/studio/motion.mjs'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { makePose, move, plan, isPortrait, tourFov } from '../src/studio/motion.mjs'
 
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, `${a} != ${b}`)
 
@@ -74,5 +75,26 @@ test('a tour can start at a wall, after a long free walk or midway through anoth
     checkRoute(p,next,false)
     plan(p,next)(.51,p)
     checkRoute(p,(next+1)%6,true)
+  }
+})
+
+test('the sign and exhibit edges stay inside phone, tablet and desktop cameras', () => {
+  // Each entry gives a centre point and half-width vector of a real wall sign.
+  const signs = [
+    [0,2.37,-3.23,3.27,0], [7.99,3.11,-6.9,0,2.94], [7.99,3.11,0,0,2.94],
+    [7.99,3.11,6.9,0,2.94], [0,2.31,-10.99,1.975,0], [-2,1.7,10.86,2.23,0]
+  ]
+  for (const aspect of [320/760,390/844,768/1024,.84,1,1024/920,1180/740,16/9,21/9]) {
+    const cam = new PerspectiveCamera(tourFov(aspect),aspect,.042,480)
+    for (const [i, [x,y,z,dx,dz]] of signs.entries()) {
+      const pose = makePose(i,isPortrait(aspect))
+      cam.position.set(pose.x,1.56,pose.z)
+      cam.rotation.set(pose.pitch,pose.yaw,0,'YXZ')
+      cam.updateMatrixWorld()
+      for (const side of [-1,1]) {
+        const v = new Vector3(x+dx*side,y,z+dz*side).project(cam)
+        assert.ok(Math.abs(v.x)<.98 && Math.abs(v.y)<.85, 'cropped exhibit '+i+' at '+aspect)
+      }
+    }
   }
 })

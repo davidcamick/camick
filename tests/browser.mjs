@@ -30,7 +30,7 @@ try {
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const thumb=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:73})
       console.log(name,label,layout)
-      if(process.env.CI && (['home','football','live','lab'].includes(label)||(!mobile&&label==='look'))){
+      if(process.env.CI && (['home','football','story'].includes(label)||(!mobile&&label==='look'))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of thumb.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -59,6 +59,14 @@ try {
       await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[0])<.68)
       await p.keyboard.up('w')
       await p.keyboard.press('Escape')
+      // Chromium grants Pointer Lock on a real Playwright button click.
+      await button('Explore').click()
+      await p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'))
+      const before=(await pose())[2]
+      await p.mouse.move(835,300)
+      await p.waitForFunction(startYaw=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-startYaw)>.01,before)
+      await p.evaluate(()=>document.exitPointerLock())
+      await button('Explore').waitFor()
     }
     if(mobile)await p.keyboard.press('ArrowDown')
     else await p.mouse.wheel(0,600)
@@ -99,6 +107,7 @@ try {
     await p.locator('dialog .camp-head').waitFor()
     assert.equal(await p.locator('dialog .card').count(),3)
     await button('Close').click()
+    if(!mobile)await snap('story')
     await p.goto(origin+'/#resume')
     await p.locator('dialog a[href$=".pdf"]').waitFor()
     if (mobile && await access('dist/Camick-2027.html').then(()=>true,()=>false)) {

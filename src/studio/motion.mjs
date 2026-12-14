@@ -3,7 +3,7 @@ const { PI, min, max, hypot, sqrt } = Math
 const stops = [
   [.75, 4.0, .106, .044],
   [3.43, -6.9, -PI/2, .046],
-  [4.17, .22, -PI/2+.057, .068],
+  [3.68, .52, -PI/2+.12, .057],
   [3.43, 6.9, -PI/2, .046],
   [0, -6.65, 0],
   [-2, 6.65, PI]
@@ -21,6 +21,14 @@ const portraitStops = [
 export function makePose(index, portrait = false) {
   const [x, z, yaw, pitch = 0] = (portrait ? portraitStops : stops)[index]
   return { x, z, yaw, pitch }
+}
+
+export const isPortrait = aspect => aspect < .84
+// Bound the horizontal crop on narrow screens, even for square tablet windows.
+export function tourFov(aspect) {
+  const halfWidth = isPortrait(aspect) ? .375 : .8
+  const degrees = 2*Math.atan(halfWidth/aspect)*180/PI
+  return max(60, min(99, degrees+(isPortrait(aspect) ? 3 : 0)))
 }
 
 const radius = .30
