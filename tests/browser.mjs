@@ -109,14 +109,16 @@ try {
     await p.keyboard.press('ArrowDown')
     await button('View 7 films').waitFor()
     await p.locator('canvas[data-zone="2"]').waitFor()
-    assert.ok(Number(await canvas.getAttribute('data-people'))>3300)
+    // The original scene's street and shop crowds are outside this route.
+    assert.equal(Number(await canvas.getAttribute('data-people')),2997)
     await snap('live')
     await button('DJ booth').click()
     await p.locator('dialog.db-dialog[open]').waitFor()
     if(!mobile){
       await snap('booth')
       await button('Play set').click()
-      await p.waitForTimeout(1300)
+      await p.getByRole('button',{name:/Club set\s*9/}).waitFor({timeout:30000})
+      await p.waitForFunction(()=>document.querySelector('.db-title')?.innerText!=='Opening mix')
       await button('Next song').click()
     }
     await button('Close DJ booth').click()

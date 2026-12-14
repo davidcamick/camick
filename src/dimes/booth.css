@@ -22,6 +22,8 @@
   scroll-padding-top:176px
 }
 .db-dialog::backdrop{background:#0002}
+.db-dialog[open]{animation:db-enter .32s var(--ease) both}
+@keyframes db-enter{from{opacity:0;transform:translate(var(--enter,14px,0))}to{opacity:1;transform:none}}
 .db-dialog button:disabled,.db-dialog input:disabled{opacity:.43;cursor:not-allowed}
 .db-dialog :focus-visible{outline:2px solid var(--amber);outline-offset:1px}
 .db-dialog .mono{font-size:10px}
@@ -35,6 +37,10 @@
 }
 .db-row{margin-bottom:16px}
 .db-row .mono,.db-caption,.db-section h3{color:var(--amber)}
+.db-caption[data-live=true] span:first-child::before{
+  content:'';width:6px;height:6px;display:inline-block;border-radius:50%;margin:0 7px 1px 0;
+  background:currentColor;box-shadow:0 0 9px #ffad5588
+}
 .db-row h2{font-size:28px;font-weight:550;line-height:1.13;letter-spacing:-.045em}
 .db-row .round{width:40px;height:40px;border-color:#fff3}
 .db-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
@@ -108,7 +114,7 @@
 }
 @media (max-width:660px) and (orientation:portrait){
   .db-dialog{
-    --pad:16px;inset:auto 0 0;width:100%;margin:0;max-height:69dvh;
+    --pad:16px;--enter:0,20px;inset:auto 0 0;width:100%;margin:0;max-height:69dvh;
     border-radius:22px 22px 0 0;border-width:1px 0 0;padding-bottom:env(safe-area-inset-bottom)
   }
   .db-row{margin-bottom:12px}

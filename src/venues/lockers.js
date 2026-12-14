@@ -25,6 +25,9 @@ function builder(group,mobile) {
   }).translate(0,0,-.018).rotateY(half)
   const shapes={
     divider,
+    jacket:new T.CylinderGeometry(.48,.43,1,8),
+    face:new T.SphereGeometry(1,8,5),
+    limb:new T.CylinderGeometry(.85,1,1,6,1,true),
     block:new T.BoxGeometry(),
     pipe:new T.CylinderGeometry(1,1,1,mobile?8:12),
     ball:new T.SphereGeometry(1,mobile?8:12,mobile?5:8),
@@ -43,9 +46,9 @@ function builder(group,mobile) {
     object.updateMatrix()
     buckets.get(key).parts.push([object.matrix.clone(),new T.Color(c)])
   }
-  function rod(mat,c,a,b,r){
+  function rod(mat,c,a,b,r,shape='pipe'){
     const v=V(...a),delta=V(...b).sub(v),length=delta.length()
-    place('pipe',mat,c,...v.addScaledVector(delta,.5).toArray(),r,length,r,
+    place(shape,mat,c,...v.addScaledVector(delta,.5).toArray(),r,length,r,
       new T.Quaternion().setFromUnitVectors(V(0,1,0),delta.normalize()))
   }
   function flush(tag){
@@ -415,11 +418,14 @@ function arrivalTunnel(build,interior,luminous,clock,photos){
       float m=texture(lettering,uv).r;
       vec2 f=vec2(fract(u*4.+.022*sin(clock*.8)),v);
       f.x=mix(f.x,1.-f.x,step(1.,mod(u*4.,2.)));
-      float picture=dot(texture(film,f).rgb,vec3(.25,.61,.14));
+      vec3 footage=texture(film,f).rgb;
+      float picture=dot(footage,vec3(.25,.61,.14));
       float trail=pow(.5+.5*cos((u*11.+v*.29-clock*.84)*6.2832),17.);
       vec3 ground=mix(vec3(.012,.021,.086),vec3(.17,.004,.012),red);
       vec3 ink=mix(vec3(1.81,2.22,3.41),vec3(3.01,.091,.057),red);
       vec3 light=ground+ink*(m*(.75+.21*picture)+.082*trail+.113*picture);
+      float insert=smoothstep(.32,.91,sin(clock*1.46))*.78;
+      light=mix(light,footage*1.46+ink*(.05+.22*m),insert);
       // Fine-pitch LED grid resolves only from very close range.
       float d=length(fwidth(xyz));
       float cells=grid(xyz.zy/.0019,vec2(.419));
@@ -512,7 +518,36 @@ function arrivalTunnel(build,interior,luminous,clock,photos){
     build.root.add(door)
     panes.push(door)
   }
-  return camera=>{
+  // The video panel and its mirrored reflection share one silent decoder.
+  // Hold on a still for motion-sensitive visitors and data saver connections.
+  let video,movie
+  const stop=()=>{
+    if(!video)return
+    video.pause()
+    video.onloadeddata=video.onerror=null
+    video.removeAttribute('src');video.load()
+    arrival.uniforms.film.value=photos[0].map
+    movie?.dispose()
+    movie=video=null
+  }
+  arrival.addEventListener('dispose',stop)
+  let unavailable=false
+  return (camera,reduced)=>{
+    const z=camera?.position.z??0
+    if(!reduced&&z>100&&z<146&&!unavailable&&!navigator.connection?.saveData){
+      if(!video){
+        video=document.createElement('video')
+        video.muted=true;video.loop=true;video.playsInline=true
+        video.onloadeddata=()=>{
+          movie=new T.VideoTexture(video)
+          movie.colorSpace=T.SRGBColorSpace
+          arrival.uniforms.film.value=movie
+        }
+        video.onerror=()=>{unavailable=true;stop()}
+        video.src=asset('/assets/portfolio/hype-loop.mp4')
+        video.play().catch(()=>{unavailable=true;stop()})
+      }
+    }else if(video)stop()
     const d=Math.abs((camera?.position.z??109)-104)
     const u=T.MathUtils.smoothstep(d,.92,5.1)
     panes.forEach((door,k)=>{door.position.x=(k===0?-1:1)*(1.325+2.663*(1-u))})
@@ -595,11 +630,12 @@ function playerTunnel(build,interior,luminous,photos){
   box(0x911531,0,.006,78.658,4.78,.012,2.427)
   plane(seal,0,.015,78.658,1.978,1.978,PI,-half)
   for(const s of [-1,1]){
-    const vertical=sign(s===1?'ROLL':'TIDE',1024,224,{bg:null,tracking:.053,size:.89})
-    const label=new T.Mesh(new T.PlaneGeometry(2.551,.561),vertical)
-    label.rotation.set(0,PI,-half,'YXZ')
-    label.position.set(s*2.987,1.59,79.482)
-    build.root.add(label)
+    const vertical=new T.MeshBasicMaterial({map:canvas(256,1024,c=>{
+      c.fillStyle='#fff5eb';c.textAlign='center';c.font='900 226px Arial'
+      const word=s===1?'ROLL':'TIDE'
+      for(let i=0;i<4;i++)c.fillText(word[i],128,214+i*256,231)
+    }),alphaTest:.3})
+    plane(vertical,s*2.987,1.59,79.482,.571,2.551,PI)
     box(0xa21430,s*3.071,1.536,79.712,.682,3.071,.421)
     box(0x242127,s*2.716,1.558,79.744,.056,3.115,.472)
     box(0x312d2e,s*2.827,1.482,79.098,.087,2.941,.801)
@@ -666,18 +702,18 @@ function changingRoom(build,interior,luminous,photos){
   // The floor plan, count and bay assignments are estimates based on the
   // photographed banks. Both sides share one texture for all 120 plaques.
   const kit=[
-    "0:Pierre 1:Thompkins 1:Coleman-Williams 2:Brown 3:Brooks 3:Sabb 4:Hill 4:Metz 5:Lee 5:Rogers",
-    "6:Morgan 6:Riley 7:Scott 7:Woodson 8:Hill 8:Morgan 9:Pritchett 9:Umeozulu 10:Mack 10:Edwards",
-    "11:Griffin 11:Kaawa 12:Mincey 12:Russell 13:Gazzaniga 13:Taylor 14:Henry 14:Henderson 15:Johnson 15:Thomalla",
-    "16:Edmonds 17:Brown 17:Gibson 18:Hubbard 18:Sutter 19:Cooper 19:McDonald 20:Latham 20:Keith 21:Mathis",
-    "22:Bingley-Jones 23:Chirgwin 23:Jones 24:Kelley 24:Sabb 25:Mboumoua 25:Terry 26:Johnson 26:Walker 27:Sansing",
-    "28:O'Neal 29:Moore 29:Sherman 29:Jackson 30:Meadows 31:Mollison 31:Talty 32:Asparuhov 32:Hanson 33:Watford",
-    "33:Landry 34:Hill 34:Hall 35:Sanders 36:Reese 36:Washington 37:Hall 38:McCutcheon 39:Ivie 40:Ford",
-    "40:Craig 41:Matthews 42:Jackson 43:Gable 44:Wilson 45:Williams 46:Fox 47:Deutsch 50:Poe 52:Waldrep",
-    "53:Smith 54:James 55:Rozier 55:Delgatty 57:Fretwell 59:Martin 61:Stangle 62:Peterson 63:Cooley 64:Carroll",
-    "65:Miller 66:Graham 68:Roby 69:Hickman 70:Sanders 71:Brooks 72:Haywood 75:Fields 77:Lloyd 79:Strayhorn",
-    "80:Shuttlesworth 81:Edwards 82:Whisenhunt 83:Ross 85:Sammarco 86:Cascone 87:Lewis 88:Faga 88:Lindsey 90:Simmons",
-    "90:Quinn 91:Smith 92:Beaman 93:Franklin 94:Hill 95:Green 95:Black 97:Underwood 98:Cornelius 99:Green"
+    "0:Pierre:LB:Ala 1:Thompkins:DL:Calif 1:Coleman-Williams:WR:Ala 2:Brown:DB:Calif 3:Brooks:WR:NJ 3:Sabb:DB:NJ 4:Hill:RB:Miss 4:Metz:LB:Ga 5:Lee:DB:Calif 5:Rogers:WR:NC",
+    "6:Morgan:DB:Ala 6:Riley:RB:Ala 7:Scott:WR:Pa 7:Woodson:LB:Va 8:Hill:LB:Ohio 8:Morgan:WR:Ala 9:Pritchett:TE:SC 9:Umeozulu:LB:Md 10:Mack:QB:Calif 10:Edwards:DB:Md",
+    "11:Griffin:LB:Ga 11:Kaawa:QB:Hawai'i 12:Mincey:DB:Fla 12:Russell:QB:Texas 13:Gazzaniga:QB:Calif 13:Taylor:DB:Fla 14:Henry:DL:Calif 14:Henderson:WR:Miss 15:Johnson:LB:Ga 15:Thomalla:QB:Neb",
+    "16:Edmonds:DB:Ga 17:Brown:RB:Texas 17:Gibson:DB:Ala 18:Hubbard:DB:Miss 18:Sutter:TE:Ill 19:Cooper:QB:Ala 19:McDonald:DB:Calif 20:Latham:LB:Ala 20:Keith:RB:Ala 21:Mathis:WR:Ga",
+    "22:Bingley-Jones:DL:NC 23:Chirgwin:WR:Calif 23:Jones:LB:NC 24:Kelley:DB:Ohio 24:Sabb:WR:NJ 25:Mboumoua:DL:Quebec 25:Terry:RB:Ala 26:Johnson:DL:Ala 26:Walker:WR:Ala 27:Sansing:DB:Ala",
+    "28:O'Neal:DB:Ga 29:Moore:RB:Texas 29:Sherman:DB:Ala 29:Jackson:RB:Ala 30:Meadows:WR:Nev 31:Mollison:WR:Ala 31:Talty:PK:Ill 32:Asparuhov:P:Calif 32:Hanson:DB:Ala 33:Watford:P:Ala",
+    "33:Landry:WR:Fla 34:Hill:DB:Ala 34:Hall:LB:Ala 35:Sanders:LB:Calif 36:Reese:LB:Ala 36:Washington:RB:Ga 37:Hall:WR:Ala 38:McCutcheon:DB:Ala 39:Ivie:LB:Ala 40:Ford:TE:Okla",
+    "40:Craig:LB:Va 41:Matthews:LB:Ala 42:Jackson:WR:Ala 43:Gable:DB:Ala 44:Wilson:DL:Miss 45:Williams:SN:Ga 46:Fox:TE:Ala 47:Deutsch:SN:Wis 50:Poe:OL:Texas 52:Waldrep:OL:Ala",
+    "53:Smith:OL:Ala 54:James:OL:Fla 55:Rozier:SN:Miss 55:Delgatty:OL:Calif 57:Fretwell:OL:Ga 59:Martin:OL:Ala 61:Stangle:SN:Md 62:Peterson:OL:Ala 63:Cooley:OL:Miss 64:Carroll:OL:Pa",
+    "65:Miller:OL:Calif 66:Graham:OL:Ga 68:Roby:OL:Ala 69:Hickman:OL:Ala 70:Sanders:OL:Ala 71:Brooks:OL:Iowa 72:Haywood:OL:Texas 75:Fields:OL:La 77:Lloyd:OL:Calif 79:Strayhorn:OL:Mich",
+    "80:Shuttlesworth:TE:Ala 81:Edwards:TE:Calif 82:Whisenhunt:LB:Ala 83:Ross:WR:Ga 85:Sammarco:TE:Ohio 86:Cascone:TE:Ga 87:Lewis:TE:La 88:Faga:DL:Ala 88:Lindsey:TE:Ala 90:Simmons:DL:Miss",
+    "90:Quinn:PK:Ireland 91:Smith:DL:Ala 92:Beaman:DL:Ala 93:Franklin:DL:Ala 94:Hill:DL:Mo 95:Green:P:Ala 95:Black:DL:Ga 97:Underwood:DL:Ala 98:Cornelius:PK:Ala 99:Green:DL:Texas"
   ].join(' ').split(' ').map(label=>label.split(':'))
   let slot=0
   const badge=new T.MeshBasicMaterial({map:canvas(1536,2160,(c)=>{
@@ -694,7 +730,8 @@ function changingRoom(build,interior,luminous,photos){
       c.fillStyle='#f3ede6';c.fillRect(142,6,228,55)
       c.fillStyle='#32151c';c.font='900 34px Georgia';c.textAlign='center'
       c.fillText(kit[slot][1].toUpperCase(),256,47,218)
-      c.fillStyle='#c9c1b9';c.fillRect(181,76,150,4)
+      c.fillStyle='#ddd8cb';c.font='bold 22px Arial'
+      c.fillText(kit[slot][2]+'   /   '+kit[slot][3].toUpperCase(),256,86,211)
       c.fillStyle='#f4ede9';c.font='bold 36px Arial'
       for(const x of [27,483])c.fillText(kit[slot][0],x,61)
       c.restore()
@@ -1160,19 +1197,19 @@ function plaza(build,outdoor,light,mobile){
         const skinTone=pick(skin),jersey=pick(body),hair=pick([0x221716,0x2b211e,0xd4a569,0x514137])
         const pants=pick([0x242332,0x493b3a,0x393946,0x312d36])
         const h=1.48+rand()*.31
-        place('soft',outdoor,jersey,x,h*.67,z,.308,h*.336,.462,[0,rand()*.56-.28,0])
-        place('ball',outdoor,skinTone,x-.033*s,h*.924,z,.142,.172,.129)
-        place('ball',outdoor,hair,x,h*.98,z,.149,.098,.138)
+        place('jacket',outdoor,jersey,x,h*.67,z,.34,h*.336,.51,[0,rand()*.56-.28,0])
+        place('face',outdoor,skinTone,x-.033*s,h*.924,z,.142,.172,.129)
+        place('face',outdoor,hair,x,h*.98,z,.149,.098,.138)
         if(rand()<.35){
-          place('ball',outdoor,jersey,x-.071*s,h*.983,z,.218,.044,.144)
-          place('ball',outdoor,jersey,x-.009*s,h*1.001,z,.154,.082,.147)
+          place('face',outdoor,jersey,x-.071*s,h*.983,z,.218,.044,.144)
+          place('face',outdoor,jersey,x-.009*s,h*1.001,z,.154,.082,.147)
         }
         for(const k of [-1,1]){
           const foot=[x+rand()*.138,.05,z+k*.134],elbow=[x-.184*s,h*.693+rand()*.356,z+k*.273]
-          rod(outdoor,pants,[x,h*.572,z+.104*k],foot,.101)
-          rod(outdoor,jersey,[x,h*.79,z+k*.158],elbow,.081)
+          rod(outdoor,pants,[x,h*.572,z+.104*k],foot,.101,'limb')
+          rod(outdoor,jersey,[x,h*.79,z+k*.158],elbow,.081,'limb')
           const hand=[x-.4*s,h*.62+rand()*.611,z+.208*k]
-          rod(outdoor,skinTone,elbow,hand,.061)
+          rod(outdoor,skinTone,elbow,hand,.061,'limb')
           if(rand()<.27){
             block(black,...hand,.036,.182,.098)
             if(rand()<.19)emit(ice,hand[0]-.018*s,hand[1]+.062,hand[2],.019,.018,.019)
@@ -1230,11 +1267,17 @@ export function lockers(mobile=false,invalidate=()=>{}){
   const doors=arrivalTunnel(inside,interior,luminous,clock,photos)
   playerTunnel(inside,interior,luminous,photos)
   inside.finish()
+  // The enclosed wings are invisible outside a narrow angle through the
+  // central door. Keep the shell in view while culling the detailed contents.
+  const kitMeshes=rooms.children.filter(mesh=>mesh.name.startsWith('Locker wing')&&
+    !mesh.name.endsWith('block'))
   scene.userData.update=(t,reduced,camera)=>{
     clock.value=reduced?0:t
-    doors(camera)
+    doors(camera,reduced)
     // Never render the simplified back of the approach above the real bowl.
-    exterior.visible=!camera||camera.position.z>101
+    const z=camera?.position.z
+    exterior.visible=!camera||z>98.78
+    for(const mesh of kitMeshes)mesh.visible=!camera||z>=76&&z<=98
   }
   return scene
 }

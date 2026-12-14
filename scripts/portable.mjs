@@ -6,9 +6,9 @@ import { extname } from 'node:path'
 import { films, resume } from '../src/data/catalog.mjs'
 
 const clubFiles=(await readdir('dist/assets/dimes')).filter(f=>/\.(webp|png|mp3)$/.test(f))
-const files=[...clubFiles.map(f=>'/assets/dimes/'+f),'/mark.svg',resume,'/assets/clients/ALABAMA.jpg','/assets/other assets/hero-me.jpg',
+const files=[...clubFiles.map(f=>'/assets/dimes/'+f),'/mark.svg','/assets/portfolio/hype-loop.mp4',resume,'/assets/clients/ALABAMA.jpg','/assets/other assets/hero-me.jpg',
   ...films.filter(f=>f.poster.startsWith('/')).map(f=>f.poster)]
-const mime={'.png':'image/png','.mp3':'audio/mpeg','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.pdf':'application/pdf'}
+const mime={'.mp4':'video/mp4','.png':'image/png','.mp3':'audio/mpeg','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.pdf':'application/pdf'}
 const data={}
 for (const path of files) data[path]=[mime[extname(path)],(await readFile('dist'+path)).toString('base64')]
 const {outputFiles}=await build({

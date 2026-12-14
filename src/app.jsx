@@ -75,7 +75,7 @@ function Controls({journey:j}) {
     {index>0 && <div className="chapter-name mono" aria-live="polite" key={sceneTitle}>{padded(index)} &nbsp; / &nbsp; {sceneTitle}</div>}
     {venue&&j.graphics==='ready'&&<nav className="scene-cuts" aria-label="Tour stops">
       {cuts[index].map(([title,seconds])=><button key={title} onClick={()=>j.seek(seconds)} aria-label={'Go to '+title} title={title}
-        aria-current={j.spot.toLowerCase().includes(title.toLowerCase())||(title==='Field'&&j.spot.includes('Bryant'))?'step':undefined}><span>{title}</span></button>)}
+        aria-current={(title==='Tunnel'?j.spot==='Players’ tunnel':j.spot.toLowerCase().includes(title.toLowerCase()))||(title==='Field'&&j.spot.includes('Bryant'))?'step':undefined}><span>{title}</span></button>)}
     </nav>}
     {venue&&j.touring&&<div className="tour-meter"><i/></div>}
     <div className="actions" key={'actions'+index}>
@@ -115,7 +115,7 @@ export default function App() {
     <div className="grade"/>
     <Controls journey={j}/>
     {j.preparing&&<span className="club-pending mono" role="status">Two Dimes &nbsp; / &nbsp; Setting the lights</span>}
-    {index===2&&graphics==='ready'&&!page&&<Booth journey={j}/>}
+    {index===2&&graphics==='ready'&&!page&&(!walking||j.zone===2)&&<Booth journey={j}/>}
     {page && <Panel journey={j}/>}
   </main>
 }

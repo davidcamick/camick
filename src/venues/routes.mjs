@@ -8,7 +8,7 @@ const smooth=u=>u*u*(3-2*u)
 export const isVenue=i=>i===1||i===2
 export const cuts=[[],[
   ['Walk of Champions',2.5],['Hype tunnel',7.98],['Team entrance',10.83],
-  ['Locker room',15.63],['Tunnel',21.62],['Field',27.8]
+  ['Locker room',15.63],['Tunnel',21.01],['Field',27.8]
 ],clubCuts]
 export const gateZ=i=>i===1?-6.9:0
 

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { runout } from './runout.js'
 import { chapters } from '../data/catalog.mjs'
 import { asset } from '../data/asset.js'
 import { monitors } from './routes.mjs'
@@ -121,9 +122,11 @@ export function gameDay(mobile,invalidate){
   const g=new T.Group(),time={value:0}
   const sky=sunset(), fireworks=volley(mobile,time),boards=replayBoards(invalidate)
   sky.frustumCulled=false
-  g.add(sky,fireworks,boards)
+  const jets=runout(mobile)
+  g.add(sky,fireworks,boards,jets)
   g.userData.update=(t,reduced,camera)=>{
     time.value=reduced?25.22:t
+    jets.userData.update(t,reduced,camera.position.z)
     fireworks.visible=camera.position.z<66
     boards.visible=camera.position.z<81
   }
