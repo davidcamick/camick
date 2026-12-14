@@ -113,14 +113,16 @@ function panel(root,name,text,x,y,z,angle,width,height,power=1.2,space=6){
 
 function scoreStrip(root,b){
   const {box,soft,rail}=b
-  const y=2.58
+  // Suspend above the front aisle. From the bar the score is over the
+  // field and the walk to the glass carries it above the camera frame.
+  const y=2.82,z=1.94
   for(const s of pair){
-    rail(metal,bronze,s*.91,y+.11,.159,s*.91,3.24,.159,.011)
-    box(metal,champagne,s*.91,3.115,.159,.064,.043,.064)
+    rail(metal,bronze,s*.91,y+.11,z,s*.91,3.24,z,.011)
+    box(metal,champagne,s*.91,3.115,z,.064,.043,.064)
   }
-  soft(metal,bronze,0,y,.158,2.146,.284,.078)
-  soft(satin,black,0,y,.182,2.13,.264,.05)
-  const redraw=artwork(root,'Live · Alabama vs Tennessee',2.094,.227,0,y,.209,0,null,1.15,false,1536)
+  soft(metal,bronze,0,y,z-.001,2.146,.284,.078)
+  soft(satin,black,0,y,z+.023,2.13,.264,.05)
+  const redraw=artwork(root,'Live · Alabama vs Tennessee',2.094,.227,0,y,z+.05,0,null,1.15,false,1536)
   let prior=''
   return (t,reduced)=>{
     const g=gameState(reduced?12:t)

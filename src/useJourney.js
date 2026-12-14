@@ -350,6 +350,10 @@ export function useJourney(canvas){
         }else if(e.pointerType==='mouse')mode(true,true)
       }
     }
+    // The film opens on pointerup. Suppress Chrome's subsequent synthetic
+    // touch click so it can't select a second film on the newly opened dialog.
+    const finishTouch=e=>{if(e.cancelable)e.preventDefault()}
+    node.addEventListener('touchend',finishTouch,{passive:false})
     const events={resize,blur:onBlur,keydown:key,keyup:up,wheel:scroll,pointerdown:down,
       pointermove:pointer,mousemove:lockedLook,pointerup:release,pointercancel:onBlur,popstate:back}
     for(const [name,listener] of Object.entries(events))window.addEventListener(name,listener)
@@ -359,6 +363,7 @@ export function useJourney(canvas){
     raf=requestAnimationFrame(tick)
     return ()=>{
       disposed=true;cancelAnimationFrame(raf)
+      node.removeEventListener('touchend',finishTouch)
       for(const [name,listener] of Object.entries(events))window.removeEventListener(name,listener)
       document.removeEventListener('visibilitychange',visibility)
       document.removeEventListener('pointerlockchange',lockChange)

@@ -30,7 +30,7 @@ try {
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
-      if(process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','filmwall','zoom','live','hall','museum','slate','gallery'].includes(label)) || (name==='phone'&&['gallery','football'].includes(label))){
+      if(process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','filmwall','zoom','live','hall','museum','slate','gallery'].includes(label)) || (name==='phone'&&['gallery','football','museum'].includes(label))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -167,9 +167,16 @@ try {
     }
     // Hit the actual in-world screen, check focus and pose restoration.
     const atScreen=await canvas.getAttribute('data-pose')
-    if(mobile)await p.touchscreen.tap(195,422)
-    else await p.mouse.click(590,370)
-    await p.locator('dialog .showcase[data-film="dimes-baby"]').waitFor()
+    if(mobile){
+      assert.equal(await p.evaluate(()=>document.elementFromPoint(195,422)?.tagName),'CANVAS')
+      await p.touchscreen.tap(195,422)
+    }else await p.mouse.click(590,370)
+    // Let any synthetic mouse events from this tap settle before checking
+    // selection. Opening a different film must be a separate gesture.
+    const exhibit=p.locator('dialog .showcase')
+    await exhibit.waitFor({timeout:15000})
+    if(mobile)await p.waitForTimeout(400)
+    assert.equal(await exhibit.getAttribute('data-film'),'dimes-baby')
     await button('Close').click()
     assert.equal(await canvas.getAttribute('data-pose'),atScreen)
     if(!mobile){
