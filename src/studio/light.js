@@ -1,9 +1,69 @@
 import * as T from 'three'
 import { solve } from './transport.mjs'
+import { reflectionFilter } from './materials.js'
 
 const dir=new T.Vector3(-1,.32,.48).normalize()
 const power=[13.4,7.22,2.82]
 const half=T.DataUtils.toHalfFloat
+
+// A thin emissive extrusion can disappear between sample centres, especially
+// in the mirror pass. Project each strip as a capsule and integrate its
+// coverage in the current target's pixels, including at subpixel thickness.
+export function linearLights(strips){
+  const geometry=new T.InstancedBufferGeometry()
+  const quad=new T.PlaneGeometry(2,2)
+  geometry.setAttribute('position',quad.attributes.position)
+  geometry.setIndex(quad.index)
+  geometry.instanceCount=strips.length
+  for(const [i,name] of ['lampStart','lampEnd','lampPower'].entries()){
+    const data=strips.flatMap(row=>row[i])
+    geometry.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(data),i===2?4:3))
+  }
+  const viewport=new T.Vector4()
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{targetView:{value:viewport}},
+    vertexShader:`
+      uniform vec4 targetView;
+      attribute vec3 lampStart,lampEnd;
+      attribute vec4 lampPower;
+      varying vec3 startPx,endPx,flux;
+      void main(){
+        vec3 a=(modelViewMatrix*vec4(lampStart,1.)).xyz;
+        vec3 b=(modelViewMatrix*vec4(lampEnd,1.)).xyz;
+        float clipZ=-1.01*projectionMatrix[3][2]/(projectionMatrix[2][2]-1.);
+        if(a.z>clipZ&&b.z>clipZ){gl_Position=vec4(2.,2.,2.,1.);return;}
+        if(a.z>clipZ)a=mix(a,b,(clipZ-a.z)/(b.z-a.z));
+        if(b.z>clipZ)b=mix(b,a,(clipZ-b.z)/(a.z-b.z));
+        vec4 A=projectionMatrix*vec4(a,1.),B=projectionMatrix*vec4(b,1.);
+        vec2 scale=targetView.zw*.5;
+        float radius=lampPower.w*.5*scale.y*projectionMatrix[1][1];
+        startPx=vec3(targetView.xy+(A.xy/A.w+1.)*scale,radius/A.w);
+        endPx=vec3(targetView.xy+(B.xy/B.w+1.)*scale,radius/B.w);
+        flux=lampPower.rgb;
+        vec2 axis=endPx.xy-startPx.xy;
+        axis=length(axis)>.001?normalize(axis):vec2(1.,0.);
+        vec2 outwards=axis*position.x+vec2(-axis.y,axis.x)*position.y;
+        gl_Position=position.x<0.?A:B;
+        gl_Position.xy+=outwards*(radius+1.5*gl_Position.w)/scale;
+      }`,
+    fragmentShader:`
+      varying vec3 startPx,endPx,flux;
+      void main(){
+        vec2 axis=endPx.xy-startPx.xy;
+        vec2 offset=gl_FragCoord.xy-startPx.xy;
+        float u=clamp(dot(offset,axis)/max(.0001,dot(axis,axis)),0.,1.);
+        float d=length(offset-axis*u),r=mix(startPx.z,endPx.z,u);
+        float coverage=smoothstep(-.85,.85,r-d)-smoothstep(-.85,.85,-r-d);
+        gl_FragColor=vec4(flux*coverage,1.);
+      }`
+  })
+  const mesh=new T.Mesh(geometry,material)
+  mesh.name='Portal lighting · linear diffusers'
+  mesh.frustumCulled=false
+  mesh.onBeforeRender=renderer=>renderer.getCurrentViewport(viewport)
+  return mesh
+}
 
 // Cache incident diffuse radiance throughout the volume, including at points
 // where the viewer can walk. The worker never touches the renderer or the DOM.
@@ -43,7 +103,7 @@ export function lighting(scene,{inside,boxes,slab},mobile,reflection,ready){
       if(mirror)Object.assign(shader.uniforms,reflection)
       shader.fragmentShader=`
         uniform highp sampler3D field;
-        ${mirror?'uniform mat4 reflectedVP; uniform sampler2D reflected;':''}
+        ${mirror?'uniform mat4 reflectedVP; uniform sampler2D reflected;'+reflectionFilter:''}
       `+shader.fragmentShader.replace('#include <lights_fragment_maps>',`
         #include <lights_fragment_maps>
         vec3 wn = inverseTransformDirection(normal, viewMatrix);
@@ -66,8 +126,12 @@ export function lighting(scene,{inside,boxes,slab},mobile,reflection,ready){
         vec4 rc = reflectedVP * vec4(wp,1.);
         vec2 ruv = rc.xy / rc.w * .5 + .5;
         float grazing = pow(1.-abs(dot(wn,normalize(cameraPosition-wp))),4.);
-        float gloss = 1.-smoothstep(.13,.68,roughnessFactor);
-        vec3 echo = textureLod(reflected,ruv+wn.xz*.042,1.05+roughnessFactor*6.1).rgb;
+        // Keep the aggregate visible in the base colour. Integrate the
+        // reflected lobe over the broader finish instead of each pinhole.
+        float coat=mix(roughnessFactor,texture(roughnessMap,vRoughnessMapUv,1.55).g,.84);
+        float gloss=1.-smoothstep(.13,.68,coat);
+        vec2 warp=clamp(wn.xz,vec2(-.052),vec2(.052))*.018;
+        vec3 echo=softMirror(reflected,ruv+warp,.91+coat*5.9);
         outgoingLight += echo * (.041+.34*grazing) * gloss;
         // World-locked slab joints with pixel-footprint filtering at grazing angles.
         vec2 footprint=max(fwidth(wp.xz),vec2(.0001));

@@ -76,6 +76,27 @@ function heading(group, index, width, y) {
   lettering(group, map, 0, y, width)
 }
 
+// Let visitors identify a film even before its preview plays. The lettering
+// is printed on the plate itself, so it stays readable in the mirror, too.
+function filmPlate(group,film,x,y,z,width,compact=false){
+  const h=compact?92:188
+  const map=canvas(1024,h,film.title+' · label')
+  const ctx=map.image.getContext('2d')
+  ctx.fillStyle='#1c1b19';ctx.fillRect(0,0,1024,h)
+  ctx.fillStyle='#d6af71';ctx.fillRect(0,0,6,h)
+  if(compact){
+    label(ctx,film.title,512,65,54,{color:paper,align:'center',max:974})
+  }else{
+    label(ctx,film.title,43,83,63,{color:paper,max:778})
+    label(ctx,film.duration,980,77,43,{color:'#f8d196',align:'right',face:mono})
+    label(ctx,film.kind.toUpperCase(),46,152,38,{color:'#edd3aa',spacing:2,face:mono,max:932})
+  }
+  const plate=addMesh(group,new T.PlaneGeometry(width,width*h/1024),
+    new T.MeshBasicMaterial({map,name:map.name}))
+  plate.position.set(x,y,z)
+  plate.userData.film=film.id
+}
+
 // Short rear spacer, folded black metal chassis and an inset champagne edge.
 // The outer rail projects 12 mm in front of the print, catching the low sun.
 function frame(body, trim, {x, y, w, h}) {
@@ -240,6 +261,7 @@ export function exhibits(invalidate = () => {}) {
       const display=filmScreen(film,print.w,print.h,invalidate)
       display.position.set(print.x,print.y,.109)
       group.add(display)
+      filmPlate(group,film,print.x,.224,.033,print.w)
     }
     heading(group, index, 5.88, 3.25)
   }
@@ -266,6 +288,7 @@ export function exhibits(invalidate = () => {}) {
     const print=filmScreen(film,1.232,.697,invalidate)
     print.position.set(bezel.position.x,.55,.071)
     mission.add(print)
+    filmPlate(mission,film,bezel.position.x,.105,.025,1.232,true)
   }
   return root
 }

@@ -52,7 +52,7 @@ export const chapters = [
     id: 'live', name: 'Live & events', title: 'Live & events', category: 'Performance',
     intro: 'I’m the contracted head of video at Two Dimes Bama. I also film shows and events for venues and fraternities in and around Tuscaloosa.',
     detail: 'I love the second before the drop, when the whole room knows what’s coming.',
-    additionalArtists: ['The Chainsmokers', 'NLE Choppa'],
+    additionalArtists: ['The Chainsmokers', 'NLE Choppa', '2checks'],
     films: [
       performance('fetty-wap', 'Fetty Wap', '1atHEhl5HSrl0ULOfwXM4mycElXqCafsN', '0:24', 'Concert film', 'A close-up look at Fetty Wap’s set at the Mercedes-Benz Amphitheater in Tuscaloosa.'),
       performance('tee-grizzley', 'Tee Grizzley', '1JQWdotuFnOFC0-nuIQadpSaun3AToz4T', '0:28', 'Live performance', 'A 28-second cut of Tee Grizzley live, with the stage lights just catching the edge of his face.'),

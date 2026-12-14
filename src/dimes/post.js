@@ -207,7 +207,7 @@ void main(){
  vec3 x=(raw+bloom*(halo+(streak+ghosts)*warp))*ev*meterValue;
  // Slight dust on the front element, especially around highlights
  float speck=hash(floor(st*vec2(402.,265.)));
- x+=halo*speck*speck*.046*warp*bloom;
+ x+=halo*speck*speck*.015*warp*bloom;
  // Slightly cooler blacks and warm bright sources, like mixed white balance on location.
  x*=mix(vec3(.975,1.016,1.05),vec3(1.026,1.,.961),smoothstep(.05,1.7,max(max(x.r,x.g),x.b)));
  x=mix(x,vec3(dot(x,vec3(.26,.64,.10))),.038);
@@ -235,7 +235,9 @@ void main(){
  float n=hash(gl_FragCoord.xy+fract(frameT*19.7)*503.8)-.5;
  float n2=hash(floor(gl_FragCoord.xy*.55)+floor(frameT*53.))-.5;
  float fixedPixel=hash(gl_FragCoord.xy)-.5;
- float strength=grain*mix(1.,.61,edr);
+ // Preserve dark-scene grain but keep light cores and their reflected
+ // edges clean on a phone, where one scene pixel spans several subpixels.
+ float strength=grain*mix(1.,.61,edr)*(1.-.78*smoothstep(.2,.84,max(max(rgb.r,rgb.g),rgb.b)));
  rgb+=strength*((n*.045+n2*.022)*clamp(1.12-rgb.g,.41,1.)+fixedPixel*.012);
  rgb+=strength*(n2*.009)*vec3(.87,-.55,1.);
  rgb+=n*mix(1./255.,1./4095.,precisionTransfer);
@@ -388,7 +390,7 @@ export function optics(renderer,atmosphere) {
     uniforms.lamp.value = state.lamp ? 1 : 0
     uniforms.sharpness.value = state.sharpness ?? .3
     uniforms.warp.value = state.lens ? 1 : 0
-    uniforms.grain.value = state.lens ? (state.lights ? .72 : .37) : 0
+    uniforms.grain.value = state.lens ? (state.lights ? .43 : .26)*(state.quality===0?.65:1) : 0
     uniforms.ev.value = state.exposure * T.MathUtils.lerp(state.lights && !state.closed ? .83 : 1.24, .86, state.outdoor??0)
     uniforms.frameT.value = t
     uniforms.edr.value = state.edr ? 1 : 0

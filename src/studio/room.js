@@ -4,6 +4,7 @@ import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
 import { entrances } from './entrances.js'
 import { doors } from './house.mjs'
 import { concrete } from './materials.js'
+import { linearLights } from './light.js'
 import { cameraRig } from './camera.js'
 import { tree } from './tree.js'
 import { workstation } from './workstation.js'
@@ -88,22 +89,26 @@ export function room(invalidate){
   proxy(8.19,2.7,0,.38,5.4,22,cast)
   const bays=[[-11,-8.36],[-5.44,-1.46],[1.46,5.44],[8.36,11]]
   for(const [a,b] of bays)box(walls,8.19,2.7,(a+b)/2,.38,5.4,b-a)
+  const strips=[]
   for(const z of [-6.9,0,6.9]) {
     box(walls,8.19,4.12,z,.38,2.56,2.92)
-    const glow=new T.MeshBasicMaterial({color:z>0?new T.Color(4.5,1.85,.49):z?new T.Color(6,.13,.18):new T.Color(.56,1.23,5)})
+    const glow=z>0?[4.5,1.85,.49]:z?[6,.13,.18]:[.56,1.23,5]
+    const strip=(a,b,width)=>strips.push([a,b,[...glow,width]])
     box(shadow,11.64,1.41,z,.12,2.92,3.1)
     for(const side of [-1,1]){
       box(shadow,9.8,1.41,z+side*1.45,3.7,2.87,.1)
       box(shadow,9.8,1.41+side*1.474,z,3.72,.1,2.88)
       for(let i=0;i<6;i++){
         box(aluminum,8+i*.67,1.41,z+side*1.364,.145,2.81,.085)
-        box(glow,7.924+i*.67,1.41,z+side*1.363,.014,2.79,.027)
-        box(glow,9+i*.33,2.79,z+side*.81,.045,.05,1.22)
+        const x=7.915+i*.67,u=z+side*1.363
+        strip([x,.018,u],[x,2.803,u],.025)
+        strip([9+i*.33,2.782,z+side*.20],[9+i*.33,2.782,z+side*1.42],.045)
       }
-      box(glow,9.07,.013,z+side*1.23,4.94,.014,.02)
+      strip([6.60,.017,z+side*1.23],[11.54,.017,z+side*1.23],.021)
     }
-    box(glow,7.924,2.812,z,.014,.032,2.78)
+    strip([7.915,2.812,z-1.385],[7.915,2.812,z+1.385],.032)
   }
+  inside.add(linearLights(strips))
   const [west,north,den]=doors
   const left=den.x-den.width/2, right=den.x+den.width/2
   // A real opening through the concrete, with a walnut pocket on either side.

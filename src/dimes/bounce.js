@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { doorZ, rearZ, greenRooms, filmFaces } from './backPath.mjs'
 import { pit, insidePit } from './stairs.js'
 
 // Fixed emitters and a second, independent unit response to the animated LED
@@ -99,18 +100,33 @@ export function bakeVolume() {
     shop = room(-12, 31, 24, 32, 0, 3.3, warmWhite, timber),
     office = room(15, 31, 7, 25, 3.6, 7.3, warmWhite, plaster),
     terrace = room(-12, 31, 24, 32, 3.6, 7.3, tungsten)
-  for(let i=0;i<5;i++)patch(service,28.14-i*3.13,2.84,-17.36,0,0,1,3.14,null,
-    i%2?[.47,.38,.74,0]:[.71,.39,.27,0])
+  // Each dressing room solves its own two-bounce transport inside the
+  // shared volume. The openings borrow a little colour from the transoms.
+  const suites=greenRooms.map(({x,color})=>{
+    const cell=room(x-2,x+2,rearZ,doorZ,1.25,4.65,[4.8,3.15,2.04,0])
+    const rgb=new T.Color(color).toArray()
+    const spill=rgb.map(v=>.22+.98*v).concat(0)
+    patch(cell,x-1.738,2.89,-19.19,1,0,0,1.85,null,[2.18,1.35,.67,0])
+    patch(cell,x,2.98,rearZ+.3,0,0,1,3.55,null,spill)
+    patch(cell,x,4.03,doorZ-.19,0,0,-1,1.39,null,spill)
+    patch(service,x,4.03,doorZ+.19,0,0,1,1.39,null,spill)
+    for(const d of [-1,1])patch(cell,x+d*1.45,4.45,-21.1,0,-1,0,.98,null,spill)
+    return cell
+  })
+  for(const [,x,y,z,angle,w] of filmFaces){
+    const targets=x>27.7&&Math.abs(z+12.09)<w*.5?[service,arrival]:[z> -12.09?arrival:service]
+    for(const target of targets)
+      patch(target,x,y,z,Math.sin(angle),0,Math.cos(angle),w*w*.5625,null,[.53,.46,.81,0])
+  }
   patch(service,21.9,2.9,-12.51,0,0,-1,5.9,null,[.41,.69,1.21,0])
   patch(service,12.32,2.49,-14.85,1,0,0,4.7,null,[.14,.08,.13,2.9])
-  for(const cell of [arrival,service])patch(cell,31.81,2.84,-12.4,-1,0,0,3.9,null,[.53,.48,1.22,0])
-  patch(service,31.81,2.84,-15.6,-1,0,0,3.9,null,[.94,.46,.59,0])
   patch(foyer, 14, 2.2, 21.92, 0, 0, -1, 5, null, [3.4, 1.77, 1.14, 0])
   function cellAt(x, y, z) {
     if (z >= 32) return entrance
     if (x >= 15 && y > 3.45 && z >= 7 && z < 25) return office
     if (z >= 24) return y > 3.45 ? terrace : shop
     if (x < 12) return hall
+    if (z < doorZ) return suites[Math.floor((32-x)/4)]
     if (z < -6.8) return x>27.7 && z> -12.09 ? arrival : service
     if (z < 14) return x < 15 ? corridor : publicBath
     return y > 3.45 ? terrace : foyer
@@ -141,7 +157,7 @@ export function bakeVolume() {
     }
     return out
   }
-  for (const cell of [hall, service, arrival, corridor, publicBath, foyer, entrance, shop, office, terrace]) {
+  for (const cell of [hall, service, arrival, ...suites, corridor, publicBath, foyer, entrance, shop, office, terrace]) {
     const receivers = cell.filter((p) => p.albedo)
     let source = cell.filter((p) => !p.albedo)
     for (let bounce = 0; bounce < 2; bounce++) {

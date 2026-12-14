@@ -36,8 +36,18 @@ export function varnish(renderer, scene, venue, half) {
             vec2 edge=min(coord,1.-coord);
             float mask=smoothstep(.0,.065,min(edge.x,edge.y));
             float blur=clamp(.41+roughnessFactor*4.1+log2(1.+pr.w*.11),.5,5.);
-            vec2 ripple=grainNormal.xz*vec2(.052,.105);
-            vec3 room=textureLod(clubMirror,coord+ripple,blur).rgb;
+            // Limit the ripple where a single screen pixel spans many
+            // reflected texels. Filter light streaks across the grain so
+            // isolated bright samples do not turn into square blocks.
+            vec2 delta=grainNormal.xz*vec2(.033,.067);
+            vec2 size=vec2(textureSize(clubMirror,0));
+            float footprint=length(fwidth(delta)*size);
+            vec2 ripple=delta/(1.+.14*footprint);
+            blur=max(blur,min(4.,log2(1.+footprint*.46)));
+            vec2 axis=vec2(0.,.53*exp2(blur)/size.y);
+            vec3 room=.50*textureLod(clubMirror,coord+ripple,blur).rgb
+                     +.25*textureLod(clubMirror,coord+ripple+axis,blur).rgb
+                     +.25*textureLod(clubMirror,coord+ripple-axis,blur).rgb;
             vec3 glow=textureLod(clubMirror,coord+ripple*.67,blur+1.43).rgb;
             float f=clamp(.048+.42*fresnelCoat,.035,.42)*mask*reflectAmount;
             gl_FragColor.rgb+=mix(room,glow,.41)*f*(.57+film)*vec3(1.,.94,.88);
@@ -58,7 +68,7 @@ export function varnish(renderer, scene, venue, half) {
       uniforms.reflectAmount.value=0
       return
     }
-    const size=quality===4?1536:quality===3?1024:quality===2?768:480
+    const size=quality===4?1536:quality===3?1024:quality===2?896:640
     const width=Math.max(128,Math.round(size*Math.min(1,camera.aspect)))
     const h=Math.max(128,Math.round(width/camera.aspect))
     if(rt.width!==width||rt.height!==h) rt.setSize(width,h)

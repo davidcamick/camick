@@ -5,13 +5,23 @@ import { suiteTrack,suiteCuts,suiteInside,suiteCrossing,suiteLabel,suiteNearby }
 import { museumTrack,museumCuts,museumInside,museumCrossing,museumLabel,museumNearby } from './museumPath.mjs'
 import { clubTrack, clubCuts, clubInside, clubCrossing, clubLabel, clubNearby } from '../dimes/backPath.mjs'
 
+import { lab } from './labPath.mjs'
+import { bedroom } from './bedroomPath.mjs'
+import { cathedral } from './cathedralPath.mjs'
+const suites = [lab, bedroom, cathedral]
+export function studioExit(i) {
+  if(i<=3)return {x:6.67,z:gateZ(i),yaw:PI/2,pitch:0}
+  const stand=makePose(i)
+  return {...stand, yaw:stand.yaw-PI, pitch:0}
+}
+
 const {sin,cos,min,max,PI,abs,ceil,hypot}=Math
 const clamp=(v,l,h)=>max(l,min(h,v))
 const smooth=u=>u*u*(3-2*u)
-export const isVenue=i=>i===1||i===2||i===3
-export const cuts=[[],suiteCuts,clubCuts,museumCuts]
+export const isVenue=i=>i>=1&&i<=6
+export const cuts=[[],suiteCuts,clubCuts,museumCuts,...suites.map(s=>s.cuts)]
 export const gateZ=i=>(i-2)*6.9
-export const tracks=[null,suiteTrack,clubTrack,museumTrack]
+export const tracks=[null,suiteTrack,clubTrack,museumTrack,...suites.map(s=>s.track)]
 const keys=['x','z','yaw','pitch','eye','roll']
 export const shot=(zone,t)=>sampleTrack(tracks[zone],t)
 function sampleTrack(line,t){
@@ -45,10 +55,10 @@ const arrivals=[null,[
 ],[
   [0,29.90,-8.52,-.23,.032,2.81,0],
   [.49,29.74,-12.11,.10,.012,2.78,.017],
-  [.90,28.64,-14.40,.88,-.028,2.82,.030],
-  [1.29,25.58,-14.91,1.57,.006,2.86,.015],
-  [1.85,20.09,-15.22,1.76,-.017,2.84,-.003],
-  [2.50,12.57,-14.85,1.59,.025,2.79,-.003],
+  [.90,28.64,-14.40,.51,-.028,2.82,.030],
+  [1.29,25.58,-14.91,1.03,.006,2.86,.015],
+  [1.85,20.09,-15.22,1.21,-.017,2.84,-.003],
+  [2.50,12.57,-14.85,1.71,.025,2.79,-.003],
   [3.05,6.87,-14.71,1.96,.027,2.81,.019],
   [3.62,2.69,-14.52,2.35,-.103,2.98,.026],
   [4.17,.01,-14.77,3.04,-.093,3.1,.011],
@@ -60,7 +70,7 @@ const arrivals=[null,[
   [1.48,-.04,10.12,-.20,.014,1.55,-.004],
   [2.03,0,7.34,-.022,.033,1.55,.004],
   [2.55,...museumTrack.at(-1).slice(1)]
-]]
+],...suites.map(s=>s.arrival)]
 
 // A narrow screen crops both walls out of the wide shot. Lead each bay by
 // a few metres on phones, keeping the vanishing point ahead throughout.
@@ -101,13 +111,13 @@ export function browse(start,zone,dest,portrait,fade=0){
   const track=dest===3&&portrait?portraitAisle:arrivals[dest]
   const outgoingZone=zone!==0
   const entering=!!track&&!outgoingZone
-  const door=entering?{x:7.47,z:gateZ(dest),yaw:-PI/2,pitch:0}:null
+  const door=entering&&dest<=3?{x:7.47,z:gateZ(dest),yaw:-PI/2,pitch:0}:null
   // A studio-to-studio trip never changes scenes, including the long move
   // around the sign between the desk and the portrait.
   let studio
   if(!outgoingZone)studio=approach(start,dest,portrait,door)
   else if(!track){
-    const entry={x:6.73,z:gateZ(zone),pitch:.025}
+    const entry=studioExit(zone)
     const end=endpoint(dest,portrait)
     entry.yaw=Math.atan2(entry.x-end.x,entry.z-end.z)
     studio=approach(entry,dest,portrait)
@@ -173,7 +183,7 @@ export function guide(start,zone,dest,portrait,replay=false){
     }else if(t<switchAt){
       const u=(t-pre)/through
       s.cut=smooth(clamp(approach?(u-.73)/.27:u,0,1))
-      if(approach){
+      if(approach&&dest<=3){
         const k=u*u
         s.pose={x:stop.x+(7.83-stop.x)*k,z:stop.z+(gateZ(dest)-stop.z)*k,
           yaw:stop.yaw+(-PI/2-stop.yaw)*k,pitch:stop.pitch*(1-k)}
@@ -193,6 +203,7 @@ export function guide(start,zone,dest,portrait,replay=false){
 }
 
 export function locationLabel(zone,z,x=0){
+  if(suites[zone-4])return suites[zone-4].label(x,z)
   if(zone===1)return suiteLabel(x,z)
   if(zone===3)return museumLabel(x,z)
   if(zone===2)return clubLabel(x,z)
@@ -200,6 +211,7 @@ export function locationLabel(zone,z,x=0){
 }
 
 function inside(zone,x,z){
+  if(suites[zone-4])return suites[zone-4].inside(x,z)
   if(zone===1)return suiteInside(x,z)
   if(zone===3)return museumInside(x,z)
   return clubInside(x,z)
@@ -216,7 +228,9 @@ export function advance(zone,p,dx,dz){
 
 // For a close interaction the crosshair has to intersect the actual face
 // at eye height. Distances are measured along the sightline in metres.
-export function nearby(zone,{x,z,yaw,pitch},tall=false){
+export function nearby(zone,pose,tall=false){
+  if(suites[zone-4])return suites[zone-4].nearby(pose)
+  const {x,z,yaw,pitch}=pose
   const a=-sin(yaw)*cos(pitch),b=-cos(yaw)*cos(pitch)
   const aim=(normal,dist,along,rate,radius,reach=1.95,low=.42,high=3.2)=>{
     if(normal<.4||dist<-.035)return false
@@ -241,9 +255,26 @@ export function nearby(zone,{x,z,yaw,pitch},tall=false){
   return -1
 }
 export function crossing(zone,p){
+  if(suites[zone-4])return suites[zone-4].crossing(p.x,p.z)?10:-1
   if(zone===2)return clubCrossing(p.x,p.z)?10:-1
   if(zone===1)return suiteCrossing(p.x,p.z)?10:-1
   if(zone===3)return museumCrossing(p.x,p.z)?10:-1
   if(p.x<7.53)return -1
   return abs(p.z+6.9)<1.29?11:abs(p.z)<1.29?12:abs(p.z-6.9)<1.29?13:-1
+}
+
+// Once a chapter settles, scrolling back should still rewind its entrance.
+// Reconstruct the forward curve so both directions share the same seam.
+export function rewind(zone,dest,portrait){
+  const trip=browse(endpoint(dest,portrait),isVenue(dest)?dest:0,zone,portrait)
+  return reverseFlight(trip,trip.duration)
+}
+
+// Only offer the collection at the natural viewing point. A walk down a
+// corridor, past a print or into a green room must never open a modal.
+export function atCollection(zone,p){
+  if(!isVenue(zone))return false
+  const end=endpoint(zone)
+  const near=hypot(p.x-end.x,p.z-end.z)<[0,2.5,2.8,2.2,2.5,1.56,2.7][zone]
+  return near&&cos(p.yaw-end.yaw)>.46
 }

@@ -7,7 +7,8 @@ import { exhibits, filmWalls, displayY } from './museumPath.mjs'
 
 const {PI,cos,sin}=Math
 const signs=[-1,1]
-const films=chapters[3].films
+// Save the feature for the large screen at the end of the gallery.
+const films=['dimes-baby','gta-two-dimes','byx-rush'].map(id=>chapters[3].films.find(f=>f.id===id))
 
 function architecture(kit){
   const {box,tube,pose,text,black,iron,bronze,gold,ebony,stone,warm,dim,burgundy}=kit
@@ -114,9 +115,15 @@ function screenings(root,kit,invalidate){
       box(dim,[0,-h/2-.129,-.053],[w-.05,.019,.01])
       text(film.title+' · marquee',[0,h/2+.37,.004],w,.399,(c,t)=>{
         const width=w*1000
-        t(padded(i+1),145,204,119,{ink:'#e7b876',tracking:7})
-        c.fillStyle='#bb854b';c.fillRect(347,97,4,200)
-        t(film.title.toUpperCase(),width/2,205,151,{tracking:18,max:width-996})
+        if(film.id==='byx-rush'){
+          c.fillStyle='#e6b878';c.fillRect(7,122,449,155)
+          t('FEATURE',233,205,75,{ink:'#251a14',tracking:4,max:408})
+        }else{
+          t(padded(i+1),145,204,119,{ink:'#e7b876',tracking:7})
+          c.fillStyle='#bb854b';c.fillRect(347,97,4,200)
+        }
+        t(film.title.toUpperCase(),width/2,148,148,{tracking:16,max:width-996})
+        t(film.kind.toUpperCase(),width/2,301,66,{ink:'#edc78e',tracking:12,max:width-996})
         t(film.duration,width-209,205,103,{tracking:4,ink:'#dfc3a0'})
       },1.12,1536).userData.film=film.id
       // A brass play emblem sits below the projected image, outside its crop.

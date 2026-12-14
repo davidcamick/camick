@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, Phone, MountainSnow, Disc3 } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, MessageCircle, MountainSnow, Disc3 } from 'lucide-react'
 import { asset } from './data/asset'
 import { chapters, films, reel, projects, padded, email, instagram, resume } from './data/catalog.mjs'
+import { keepsakes } from './venues/bedroomPath.mjs'
+import { CONTACT } from './data/site'
 import ArtistCredits from './ArtistCredits'
 
 import AboutPhotos from './AboutPhotos'
@@ -9,12 +11,23 @@ import { aboutPhotos } from './data/photos.mjs'
 
 const portrait = aboutPhotos[0].src
 
-function ContactLinks() {
+function ContactLinks({direct=false}) {
   return <div className="contact-links">
-    <a href={'mailto:'+email}><Mail size={17}/>{email}</a>
-    <a href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>@davidcamick</a>
-    <a href="tel:+14047250528"><Phone size={16}/>(404) 725-0528</a>
+    <a href={'mailto:'+email}><Mail size={17}/>{direct&&<strong>Email</strong>}<span>{email}</span></a>
+    <a href={'sms:'+CONTACT.phone}><MessageCircle size={17}/>{direct&&<strong>Text</strong>}<span>{CONTACT.phoneLabel}</span></a>
+    <a href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>{direct&&<strong>Instagram</strong>}<span>@davidcamick</span></a>
   </div>
+}
+
+function FlashControl({j}){
+  const [gentle,set]=useState(j.state.clubControls.gentle)
+  return <button aria-pressed={gentle} onClick={()=>{
+    const c=j.state.clubControls
+    c.gentle=!gentle
+    if(c.gentle&&c.look===9)c.look=-1
+    j.state.invalidate=true
+    set(c.gentle)
+  }}>Reduce flashes · {gentle?'On':'Off'}</button>
 }
 
 function Menu({j}) {
@@ -36,9 +49,13 @@ function Menu({j}) {
             {works.length?'Films':'Read'}<ArrowRight size={14}/>
           </button>}
         </div>)}
-      {j.graphics==='ready'&&<div className="house-links">
+      {j.graphics==='ready'&&!j.scrollOnly&&<div className="house-links">
         <button onClick={()=>j.visit('balcony')}><MountainSnow size={17}/>Mountain balcony</button>
         <button onClick={()=>j.visit('fireside')}><Disc3 size={17}/>Listening room</button>
+      </div>}
+      {j.index===2&&j.graphics==='ready'&&<div className="house-links">
+        <button onClick={()=>{j.state.launchDecks=true;j.close()}}><Disc3 size={17}/>DJ booth</button>
+        <FlashControl j={j}/>
       </div>}
       <div className="quick">
         <button onClick={()=>j.open('reel')}>Cover reel + résumé <Play size={14} fill="currentColor"/></button>
@@ -56,8 +73,8 @@ function Menu({j}) {
   </div>
 }
 
-function Software() {
-  const [active,setActive]=useState(0)
+function Software({initial=0}) {
+  const [active,setActive]=useState(initial??0)
   return <div className="projects">{projects.map(([title,kind,body,url],i)=>{
     const open=active===i
     return <article key={title} className="project">
@@ -99,7 +116,7 @@ function Profile({j}) {
       </div>
       {about && <AboutPhotos expanded={expanded} setExpanded={setExpanded}/>}
     </div>
-    {c.id==='lab' && <Software/>}
+    {c.id==='lab' && <Software initial={j.state.selectedProject}/>}
     {!expanded && <Footer j={j}/>}
   </>
 }
@@ -297,10 +314,11 @@ function Showcase({j,playing}) {
 export default function Panel({journey:j}) {
   const panel=useRef(null), close=useRef(null), outside=useRef(false)
   const {page}=j
+  const memory=page==='memory'&&keepsakes[j.state.keepsake]
   const film=page==='reel'?reel:films.find(f=>f.id===page)
   const viewing=film && film!==reel
   const showcase=(page==='gallery' && j.chapter.films.length>0)||viewing
-  const label=film?.title || (page==='gallery'?j.chapter.name:page==='menu'?'Portfolio index':'Contact David')
+  const label=memory?.title || film?.title || (page==='gallery'?j.chapter.name:page==='menu'?'Portfolio index':'Contact David')
   const section=showcase?'showcase-'+j.chapter.id:page==='gallery'?j.chapter.id:page
   useEffect(()=>{
     const el=panel.current
@@ -334,9 +352,15 @@ export default function Panel({journey:j}) {
     <div className="panel-content" key={section} role="region" aria-label={label} tabIndex={0}>
       {page==='menu'?<Menu j={j}/>:page==='contact'?
         <div className="contact"><span className="eyebrow mono">David Camick &nbsp; / &nbsp; Tuscaloosa, AL</span>
-          <h2>Get in touch</h2><ContactLinks/>
+          <h2>Get in touch</h2>
+          <p>Have a game, a show or a project in mind? Send me the date, the location and what you’d like me to make.</p>
+          <ContactLinks direct/>
           <button className="pill secondary" onClick={()=>j.open('reel')}>Cover reel + résumé <ArrowUpRight size={17}/></button>
         </div>
+        :memory?<article className="memory-text"><span className="eyebrow mono">David Camick · At home</span>
+          <h2>{memory.title}</h2><p>{memory.body}</p>
+          <div className="gallery-tail"><button onClick={j.close}>Back to my room</button>
+          <button onClick={()=>j.open('gallery')}>About me <ArrowRight size={17}/></button></div></article>
         :film===reel?<Reel/>:showcase?<Showcase j={j} playing={film}/>:<Profile j={j}/>}
     </div>
   </dialog>

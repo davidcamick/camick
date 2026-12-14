@@ -7,13 +7,13 @@ export function flightLens(renderer,camera){
   let owner,frame
   const material=new T.ShaderMaterial({
     depthTest:false,depthWrite:false,transparent:true,toneMapped:false,
-    uniforms:{view:{value:null},time:{value:0}},
+    uniforms:{view:{value:null},time:{value:0},retreat:{value:0}},
     vertexShader:`
       varying vec2 st;
       void main(){st=uv; gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`
       uniform sampler2D view;
-      uniform float time;
+      uniform float time,retreat;
       varying vec2 st;
       void main(){
         vec2 p=st-.5;
@@ -22,7 +22,7 @@ export function flightLens(renderer,camera){
         float leave=clamp(time/.28,0.,1.);
         // Accelerate into the centre. Stretch highlights along their
         // direction of travel and let the new corridor appear there first.
-        float zoom=1.+.13*enter+.96*leave;
+        float zoom=mix(1.+.13*enter+.96*leave,1.-.035*enter-.32*leave,retreat);
         float smear=(.08+.25*edge)*enter;
         vec3 c=vec3(0.);
         float jitter=fract(dot(gl_FragCoord.xy,vec2(.754878,.56984)));
@@ -31,6 +31,9 @@ export function flightLens(renderer,camera){
           c+=texture2D(view,.5+p*(1.+smear*tap)/zoom).rgb;
         }
         float opacity=1.-smoothstep(.28*edge,.62+.38*edge,leave);
+        // On a pullback the incoming studio appears around the edges.
+        float crop=max(abs(p.x),abs(p.y))/zoom;
+        opacity*=1.-retreat*smoothstep(.38,.5,crop)*enter;
         gl_FragColor=vec4(c*.125,opacity);
       }`
   })
@@ -59,6 +62,7 @@ export function flightLens(renderer,camera){
       owner=trip
     }
     if(owner!==trip)return
+    material.uniforms.retreat.value=Number(!!trip.backwards)
     material.uniforms.time.value=t
     const clear=renderer.autoClear
     renderer.autoClear=false

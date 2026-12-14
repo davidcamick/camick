@@ -7,6 +7,9 @@ import { gameState } from './venues/drive.mjs'
 import { cuts, isVenue } from './venues/routes.mjs'
 import { max } from './world/route.mjs'
 import { useJourney } from './useJourney'
+import { projects } from './data/catalog.mjs'
+import { keepsakes } from './venues/bedroomPath.mjs'
+import CollectionIntro from './CollectionIntro'
 import Panel from './Panel'
 import Booth from './dimes/Booth'
 
@@ -57,8 +60,10 @@ function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
   const venue=isVenue(index)
   const sceneTitle=j.touring&&!j.replaying?chapter.name:j.spot||chapter.name
-  const prompt=j.focus===9?(j.scoping?'Leave telescope':'Look through telescope'):j.focus===8?'Watch game':j.focusedTitle|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
-    index===0?'Cover reel + résumé':venue?'View '+chapter.films.length+' films':chapter.name)
+  const show=j.summary&&venue&&!j.touring&&!j.following&&!j.page
+  const entrance=!j.zone&&({4:'Enter development lab',5:'Enter bedroom',6:'Take lift to chapel'})[j.focus]
+  const prompt=j.focus>=50?keepsakes[j.focus-50]?.title:j.focus>=40?projects[j.focus-40]?.[0]:j.focus===9?(j.scoping?'Leave telescope':'Look through telescope'):j.focus===8?'Watch game':j.focusedTitle||entrance|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
+    index===0?'Cover reel + résumé':venue&&chapter.films.length?'View '+chapter.films.length+' films':chapter.name)
   return <>
     <header className="topbar">
       <button className="brand" onClick={()=>go(0)} aria-label="David Camick, home">
@@ -70,11 +75,12 @@ function Controls({journey:j}) {
           <span className="wave">{[4,10,15,8,13,6,3].map((v,i)=><i key={i} style={{height:v,animationDelay:-i*.27+'s'}}/>)}</span>
           <span>Sound {j.audio?'on':'off'}</span>
         </button>
+        <button className="contact-button mono" onClick={()=>open('contact')}>Contact</button>
         <button className="menu-button mono" onClick={()=>open('menu')}>Menu <i/></button>
       </div>
     </header>
     <h1 className="sr">{index?chapter.title:'David Camick — Videographer, developer and student'}</h1>
-    {j.graphics!=='ready' && <div className="standby">
+    {j.graphics==='fallback' && !index && <div className="standby">
       <strong>{index?chapter.title:'CAMICK'}</strong>
       <span className="mono">{j.graphics==='loading'?'Lighting the studio':'Videographer / Developer / Student'}</span>
     </div>}
@@ -86,11 +92,12 @@ function Controls({journey:j}) {
     </section>}
     {walking&&(j.zone!==0||j.spot)&&<button className="return mono" onClick={j.backToStudio}><ArrowLeft size={14}/>{j.locked?'B · ':''}Studio</button>}
     {j.scoping&&<div className="eyepiece" aria-hidden="true"/>}
-    {walking?<div className={'finder'+(j.focus>=0?' engaged':'')}>
+    {show&&<CollectionIntro key={index} j={j}/>}
+    {walking?(show?null:<div className={'finder'+(j.focus>=0?' engaged':'')}>
       {!j.scoping&&<i/>}
       {j.focus>=0&&<button onClick={j.activate} className="mono"><kbd>E</kbd>{prompt} <ArrowUpRight size={14}/></button>}
-    </div>:<>
-    {index>0 && <div className="chapter-name mono" aria-live="polite" key={sceneTitle}>{padded(index)} &nbsp; / &nbsp; {sceneTitle}</div>}
+    </div>):<>
+    {index>0 && !show && <div className="chapter-name mono" aria-live="polite" key={sceneTitle}>{padded(index)} &nbsp; / &nbsp; {sceneTitle}</div>}
     {venue&&j.graphics==='ready'&&<nav className="scene-cuts" aria-label="Tour stops">
       {cuts[index].map(([title,seconds])=><button key={title} onClick={()=>j.seek(seconds)} aria-label={'Go to '+title} title={title}
         aria-current={title===j.spot||(title==='Game view'&&j.spot==='Saban Field')?'step':undefined}><span>{title}</span></button>)}
@@ -102,25 +109,25 @@ function Controls({journey:j}) {
       </button>
     </>}
     {venue&&j.touring&&<div className="tour-meter"><i/></div>}
-    {!j.state.tour?.place&&<div className="actions" key={'actions'+index}>
+    {!j.state.tour?.place&&!show&&(!index||!j.touring)&&<div className="actions" key={'actions'+index}>
       {j.social?<><button aria-label="Back to studio" className="round" onClick={()=>go(0)}><ArrowLeft size={18}/></button>
         <a className="pill primary" href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>@davidcamick <ArrowUpRight size={16}/></a></>:!index?<><button className="pill primary" onClick={()=>open('reel')}><Play size={16} fill="currentColor" strokeWidth={1.8}/>Cover reel + résumé</button>
-        <button className="pill secondary" disabled={j.graphics==="loading"} onClick={()=>j.graphics==="fallback"?open("menu"):mode(true,true)}>Explore <Footprints size={17}/></button></>:
+        {!j.scrollOnly&&<button className="pill secondary" disabled={j.graphics==="loading"} onClick={()=>j.graphics==="fallback"?open("menu"):mode(true,true)}>Explore <Footprints size={17}/></button>}</>:
         <><button className="round" aria-label="Previous location" onClick={()=>go(index-1)}><ChevronLeft size={20}/></button>
-        <button className={'pill primary'+(!j.touring&&!j.following?' view-ready':'')} onClick={()=>open('gallery')}>{index===4?'View projects':index===5?'About me':index===6?'Life Teen films':'View '+chapter.films.length+' films'} <ArrowUpRight size={18}/></button>
+        <button className="pill primary" onClick={()=>j.overview(true)}>Show {chapter.name}<ArrowUpRight size={18}/></button>
         <button className="round" aria-label={index===max?'Back to start':'Next location'} onClick={()=>go(index===max?0:index+1)}>{index===max?<ArrowUp size={18}/>:<ChevronRight size={20}/>}</button></>}
     </div>}
-    <Waypoints index={index} go={go}/></>}
-    {!walking&&venue&&j.graphics==='ready'&& <button onClick={j.touring?j.finish:j.replay} className="replay mono">
+    {!index&&<Waypoints index={index} go={go}/>}</>}
+    {!walking&&venue&&j.graphics==='ready'&& <button onClick={j.touring?j.finish:j.replay} className={'replay mono'+(j.touring?' in-flight':'')}>
       {j.touring?<><SkipForward size={14}/>{j.replaying?'Skip tour':'Skip'}</>:<><RotateCcw size={14}/>Full tour</>}
     </button>}
     <footer className="bottom">
       {j.scoping?<span className="scope-hint mono">{j.locked?'Move mouse':'Drag'} to pan</span>:walking?<><Stick s={j.state}/><span className="move-hint mono">WASD move &nbsp; / &nbsp; {j.locked?"Mouse":"Drag"} look &nbsp; / &nbsp; Shift run &nbsp; / &nbsp; Esc exit</span></>:<Location/>}
       {!walking && <button className="scroll-tip mono" onClick={()=>go(index===max?0:index+1)}>
-        {index===max?<ArrowUp size={15}/>:<i className="mouse"/>}
-        <span>{index===max?'Back to start':<><span className="scroll-word">Scroll</span><span className="swipe-word">Swipe</span> to browse</>}</span>
+        <i className="mouse"/>
+        <span><span className="scroll-word">Scroll</span><span className="swipe-word">Swipe up</span> {index===max?'to restart':'to browse'}</span>
       </button>}
-      {j.graphics!=='fallback'&& <button className="walk-toggle mono" aria-label={walking?"Exit walk":"Walk"} aria-pressed={walking} onClick={()=>walking?j.leaveWalk():mode(true,true)}>
+      {j.graphics!=='fallback'&&!j.scrollOnly&& <button className="walk-toggle mono" aria-label={walking?"Exit walk":"Walk"} aria-pressed={walking} onClick={()=>walking?j.leaveWalk():mode(true,true)}>
         {walking?<><X size={16}/>Exit walk</>:<><span className="keys" aria-hidden="true">{[...'WASD'].map(k=><kbd key={k}>{k}</kbd>)}</span><Gamepad2 className="gamepad" size={21}/><span>Walk</span></>}
       </button>}
       {j.graphics==='fallback'&&<button className="walk-toggle mono" onClick={()=>open('menu')}>All work <ArrowUpRight size={15}/></button>}

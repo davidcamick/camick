@@ -15,6 +15,6 @@ test('event previews, backstage displays and all six production feeds use the sa
 test('artist credits link only to the six named performances',()=>{
   const featured=live.films.filter(f=>f.artist).map(f=>f.artist)
   assert.deepEqual(featured,['Fetty Wap','Tee Grizzley','Congress the Band','Matroda','Villa','MADDS'])
-  assert.deepEqual(live.additionalArtists,['The Chainsmokers','NLE Choppa'])
-  assert.equal(new Set([...featured,...live.additionalArtists]).size,8)
+  assert.deepEqual(live.additionalArtists,['The Chainsmokers','NLE Choppa','2checks'])
+  assert.equal(new Set([...featured,...live.additionalArtists]).size,9)
 })

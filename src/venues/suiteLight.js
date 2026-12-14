@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { concrete } from '../studio/materials.js'
+import { concrete, reflectionFilter } from '../studio/materials.js'
 import { asset } from '../data/asset.js'
 
 // The suite has its own local surface model. Each solid stores base colour
@@ -44,12 +44,13 @@ float lightBand(float x,float width){return 1./(1.+sq(x/width));}
 const vec3 amber=vec3(1.,.566,.255);
 const vec3 bulb=vec3(1.,.727,.461);
 const vec3 stadium=vec3(.78,.875,1.);
+${reflectionFilter}
 vec3 reflection(vec3 v,float level){
   vec4 clip=reflectedVP*vec4(p,1.);
   vec2 st=.5+.5*clip.xy/max(.001,clip.w);
   st+=v.xy;
   float edge=1.-smoothstep(.44,.5,max(abs(st.x-.5),abs(st.y-.5)));
-  return gain*edge*textureLod(projected,st,level).rgb;
+  return gain*edge*softMirror(projected,st,level);
 }
 // The narrow dark lines are the gaps between leaves of the folding glass.
 // Integrate their penumbrae as projected shadows from the light banks.
@@ -83,7 +84,7 @@ void main(){
     vec2 cell=abs(fract(plane/vec2(1.8,1.28))-.5);
     vec2 edge=smoothstep(vec2(.496)-.5*fwidth(cell),vec2(.5),cell);
     dye*=tex*(.97-.41*max(edge.x,edge.y));
-    rough=clamp(rough,.15,.86);
+    rough=clamp(mix(rough,texture(finishMap,st,1.3).g,.8),.15,.86);
     slope*=.21;
   #else
     if(kind>5.5){gl_FragColor=vec4(dye,1.);return;}
@@ -191,7 +192,7 @@ void main(){
   vec3 reflectance=mix(vec3(.073),dye,metal);
   vec3 col=albedo+spec*(reflectance+fresnel*(1.-reflectance))*(.12+.88*gloss);
   #ifdef SLAB
-    vec3 room=reflection(vec3(slope*.091,.0),.65+rough*4.);
+    vec3 room=reflection(vec3(clamp(slope* .064,vec2(-.0012),vec2(.0012)),.0),.76+rough*4.);
     col+=room*(.089+.22*fresnel)*gloss;
   #endif
   gl_FragColor=vec4(col*ao,1.);
@@ -294,7 +295,7 @@ export function suiteLight(root,mobile,invalidate) {
     renderer.getClearColor(origin)
     const alpha=renderer.getClearAlpha()
     renderer.setClearColor(0x100e10,1)
-    const k=Math.min(mobile?.32:.43,(mobile?448:860)/Math.max(size.x,size.y))
+    const k=Math.min(mobile?.43:.48,(mobile?600:936)/Math.max(size.x,size.y))
     const w=Math.max(1,Math.round(size.x*k)),h=Math.max(1,Math.round(size.y*k))
     for(const v of views)v.mesh.visible=false
     try{

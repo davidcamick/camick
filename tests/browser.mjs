@@ -31,7 +31,7 @@ try {
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
-      if(['balcony','fireside','telescope'].includes(label) || process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
+      if(['home','live','lab','story','faith','hall','production','museum','football','fetty-room','contact','lab-scene','lion','altar','backstage','hallway'].includes(label) || process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -204,7 +204,12 @@ try {
       }
       console.log('Passed',name,room,'round trip through both sides of the door')
     }
+    if(mobile)assert.equal(await canvas.getAttribute('data-staged'),'6')
     await snap('home')
+    await button('Contact').click()
+    for(const link of ['sms:','mailto:','https://www.instagram.com/'])await p.locator('dialog .contact a[href^="'+link+'"]').waitFor()
+    await snap('contact')
+    await button('Close').click()
     // Both detours are optional and must return to the same landing shot.
     for(const [room,id] of [['Mountain balcony','balcony'],['Listening room','fireside']]){
       await button('Menu').click()
@@ -251,7 +256,13 @@ try {
       await p.keyboard.press('Escape')
 
     }
-    if(mobile)await p.keyboard.press('ArrowDown')
+    if(mobile){
+      const touch=await p.context().newCDPSession(p)
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:170,y:461}]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:170,y:260}]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      await touch.detach()
+    }
     else {
       const locations=await fly('arrival',()=>p.mouse.wheel(0,600))
       for(const label of ['Suite entrance','Midfield suite','Saban Field'])assert.ok(locations.includes(label),label)
@@ -261,6 +272,11 @@ try {
     await p.locator('canvas[data-zone="1"]').waitFor()
     assert.ok(Number(await canvas.getAttribute('data-people'))>40000)
     await snap('football')
+    assert.equal(await p.locator('.collection-intro .thumbs button').count(),4)
+    if(mobile)assert.equal(await button('Walk').count(),0)
+    await button('Watch Revenge').click()
+    await p.locator('dialog .showcase[data-film="revenge"] iframe').waitFor()
+    await button('Close').click()
     await button('Watch game').click()
     await p.locator('canvas[data-lens="field"]').waitFor()
     await p.locator('.game-clock .tide-mark path').waitFor()
@@ -279,6 +295,7 @@ try {
         await snap(key)
       }
     }
+    if(!mobile)await button('Show Alabama Football').click()
     await button('View 4 films').click()
     await p.locator('dialog .showcase[data-film="bama-cinematic"]').waitFor()
     assert.equal(await p.locator('dialog .film-picker button').count(),4)
@@ -310,6 +327,7 @@ try {
     // The original scene's street and shop crowds are outside this route.
     assert.equal(Number(await canvas.getAttribute('data-people')),2997)
     await snap('live')
+    await button('Menu').click()
     await button('DJ booth').click()
     await p.locator('dialog.db-dialog[open]').waitFor()
     if(!mobile){
@@ -332,7 +350,25 @@ try {
       await snap('dj')
       await button('Go to Backstage').click()
       await snap('hall')
+      await p.setViewportSize({width:620,height:389})
+      // Backstage cut faces the film wall. Turn to the first dressing room.
+      const [startX,startZ,a]=(await canvas.getAttribute('data-pose')).split(',').map(Number)
+      const aim=Math.atan2(startX-30,startZ+20)
+      await p.mouse.move(520,161)
+      await p.mouse.down()
+      await p.mouse.move(520+(a-aim)/.0036,161,{steps:4})
+      await p.mouse.up()
+      await p.waitForFunction(goal=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-goal)<.015,aim)
+      await p.keyboard.down('Shift')
+      await p.keyboard.down('w')
+      try{await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[1])< -19.55,null,{timeout:50000})}
+      finally{await p.keyboard.up('w');await p.keyboard.up('Shift')}
+      await p.locator('canvas[data-location*="Fetty Wap"]').waitFor()
+      await snap('fetty-room')
+      await p.keyboard.press('Escape')
+      await p.setViewportSize({width,height})
     }
+    if(await button('Show Live & events').isVisible())await button('Show Live & events').click()
     await button('View 7 films').click()
     assert.equal(await p.locator('dialog .film-picker button').count(),7)
     const currentFilm=id=>p.locator('dialog .showcase[data-film="'+id+'"]').waitFor({timeout:12000})
@@ -367,6 +403,7 @@ try {
       await p.waitForFunction(()=>document.querySelector('canvas').dataset.previews==='0')
     }
     // Hit the actual in-world screen, check focus and pose restoration.
+    await button('Hide overview').click()
     const atScreen=await canvas.getAttribute('data-pose')
     if(mobile){
       assert.equal(await p.evaluate(()=>document.elementFromPoint(195,422)?.tagName),'CANVAS')
@@ -377,7 +414,7 @@ try {
     const exhibit=p.locator('dialog .showcase')
     await exhibit.waitFor({timeout:15000})
     if(mobile)await p.waitForTimeout(400)
-    assert.equal(await exhibit.getAttribute('data-film'),'dimes-baby')
+    assert.equal(await exhibit.getAttribute('data-film'),'byx-rush')
     await button('Close').click()
     assert.equal(await canvas.getAttribute('data-pose'),atScreen)
     if(!mobile){
@@ -392,7 +429,7 @@ try {
       await p.locator('.finder.engaged').waitFor({timeout:8000})
       for(const key of ['s','w']){
         await p.keyboard.press('e')
-        await currentFilm('dimes-baby')
+        await currentFilm('byx-rush')
         await p.waitForFunction(()=>!document.pointerLockElement)
         await p.locator('dialog .showcase-play').click()
         await p.locator('dialog iframe').waitFor()
@@ -422,9 +459,13 @@ try {
     }
     await button('Menu').click()
     await p.locator('dialog .index-row').nth(4).click()
-    if(!mobile)await snap('lab')
+    await snap('lab')
+    await p.locator('canvas[data-zone="4"]').waitFor()
+    await p.locator('.extras button').nth(1).click()
+    await p.locator('#project-1:not([hidden])').waitFor()
+    await button('Close').click()
     await button('View projects').click()
-    await p.getByText('Feed Bama',{exact:true}).waitFor()
+    await p.locator('dialog').getByText('Feed Bama',{exact:true}).waitFor()
     await button('Close').click()
     await p.goto(origin+'/#camp/gallery')
     await p.locator('dialog .bio').waitFor()
@@ -444,13 +485,25 @@ try {
     await button('Return to bio').click()
     await p.locator('.bio:not(.bio-expanded)').waitFor()
     await button('Close').click()
-    if(!mobile)await snap('story')
+    await snap('story')
+    await p.locator('canvas[data-zone="5"]').waitFor()
+    await button('Meet Lion').click()
+    await p.locator('.memory-text').waitFor()
+    await button('Back to my room').click()
+    if(!mobile){
+      await button('Go to Lion').click()
+      await snap('lion')
+    }
     await p.goto(origin+'/#faith/gallery')
     await p.locator('dialog .showcase[data-film="covecrest-5"]').waitFor()
     assert.equal(await p.locator('dialog .film-picker button').count(),3)
     await button('Close').click()
+    await snap('faith')
+    await p.locator('canvas[data-zone="6"]').waitFor()
+    await p.mouse.wheel(0,390)
+    await p.locator('canvas[data-zone="0"]').waitFor()
+    console.log('Passed chapter loop from cathedral to studio')
     if(!mobile){
-      await snap('faith')
       // Isolate pointer capture from the compositor screenshot pass.
       await p.keyboard.press('Home')
       await p.waitForFunction(()=>document.querySelector('canvas').dataset.pose.startsWith('0.750,4.000,'))

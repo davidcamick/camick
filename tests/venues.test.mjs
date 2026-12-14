@@ -26,7 +26,7 @@ test('interactions require looking directly at an object at arm’s reach',()=>{
 })
 
 test('the three doorways align with studio walls and can be walked through both ways',()=>{
-  assert.deepEqual(chapters.map((_,i)=>i).filter(isVenue),zones)
+  assert.deepEqual(chapters.map((_,i)=>i).filter(isVenue),[1,2,3,4,5,6])
   assert.deepEqual(zones.map(gateZ),[-6.9,0,6.9])
   for(const zone of zones){
     const z=gateZ(zone)
@@ -114,7 +114,7 @@ test('guidance and replay synchronize with every cut, on desktop and portrait',(
 test('tour stops identify the correct rooms, with no proximity prompts at rest',()=>{
   assert.deepEqual(cuts[1].map(c=>c[0]),['Suite entrance','Midfield suite','Film wall','Game view'])
   assert.deepEqual(cuts[2].map(c=>c[0]),['Backstage','Production','Stage wing','DJ booth','Main stage'])
-  assert.deepEqual(cuts[3].map(c=>c[0]).filter(name=>chapters[3].films.some(f=>f.title===name)),chapters[3].films.map(f=>f.title))
+  assert.deepEqual(cuts[3].map(c=>c[0]).filter(name=>chapters[3].films.some(f=>f.title===name)),chapters[3].films.map(f=>f.title).reverse())
   for(const zone of zones)for(const [name,seconds] of cuts[zone]){
     const p=shot(zone,seconds)
     const label=locationLabel(zone,p.z,p.x)

@@ -2,6 +2,18 @@ import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace
 } from 'three'
 
+// A single coarse mip produces square steps as a bright reflection moves
+// between texels. Reconstruct the specular footprint from four overlapping
+// trilinear samples one half-level closer to the original image.
+export const reflectionFilter=`
+vec3 softMirror(sampler2D source,vec2 uv,float level){
+  float lod=max(0.,level-.5);
+  vec2 d=.44*exp2(lod)/vec2(textureSize(source,0));
+  vec2 e=vec2(-d.x,d.y);
+  return .25*(textureLod(source,uv-d,lod).rgb+textureLod(source,uv+d,lod).rgb+
+              textureLod(source,uv-e,lod).rgb+textureLod(source,uv+e,lod).rgb);
+}`
+
 // Three metres of substrate per repeat. Every feature, including the ends of
 // the trowel strokes, is deposited on a torus so adjoining slabs can share UVs.
 const N = 1024, mask = N - 1

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { face, graphic, lit, metal, stampMark, workshop } from './geometry.js'
-import { walls, filmFaces, feeds } from './backPath.mjs'
+import { walls, filmFaces, feeds, greenFaces, greenPrints, captionSize } from './backPath.mjs'
+import { dressRooms } from './greenRooms.js'
 import { filmScreen } from '../world/filmScreen.js'
 import { chapters } from '../data/catalog.mjs'
 
@@ -130,19 +131,19 @@ export function createBackstage(scene,tex,marks,invalidate){
   plaque(12.375,2.47,-14.85,PI/2,1.84,.37,'MAIN STAGE','','#ffdec3')
   plaque(11.874,1.57,-16.868,-PI/2,.927,.213,'BACKSTAGE')
   plaque(21.91,2.925,-12.252,PI,1.41,.235,'PRODUCTION')
-  F(art,27.844,1.775,-9.787,3.63,1.418,PI/2)
-  F(art,16.28,1.787,-12.239,4.59,1.79,PI)
+  F(art,26.76,1.84,-12.236,1.47,.574,PI)
+  plaque(15.77,2.65,-12.294,PI,2.18,.298,'LIVE IN TUSCALOOSA')
   // Dark walnut slats with real relief. Slots catch warm grazers and
   // break the long reflection of the LED rails across the opposite side.
   const slats=tex(0,.32,1.58,0xad7445,.61,.7)
-  for(let i=0;i<41;i++){
-    const x=13.79+.126*i
+  for(let i=0;i<55;i++){
+    const x=12.36+.126*i
     B(slats,x,1.966,-12.194,.09,2.034,.075)
     B(iron,x,.92,-12.198,.09,.04,.064)
   }
-  B(gold,16.31,2.991,-12.211,5.211,.024,.122)
-  B(amber,16.31,2.969,-12.248,5.16,.012,.042)
-  F(goldWash,16.31,2.91,-12.264,6.78,.73,PI)
+  B(gold,15.77,2.991,-12.211,6.95,.024,.122)
+  B(amber,15.77,2.969,-12.248,6.91,.012,.042)
+  F(goldWash,15.77,2.91,-12.264,7.22,.73,PI)
   // Blackened perforated ceiling and two inset luminaire tracks line up
   // with the wing opening. There is no second room or bend at the sill.
   const track=stripMaterial()
@@ -177,6 +178,29 @@ export function createBackstage(scene,tex,marks,invalidate){
   F(redWash,9.31,.014,-14.85,3.03,2.83,0,-PI/2)
 
   // The same film texture drives its framed master and confidence feed.
+  // The title and metadata are part of the physical display, so a visitor
+  // can identify a cut while walking without opening a viewer.
+  function caption(film,x,y,z,angle,width,plate){
+    const {feed,height,dy}=captionSize(width)
+    const map=graphic(640,Math.round(640*height/width),(c,w,h)=>{
+      c.fillStyle='#101014';c.fillRect(0,0,w,h)
+      c.fillStyle=feed?'#77ffcb':'#d49e63';c.fillRect(0,0,6,h)
+      c.textBaseline='middle'
+      c.fillStyle='#f8efe2'
+      c.font='bold '+Math.round(h*(feed?.66:.435))+'px Arial'
+      c.fillText(film.title,22,h*(feed?.51:.352),w*.735)
+      c.fillStyle='#e6bf89'
+      c.font='bold '+Math.round(h*(feed?.55:.265))+'px monospace'
+      if(!feed)c.fillText(film.kind.toUpperCase(),22,h*.755,w*.81)
+      c.textAlign='right'
+      c.fillText(film.duration,w-18,h*(feed?.51:.755))
+    })
+    const m=new T.MeshBasicMaterial({map})
+    if(!feed)plate(iron,0,dy,-.045,width+.028,height+.025,.084)
+    const label=face(root,m,x+sin(angle)*.004,y+dy,z+cos(angle)*.004,width,height,angle)
+    label.userData.film=film.id
+    label.name='Film plaque • '+film.title
+  }
   const films=new Map(chapters[2].films.map(f=>[f.id,f]))
   function monitor(spec,small){
     const [id,x,y,z,yaw,w]=spec
@@ -190,14 +214,29 @@ export function createBackstage(scene,tex,marks,invalidate){
       plate(color,0,-h*.5-.051,-.04,w-.13,.018,.017)
       F(x<30?goldWash:blueWash,x-sin(yaw)*.075,y+h*.5+.062-Y,z-cos(yaw)*.075,w*1.55,.52,yaw)
     }
+    caption(films.get(id),x,y,z,yaw,w,plate)
     const surface=filmScreen(films.get(id),w,h,invalidate)
     surface.position.set(x,y,z)
     surface.rotation.y=yaw
     root.add(surface)
     surface.name='Live and events / '+id
+    return surface
   }
   filmFaces.forEach(spec=>monitor(spec,false))
   feeds.forEach(spec=>monitor(spec,true))
+  const roomScreens=new Map(greenFaces.map(spec=>[spec[0],monitor(spec,false)]))
+  // A frame from David’s actual cut over the sofa. Reuse the immutable
+  // title/poster texture so the print stays still while the TV is playing.
+  for(const [id,x,y,z,yaw,w] of greenPrints){
+    const map=roomScreens.get(id).userData.display.still
+    const h=w*9/16
+    box(gold,x+.055,y,z,.078,h+.134,w+.134)
+    box(iron,x+.022,y,z,.032,h+.105,w+.105)
+    const print=face(root,new T.MeshBasicMaterial({map,color:0xd7cbc0}),x,y,z,w,h,yaw)
+    print.userData.film=id
+    print.name='Framed live still • '+films.get(id).title
+  }
+  const rooms=dressRooms(root,{iron,panel,black,steel,alloy,gold,oak,paper,contact,goldWash,slats})
 
   // Relocate the console as one physical assembly from the original
   // production room into a shallow bay opposite the film wall.
@@ -284,6 +323,7 @@ export function createBackstage(scene,tex,marks,invalidate){
   root.add(key,fill)
   return {
     update(t,dt,state){
+      rooms.update(t,state)
       const beat=state?.beat||0
       const current=Math.floor(t*.51)%6
       indicators.forEach((v,i)=>v.visible=i===current)

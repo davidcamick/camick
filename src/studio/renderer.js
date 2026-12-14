@@ -2,6 +2,10 @@ import * as T from 'three'
 import { previewDeck } from '../world/filmScreen.js'
 import { gameState } from '../venues/drive.mjs'
 import { createFootball, createMuseum, disposeScene } from '../venues/scenes.js'
+import { createLab } from '../venues/lab.js'
+import { createBedroom } from '../venues/bedroom.js'
+import { createCathedral } from '../venues/cathedral.js'
+import { primeMedia } from '../world/primeMedia.js'
 import { scope } from './house.mjs'
 import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
@@ -54,7 +58,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     targets=[]
     const root=venue?.scene||scene
     root.traverse(o=>{
-      if(o.userData.film||o.userData.prints||o.userData.profile||o.material?.userData?.film)targets.push(o)
+      if(o.userData.project!=null||o.userData.keepsake||o.userData.film||o.userData.prints||o.userData.profile||o.material?.userData?.film)targets.push(o)
     })
   }
   function prepareClub(){
@@ -65,10 +69,47 @@ export function createWorld(canvas,onReady,failed,invalidate){
     if(clubFailure)throw clubFailure
     return !!clubBuilder
   }
+  const staged=new Map()
+  const build=[null,createFootball,()=>clubBuilder(renderer,camera,mobile,invalidate),
+    createMuseum,createLab,createBedroom,createCathedral]
+  let dead=false
+  const media=primeMedia()
+  async function warmUp(progress){
+    if(!mobile)return
+    const assets=media.load()
+    const nextFrame=()=>new Promise(done=>requestAnimationFrame(done))
+    // Prepare every area before the first swipe. Compile materials with the
+    // correct scene lights, but defer large framebuffer and shadow allocations
+    // until that area is actually drawn. Reclaim visited rooms on departure.
+    prepareClub()
+    for(const i of [1,3,4,5,6,2]){
+      await nextFrame()
+      if(dead)return
+      if(i===2){
+        await preparation
+        if(dead||clubFailure)break
+      }
+      progress(32+staged.size*9,['','Building the stands','Tuning the stage','Hanging the films','Powering the lab','Setting up the room','Lighting the nave'][i])
+      await nextFrame()
+      if(dead)return
+      const space=build[i](mobile,invalidate)
+      staged.set(i,space)
+      // Passes outside the scene (the club console, reflections and bloom)
+      // share the same context but are resized only for the active venue.
+      await renderer.compileAsync(space.scene,camera)
+    }
+    progress(87,'Preparing previews')
+    await assets
+    canvas.dataset.staged=String(staged.size)
+    renderer.shadowMap.needsUpdate=true
+  }
+  function disposeVenue(space){
+    space.dispose?.()
+    disposeScene(space.scene)
+  }
   function leaveVenue(){
     previews.dispose()
-    venue?.dispose?.()
-    if(venue)disposeScene(venue.scene)
+    if(venue)disposeVenue(venue)
     venue=null
   }
   const flight=flightLens(renderer,camera)
@@ -107,9 +148,11 @@ export function createWorld(canvas,onReady,failed,invalidate){
     if(zone!==s.zone){
       leaveVenue()
       zone=s.zone
-      if(zone===1)venue=createFootball(mobile,invalidate)
-      if(zone===2)venue=clubBuilder(renderer,camera,mobile,invalidate)
-      if(zone===3)venue=createMuseum(mobile,invalidate)
+      if(zone){
+        venue=staged.get(zone)||build[zone](mobile,invalidate)
+        staged.delete(zone)
+        if(zone===2)renderer.shadowMap.needsUpdate=true
+      }
       previews.watch(venue?.scene||studio.inside)
       targets=null
       if(scale!==1){scale=1;width=0}
@@ -212,7 +255,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     // Include it during the static sun pass and reflection capture.
     den.visible=!scene.environment||z>7.9||x< -7.4
     if(den.visible)den.userData.update(clock,s.reduced,camera)
-    outside.userData.update(clock,s.reduced,camera)
+    outside.userData.update(clock,s.reduced,camera,s.sunrise,light.sun)
     // Reflect the full pose, including roll, about the floor plane. Flip local
     // Y once more to restore handedness and project with the resulting matrix.
     // The deck and the den use different floor finishes. Avoid a second
@@ -234,7 +277,9 @@ export function createWorld(canvas,onReady,failed,invalidate){
       // Capture the actual room into an HDR reflection probe once the bounce
       // field is ready. Three prefilters the cube by material roughness.
       renderer.setRenderTarget(null)
+      outside.userData.update(clock,s.reduced,camera,1,light.sun)
       probe.update(renderer,scene)
+      outside.userData.update(clock,s.reduced,camera,s.sunrise,light.sun)
       scene.environment=cube.texture
       scene.environmentIntensity=.16
       canvas.dataset.gi='ready'
@@ -262,9 +307,13 @@ export function createWorld(canvas,onReady,failed,invalidate){
     if(!hit)return null
     const {object,faceIndex}=hit
     const meta=object.userData
-    return {profile:!!meta.profile,film:meta.film||object.material?.userData?.film||meta.prints?.[Math.floor(faceIndex/2)]}
+    return {project:meta.project,keepsake:meta.keepsake,profile:!!meta.profile,film:meta.film||object.material?.userData?.film||meta.prints?.[Math.floor(faceIndex/2)]}
   }
-  return {frame,pick,prepareClub,dispose(){
+  return {frame,pick,prepareClub,warmUp,dispose(){
+    dead=true
+    media.dispose()
+    for(const space of staged.values())disposeVenue(space)
+    staged.clear()
     canvas.removeEventListener('webglcontextlost',lose)
     previews.dispose();air.dispose();light.dispose()
     disposeScene(scene)

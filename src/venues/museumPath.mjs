@@ -24,13 +24,13 @@ export const museumTrack=[
   [14,0,6.,0,.025,1.57,0]
 ]
 export const museumCuts=[['Film museum',.3],['Motion picture camera',2.37],
-  ['Fall rush 2026',3.95],['The slate',7.14],['GTA 6 in real life',8.98],['Dimes Baby',14]]
+  ['Dimes Baby',3.95],['The slate',7.14],['GTA 6 in real life',8.98],['Fall rush 2026',14]]
 export function museumLabel(x,z){
   if(z>16.8)return 'Film museum'
-  if(z>11.6)return (x>1.32||(x>.27&&z>14.98))?'Motion picture camera':'Fall rush 2026'
+  if(z>11.6)return (x>1.32||(x>.27&&z>14.98))?'Motion picture camera':'Dimes Baby'
   if(z>6.35)return (x< -1.32||(x< -.2&&z>9.11))?'The slate':'GTA 6 in real life'
   if(z<5&&z>2&&abs(x)>1)return x<0?'Cinema optics':'Film reels'
-  return 'Dimes Baby'
+  return 'Fall rush 2026'
 }
 export function museumInside(x,z){
   if(abs(x)>2.82||z<.575||z>19.13)return false

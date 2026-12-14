@@ -1,13 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browse, reverseFlight, advance, crossing, endpoint, guide, isVenue, tracks } from '../src/venues/routes.mjs'
+import { browse, rewind, reverseFlight, advance, crossing, endpoint, guide, isVenue, tracks } from '../src/venues/routes.mjs'
 import { scrollDrive } from '../src/world/scrollDrive.mjs'
 import { suiteInside } from '../src/venues/suitePath.mjs'
 import { clubInside } from '../src/dimes/backPath.mjs'
 import { tourFov } from '../src/studio/motion.mjs'
 import { museumInside, filmWalls } from '../src/venues/museumPath.mjs'
 
-const inside=[null,suiteInside,clubInside,museumInside]
+import { lab } from '../src/venues/labPath.mjs'
+import { bedroom } from '../src/venues/bedroomPath.mjs'
+import { cathedral } from '../src/venues/cathedralPath.mjs'
+const inside=[null,suiteInside,clubInside,museumInside,lab.inside,bedroom.inside,cathedral.inside]
 const zone=i=>isVenue(i)?i:0
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' != '+b)
 
@@ -167,5 +170,20 @@ test('continued wheel or touch input can carry into another chapter without idle
     }
     assert.equal(step,1)
     assert.ok(elapsed>=2.68*.76&&elapsed<2.68)
+  }
+})
+
+test('after arrival, scrolling backwards unwinds the entire preceding flight, including its seam',()=>{
+  for(const tall of [true,false])for(let i=1;i<=6;i++){
+    const path=browse(endpoint(i-1,tall),i-1,i,tall)
+    const back=rewind(i,i-1,tall)
+    near(path.duration,back.duration)
+    for(let k=0;k<=100;k++){
+      const a={},b={}
+      path.sample(path.duration*(1-k/100),a)
+      back.sample(back.duration*k/100,b)
+      assert.equal(a.zone,b.zone)
+      for(const key of ['x','z','pitch','yaw'])near(a.pose[key],b.pose[key])
+    }
   }
 })

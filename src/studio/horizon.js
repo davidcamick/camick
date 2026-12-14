@@ -14,6 +14,7 @@ const varyings = `
   varying vec3 vWorld;
   varying vec3 vTint;
   uniform vec3 sunDir;
+  uniform float daylight;
   uniform sampler2D lattice;
 `
 const vertexShader = varyings + `
@@ -53,7 +54,9 @@ const functions = varyings + `
     float extinction = metres*.00089+metres*metres*.0000074;
     float valley = (.09+.45*field(vWorld.xz*.033))*heightFog*smoothstep(25.,144.,metres);
     vec3 mist = mix(vec3(.38,.49,.67),vec3(1.24,.61,.26),warm);
-    return mix(mix(albedo,mist,1.-exp(-valley)),air,1.-exp(-extinction));
+    vec3 lit=mix(mix(albedo,mist,1.-exp(-valley)),air,1.-exp(-extinction));
+    // Before the sun clears the ridge, only blue skylight reaches the snow.
+    return lit*mix(vec3(.24,.39,.63),vec3(1.),daylight);
   }
 `
 const end = `
@@ -87,7 +90,9 @@ const sky = functions + `
     // core is kept separate from the wider aureole for the lens bloom pass.
     float fringe = max(fwidth(d)*.6,.0008);
     float disc = 1.-smoothstep(.0064-fringe,.0064+fringe,d);
-    base += vec3(1.,.61,.205)*(.014/(d*d+.00082));
+    // The first orange light reaches the cirrus before the valley floor.
+    base *= mix(vec3(.13,.24,.52),vec3(1.),sqrt(daylight));
+    base += mix(vec3(.64,.14,.05),vec3(1.,.61,.205),daylight)*(.014/(d*d+.00082));
     base += vec3(88.,64.,33.)*disc;
     gl_FragColor=vec4(base,1.);
 ` + end
@@ -320,7 +325,7 @@ export function horizon(mobile=false){
   lattice.magFilter=T.LinearFilter
   lattice.minFilter=T.LinearMipmapLinearFilter
   lattice.generateMipmaps=lattice.needsUpdate=true
-  const uniforms={sunDir:{value:sun},lattice:{value:lattice}}
+  const uniforms={sunDir:{value:sun.clone()},daylight:{value:1},lattice:{value:lattice}}
   const layer=(name,geometry,fragmentShader,isSky=false)=>{
     const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
       depthWrite:!isSky,side:isSky?T.BackSide:T.DoubleSide})
@@ -331,7 +336,7 @@ export function horizon(mobile=false){
   }
   const dome=new T.SphereGeometry(406,32,20)
   dome.setAttribute('tint',new T.BufferAttribute(new Float32Array(dome.attributes.position.count*3),3))
-  layer('Evening sky',dome,sky,true)
+  layer('Morning sky',dome,sky,true)
   const sites=cabinSites(slope),shadows=[]
   const trees=forest(sites,shadows)
   layer('Ridges',mountains(shadows),hillside)
@@ -341,7 +346,23 @@ export function horizon(mobile=false){
   layer('Forest',trees,needles)
   layer('Timber chalets and valley city',buildings.mesh,timber)
   outside.add(lights,snow)
-  outside.userData.update=(time,reduced,camera)=>{
+  let previousRise
+  outside.userData.update=(time,reduced,camera,sunrise=1,key)=>{
+    const rise=reduced?1:T.MathUtils.clamp(sunrise,0,1)
+    if(previousRise!==rise){
+      previousRise=rise
+      // The west ridge occludes the solar disk for the first third of the
+      // reveal. Reuse the studio's baked shadow direction and brighten the
+      // direct beam as the disk clears the crest, avoiding a per-frame bake.
+      const altitude=.08+.24*T.MathUtils.smoothstep(rise,0,1)
+      const daylight=T.MathUtils.smoothstep(rise,.20,.97)
+      uniforms.sunDir.value.set(-1,altitude,.48).normalize()
+      uniforms.daylight.value=daylight
+      if(key){
+        key.intensity=daylight
+        key.userData.daylight=daylight
+      }
+    }
     for(const o of [lights,snow]){
       if(!reduced)o.material.uniforms.time.value=time
     }

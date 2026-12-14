@@ -67,7 +67,7 @@ function fitOut(root,mobile,invalidate) {
   return {box,put,soft,seat,cylinder,rail,build}
 }
 
-function artwork(root,name,w,h,x,y,z,angle,paint,intensity=1,alpha=false,wide=1024){
+function artwork(root,name,w,h,x,y,z,angle,paint,intensity=1,alpha=false,wide=1024,film=null){
   const page=document.createElement('canvas')
   page.width=wide
   page.height=Math.round(wide*h/w)
@@ -78,6 +78,7 @@ function artwork(root,name,w,h,x,y,z,angle,paint,intensity=1,alpha=false,wide=10
   const mat=new T.MeshBasicMaterial({map,color:new T.Color(intensity,intensity,intensity),alphaTest:alpha?.36:0})
   const plane=new T.Mesh(new T.PlaneGeometry(w,h),mat)
   plane.name=name
+  if(film)plane.userData.film=film.id
   plane.position.set(x,y,z)
   plane.rotation.y=angle
   root.add(plane)
@@ -306,10 +307,12 @@ function displays(root,b,invalidate){
       c.fillStyle='#1d1817';c.fillRect(0,0,w,h)
       c.fillStyle='#902334';c.fillRect(0,0,108,h)
       letter(c,'0'+(i+1),56,h*.525,45,78,'#ffead0')
-      c.textAlign='left';c.font='bold 40px Arial';c.letterSpacing='1px'
-      c.fillText(film.title,143,h*.54,692)
+      c.textAlign='left';c.font='bold 42px Arial';c.letterSpacing='0px'
+      c.fillText(film.title,139,h*.37,716)
+      c.fillStyle='#e2bc8c';c.font='600 23px monospace';c.letterSpacing='2px'
+      c.fillText(film.kind.toUpperCase(),141,h*.77,716)
       letter(c,film.duration,944,h*.55,33,116,'#d3b18a',1,'monospace')
-    },.81)
+    },.93,false,1024,film)
     // Floating credenza with centreline brass pull, solid walnut fascia.
     box(wood,espresso,5.102*s,.317,z,.382,.259,2.6)
     box(marble,ivory,5.102*s,.453,z,.405,.025,2.63)

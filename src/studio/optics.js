@@ -24,7 +24,7 @@ uniform sampler2D picture, glow;
 uniform highp sampler2D depthMap;
 uniform highp sampler2DShadow sunDepth;
 uniform mat4 invProj, world, toShadow;
-uniform float time, exposure, venue;
+uniform float time, exposure, venue, daylight;
 uniform vec2 px;
 uniform vec3 sunward, eye;
 float hash(vec2 p){
@@ -176,17 +176,22 @@ void main(){
   float n=hash(gl_FragCoord.xy);
   vec3 v=positionAt(uv);
   vec3 delta=(world*vec4(v,0.)).xyz;
-  vec2 fringe=p*r*.0035;
+  vec2 fringe=p*r*.002;
   vec3 scene=vec3(texture(picture,uv+fringe).r,texture(picture,uv).g,texture(picture,uv-fringe).b);
   scene=antiAlias(uv,scene);
   vec3 mist=vec3(0.);
-  if (venue<.5)mist=scatter(delta,n)*1.16;
+  if (venue<.5)mist=scatter(delta,n)*1.16*daylight;
   else if(venue<1.5){
     mist=suiteAir(delta,n);
   }else mist=vec3(.041,.028,.019)*(1.-exp(-length(v)*.015));
-  vec3 bloom=halation(uv,1.)*.07+halation(uv,3.)*.104+halation(uv,5.)*.14;
-  vec3 col=scene*cavity(v,uv,n)*exp(-min(length(v),16.)*.016)+mist+bloom*(venue>1.5?1.13:(venue>.5?.88:1.18));
+  // Retain a small, continuous optical core on narrow lights. Do not apply
+  // stochastic ambient occlusion to self-lit surfaces or their hot glints.
+  vec3 bloom=halation(uv,.25)*.055+halation(uv,2.6)*.105+halation(uv,4.85)*.14;
+  float luminous=smoothstep(.19,1.15,max(scene.r,max(scene.g,scene.b)));
+  float occlusion=mix(cavity(v,uv,n),1.,.12+.88*luminous);
+  vec3 col=scene*occlusion*exp(-min(length(v),16.)*.016)+mist+bloom*(venue>1.5?1.13:(venue>.5?.88:1.18));
   // Warm highlights with a cooler toe. Fitted ACES curve on linear radiance.
+  col*=mix(vec3(.31,.49,.72),vec3(1.),daylight);
   col*=exposure*(1.-.98*r);
   col+=vec3(.001,.003,.006)*exp(-col*5.);
   col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);
@@ -194,7 +199,7 @@ void main(){
   col=clamp(col,0.,1.);
   col=mix(12.92*col,1.055*pow(col,vec3(1./2.4))-.055,step(vec3(.0031308),col));
   float grain=hash(gl_FragCoord.xy+floor(time*23.97)*vec2(13.,31.))-.5;
-  col+=grain*(venue>.5?.025:.037);
+  col+=grain*.009*(1.-.85*luminous);
   gl_FragColor=vec4(col,1.);
 }`
 
@@ -209,7 +214,7 @@ export function optics(renderer,camera,light,type,mobile){
   const u={
     picture:val(image.texture),px:val(new T.Vector2()),depthMap:val(image.depthTexture),glow:val(glow.texture),
     sunDepth:val(null),toShadow:val(sun.shadow.matrix),exposure:val(1.045),venue:val(0),invProj:val(camera.projectionMatrixInverse),
-    eye:val(camera.position),world:val(camera.matrixWorld),sunward:val(dir),time:val(0)
+    eye:val(camera.position),world:val(camera.matrixWorld),sunward:val(dir),time:val(0),daylight:val(1)
   }
   const pass=(fragmentShader,uniforms)=>new T.ShaderMaterial({
     vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false,
@@ -224,6 +229,7 @@ export function optics(renderer,camera,light,type,mobile){
     },
     render(scene,t,zone=0){
       u.venue.value=zone
+      u.daylight.value=zone?1:(sun.userData.daylight??1)
       const outdoor=T.MathUtils.smoothstep(Math.max(-8-camera.position.x,-11-camera.position.z),-.4,1.25)
       u.exposure.value=zone===2?1.12:zone===1?.97:zone===0?1.045-.32*outdoor:1.045
       renderer.setRenderTarget(image)

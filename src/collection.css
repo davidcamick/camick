@@ -1,0 +1,118 @@
+/* Keep the viewfinder clear. The overview is a non-modal lower third, so
+   another scroll always continues down the same camera route. */
+.collection-intro{
+  position:absolute;left:var(--gutter);bottom:calc(var(--base) + 56px);
+  width:clamp(425px,37vw,560px);padding:clamp(20px,1.75vw,30px);
+  border-radius:21px;border:1px solid #ffffff32;color:var(--paper);
+  box-shadow:0 15px 65px #0004,inset 0 1px #ffffff0a;
+  background:linear-gradient(125deg,#201d1cce,#101012eb 90%);
+  backdrop-filter:blur(23px) saturate(125%);-webkit-backdrop-filter:blur(23px) saturate(125%);
+  animation:arrive .6s .08s var(--ease) backwards;touch-action:pan-x;
+}
+@keyframes arrive{from{opacity:0;transform:translate3d(0,18px,0)}}
+.collection-intro .edition{display:flex;align-items:center;gap:9px;font-size:10px;letter-spacing:.055em;color:#e7dfd6;padding-right:19px;flex-wrap:wrap;row-gap:2px}
+.edition>span,.collection-links button:last-child svg,.extras svg{color:#ffbc77}
+.edition i{width:14px;height:1px;background:#fff7}
+.collection-intro h2{font-size:clamp(38px,3.45vw,56px);line-height:1.03;font-weight:560;letter-spacing:-.06em;margin:14px 0 9px}
+.collection-intro p{font-size:clamp(14px,1.05vw,17px);letter-spacing:-.013em;line-height:1.43;color:#edebe6;text-wrap:pretty}
+.quiet-scene{position:absolute;right:6px;top:7px;width:43px;height:43px;border-radius:50%;color:#eee}
+.quiet-scene:hover{background:#fff2}
+.reel-rail,.extras{position:relative;margin:19px 0}
+.thumbs{--gap:8px;display:flex;gap:var(--gap);width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.thumbs::-webkit-scrollbar{display:none}
+.thumbs button{flex:0 0 calc((100% + var(--gap)) / var(--count) - var(--gap));min-width:0;flex-direction:column;align-items:stretch;scroll-snap-align:start;gap:6px;border-radius:7px}
+.thumbs button:focus-visible{outline-offset:-2px}
+.thumbs button>span{aspect-ratio:1.61;position:relative;overflow:hidden;border-radius:7px;box-shadow:inset 0 0 0 1px #fff2;background:linear-gradient(150deg,#72543e,#19221d)}
+.thumbs img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;transition:transform .5s var(--ease)}
+.thumbs img[hidden]{display:none}
+.thumbs span:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 32%,#090805a8);border-radius:inherit;border:1px solid #ffffff1c}
+.thumbs button:hover img{transform:scale(1.1)}
+.thumbs button:hover b,.collection-links button:last-child:hover{color:var(--amber)}
+.thumbs svg,.thumbs small{position:absolute;bottom:7px;z-index:1;filter:drop-shadow(0 1px 4px #000)}
+.thumbs svg{left:7px}
+.thumbs small{right:7px;font:10px var(--mono)}
+.thumbs b{font-size:12px;line-height:1.3;font-weight:500;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more-thumbs{position:absolute;right:-12px;top:calc(50% - 11px);translate:0 -50%;width:31px;height:31px;background:#211f1ff0;border:1px solid #fff5;border-radius:50%;z-index:1}
+.collection-links,.extras{display:flex;align-items:center;gap:22px}
+.collection-links .pill{height:45px;min-height:40px;padding:0 18px;font-size:14px;gap:9px}
+.collection-links button+button{font-size:14px;font-weight:500;gap:8px}
+.extras{gap:7px;flex-wrap:wrap}
+.extras button{font-size:13px;padding:11px 12px;gap:5px;border:1px solid #fff3;border-radius:10px;background:#ffffff09}
+.extras button:hover{background:#fff2}
+.contact-button{height:44px}
+.contact-button:hover{color:var(--amber)}
+.walking .collection-intro{bottom:calc(var(--base) + 70px)}
+.journey .collection-intro~.bottom .place,.journey.chapter .place{display:none}
+.journey .scene-cuts{opacity:.85}
+.journey .pane-memory{width:min(540px,90vw)}
+.memory-text{padding:8px 0 16px}
+.memory-text h2{font-size:clamp(32px,4vw,50px)}
+.contact .contact-links{display:grid;gap:0;margin-top:24px}
+.contact .contact-links a{border-top:1px solid #fff3;padding:16px 0;justify-content:flex-start;gap:15px}
+.contact .contact-links a:hover{color:var(--amber)}
+.contact .contact-links a svg{color:#ffc078}
+.contact .contact-links a:last-child{border-bottom:1px solid #fff3}
+.contact-links strong{font-size:14px;width:80px;letter-spacing:-.01em}
+.contact .contact-links a span{margin-left:auto}
+.journey .top-actions{gap:clamp(16px,1.7vw,32px)}
+@media(max-width:1020px){
+  .brand span,.chapter .sound>span:last-child{display:none}
+  .journey .top-actions{gap:13px}
+}
+@media(max-width:835px),(pointer:coarse){
+  .journey .scene-cuts,.journey .replay:not(.in-flight),.journey .brand span,.journey .place{display:none}
+  .journey .scroll-tip{left:50%;translate:-50% 0;display:flex;height:43px;gap:10px}
+  .scroll-tip .scroll-word{display:none}
+  .scroll-tip .swipe-word{display:inline}
+  .scroll-tip .mouse{border:0;height:19px;width:12px}
+  .scroll-tip .mouse:before{width:8px;height:8px;rotate:45deg;background:none;border-bottom:1.5px solid;border-right:1.5px solid;border-radius:0;animation:swipe-hint 1.9s ease-in-out infinite}
+  @keyframes swipe-hint{0%,100%{transform:translate(0,0)}45%{transform:translate(4px,4px)}}
+  .journey.chapter:not(.broadcast) .game-view{top:calc(var(--top) + 52px)}
+  .journey .collection-intro{width:min(440px,calc(100% - 28px));left:50%;translate:-50% 0;bottom:calc(var(--base) + 45px);padding:19px;border-radius:19px}
+  .journey.walking .collection-intro{bottom:calc(var(--base) + 130px)}
+  .collection-intro h2{font-size:clamp(30px,8.5vw,39px);margin:11px 0 7px}
+  .collection-intro p{font-size:14px;line-height:1.38}
+  .collection-intro .edition{font-size:9px;letter-spacing:.05em;gap:6px}
+  .collection-intro .edition i{width:10px}
+  .reel-rail,.extras{margin:14px 0}
+  .thumbs{--gap:6px}
+  .thumbs b{font-size:11px}
+  .thumbs small{font-size:9px;bottom:6px;right:5px}
+  .thumbs svg{left:5px;bottom:5px;width:12px}
+  .extras button{font-size:12px;padding:10px 8px}
+  .collection-links{gap:17px}
+  .collection-links .pill{font-size:13px;height:42px;padding:0 15px}
+  .collection-links button+button{font-size:13px}
+  .journey .top-actions{gap:11px}
+  .journey .sound{width:30px}
+  .journey .sound>span:last-child{display:none}
+  .journey .menu-button{height:38px;padding:0 13px;gap:9px}
+  .journey .contact-links a span{font-size:13px}
+}
+@media(max-width:370px){
+  .journey .brand img{width:36px}
+  .journey .collection-intro{padding:14px}
+  .journey .menu-button i{display:none}
+  .journey .top-actions{gap:9px}
+  .collection-links{gap:11px}
+  .collection-links .pill{padding:0 11px}
+  .collection-links button+button{font-size:12px}
+  .collection-intro .edition{font-size:8px}
+  .extras button{font-size:11px;padding:9px 6px}
+}
+@media(max-height:650px){
+  .collection-intro h2{font-size:30px;margin:8px 0 5px}
+  .collection-intro p{font-size:13px}
+  .reel-rail,.extras{margin:10px 0}
+  .collection-links .pill{height:39px}
+}
+@media(max-height:510px){
+  .journey .collection-intro{width:clamp(320px,50%,430px);left:12px;translate:none;padding:14px;bottom:8px}
+  .journey .collection-intro .edition,.journey .collection-intro .thumbs b,.journey .collection-intro .extras{display:none}
+  .journey .collection-intro h2{margin-top:0;font-size:26px}
+  .journey .collection-intro p{font-size:12px}
+  .journey .collection-intro .quiet-scene{top:1px;right:1px}
+  .journey.chapter .scroll-tip{display:none}
+  .journey.walking .collection-intro{bottom:10px;left:auto;right:17px}
+  .journey.chapter:not(.broadcast) .game-view{left:auto;right:var(--gutter)}
+}

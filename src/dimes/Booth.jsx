@@ -183,8 +183,13 @@ export default function Booth({journey:j}) {
   const [tab,setTab]=useState(null)
   const [message,setMessage]=useState('')
   const [,refresh]=useReducer(n=>n+1,0)
-  const dialog=useRef(null),launcher=useRef(null),timer=useRef(null),hit=useRef(null)
+  const dialog=useRef(null),timer=useRef(null),hit=useRef(null)
   const open=!!tab
+  useEffect(()=>{
+    if(!s.launchDecks)return
+    s.launchDecks=false
+    show('music')
+  },[s])
 
   function change(value){
     Object.assign(c,value)
@@ -267,7 +272,7 @@ export default function Booth({journey:j}) {
     el.showModal()
     return ()=>{
       el.close()
-      launcher.current?.focus({preventScroll:true})
+      document.querySelector('.menu-button')?.focus({preventScroll:true})
     }
   },[open])
   useEffect(()=>{if(dialog.current)dialog.current.scrollTop=0},[tab])
@@ -299,14 +304,6 @@ export default function Booth({journey:j}) {
   })
 
   return <>
-    <div className="db-tools">
-      <button ref={launcher} className="db-open mono" onClick={()=>show('music')} aria-label="DJ booth" aria-haspopup="dialog" aria-expanded={open}>
-        <Headphones size={16}/>DJ booth <kbd>J</kbd>
-      </button>
-      <button className="db-gentle mono" onClick={toggleGentle} aria-label="Reduce flashes" aria-pressed={c.gentle} title="Reduce flashes (G)">
-        <SunDim size={17}/>{c.gentle?'Reduced flashes':'Reduce flashes'}
-      </button>
-    </div>
     {message&&!open&&<div className="db-toast" role="status">{message}</div>}
     {open&&<dialog ref={dialog} className="db-dialog" aria-label="Two Dimes DJ booth"
       onCancel={e=>{e.preventDefault();close()}}

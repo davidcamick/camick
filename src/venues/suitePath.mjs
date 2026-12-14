@@ -46,7 +46,8 @@ export function suiteNearby({x,z,yaw,pitch=0,eye=1.56}) {
   for(const [s,z0] of suiteScreens){
     if(s*dx<.42)continue
     const t=(s*5.16-x)/dx
-    if(t>=0&&t<2.27&&Math.abs(z+dz*t-z0)<1.12&&Math.abs(eye-1.55+Math.sin(pitch)*t)<.63)return 1
+    const y=eye+Math.sin(pitch)*t
+    if(t>=0&&t<2.27&&Math.abs(z+dz*t-z0)<1.12&&(Math.abs(y-1.55)<.63||Math.abs(y-.666)<.125))return 1
   }
   return -1
 }

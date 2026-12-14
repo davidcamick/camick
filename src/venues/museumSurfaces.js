@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { concrete } from '../studio/materials.js'
+import { concrete, reflectionFilter } from '../studio/materials.js'
 import { exhibits } from './museumPath.mjs'
 
 // Keep the studio's cached concrete maps alive when this room is disposed.
@@ -174,6 +174,7 @@ export function polishedFloor(root,mobile) {
     uniforms,vertexShader,fragmentShader:grain+`
     uniform mat4 vp;
     uniform sampler2D reflected;
+    ${reflectionFilter}
     void main(){
       vec2 st=P.xz;
       vec2 uv=st/3.8;
@@ -183,17 +184,18 @@ export function polishedFloor(root,mobile) {
       float gap=min(margin.x,margin.y);
       float stepWidth=max(.0002,fwidth(gap));
       float joint=smoothstep(.001-stepWidth,.003+stepWidth,gap);
-      float h=grain.r*.011+joint*.0016;
+      vec2 polish=texture(relief,uv,1.25).rg;
+      float h=mix(grain.r,polish.r,.79)*.007+joint*.0016;
       vec3 n=bumped(vec3(0.,1.,0.),h);
       vec3 V=normalize(cameraPosition-P);
       float angle=sat(dot(V,n));
       float x=abs(P.x);
       vec4 projected=vp*vec4(P,1.);
       vec2 mirrorUV=.5+projected.xy/projected.w*.5;
-      mirrorUV+=n.xz*(.066-.048*angle);
-      float rough=clamp(grain.g,.07,.67);
-      vec3 reflectedLight=textureLod(reflected,mirrorUV,1.45+4.*rough).rgb;
-      reflectedLight+=.17*textureLod(reflected,mirrorUV,.55+2.*rough).rgb;
+      mirrorUV+=clamp(n.xz,vec2(-.07),vec2(.07))*(.046-.034*angle);
+      float rough=clamp(mix(grain.g,polish.g,.8),.07,.67);
+      vec3 reflectedLight=softMirror(reflected,mirrorUV,1.32+4.*rough);
+      reflectedLight+=.17*textureLod(reflected,mirrorUV,.64+2.*rough).rgb;
       float ink=abs(x-.934);
       float brass=1.-smoothstep(.003,.007+fwidth(ink),ink);
       float stamp=dot(sin(floor(slab)*vec2(2.21,6.1)),vec2(.037,.023));
@@ -225,7 +227,7 @@ export function polishedFloor(root,mobile) {
       uniforms.reflected.value=target.texture
     }
     const {width,height}=renderer.domElement
-    const scale=mobile?.36:.50
+    const scale=mobile?.43:.50
     target.setSize(Math.max(2,Math.floor(width*scale)),Math.max(2,Math.floor(height*scale)))
     mirror.matrix.copy(flip).multiply(camera.matrixWorld).multiply(flip)
     mirror.projectionMatrix.copy(camera.projectionMatrix)
