@@ -142,6 +142,8 @@ export function nearby(zone,{x,z,yaw,pitch}){
   }
   if(!zone){
     if(aim(-b,z+3.39,x,a,3.62))return 0
+    const nx=sin(1.4),nz=cos(1.4)
+    if(aim(-a*nx-b*nz,(x+4.06)*nx+(z-.07)*nz,(x+4.06)*nz-(z-.07)*nx,a*nz-b*nx,1.15,2.27,.72,2.41))return 7
     if(aim(b,-4.04-z,x,a,2.85))return 6
     if(aim(-b,z+10.19,x,a,1.55,2.42))return 4
     if(aim(b,10.9-z,x+2,a,2.16))return 5

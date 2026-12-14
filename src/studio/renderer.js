@@ -2,6 +2,7 @@ import * as T from 'three'
 import { createVenue, disposeScene } from '../venues/scenes.js'
 import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
+import { social } from './social.js'
 import { room } from './room.js'
 import { horizon } from './horizon.js'
 import { lighting } from './light.js'
@@ -14,7 +15,10 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
   const camera=new T.PerspectiveCamera(60,1,.042,480)
   const scene=new T.Scene(), outside=horizon(mobile), studio=room(invalidate)
-  scene.add(outside,studio.inside)
+  const profile=social(invalidate)
+  profile.position.set(-4.06,1.56,.07)
+  profile.rotation.y=1.4
+  scene.add(outside,studio.inside,profile)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
@@ -87,6 +91,10 @@ export function createWorld(canvas,onReady,failed,invalidate){
       film.render(venue.scene,clock,zone)
       return
     }
+    profile.userData.update(clock,s.reduced,camera)
+    // Keep the sign out of the establishing shot. Its glass is physically
+    // anchored over the lounge table and visible on approach from either side.
+    profile.visible=s.social||Math.hypot(x+4.06,z-.07)<4.92
     outside.userData.update(clock,s.reduced,camera)
     // Reflect the full pose, including roll, about the floor plane. Flip local
     // Y once more to restore handedness and project with the resulting matrix.

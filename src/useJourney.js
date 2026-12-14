@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { chapters, films, indexOfFilm } from './data/catalog.mjs'
+import { chapters, films, instagram, indexOfFilm } from './data/catalog.mjs'
 import { address, route, clamp, max } from './world/route.mjs'
 import { isPortrait } from './studio/motion.mjs'
 import { guide, endpoint, shot, gateZ, advance, crossing, nearby, locationLabel, isVenue } from './venues/routes.mjs'
@@ -22,6 +22,7 @@ export function useJourney(canvas){
   const [walking,setWalking]=useState(false),[audio,setAudio]=useState(false)
   const [locked,setLocked]=useState(false),[focus,setFocus]=useState(-1)
   const [touring,setTouring]=useState(false),[zone,setZone]=useState(isVenue(initial)?initial:0)
+  const [social,setSocial]=useState(false)
   const [spot,setSpot]=useState('')
   const [graphics,setGraphics]=useState('loading')
   const state=useRef()
@@ -42,6 +43,7 @@ export function useJourney(canvas){
   }
   function mode(enable,capture=false){
     if(enable&&!s.world)return
+    s.social=false;setSocial(false)
     stop(s);s.walking=enable;s.tour=null;s.cut=0;s.progress=0;s.invalidate=true
     setTouring(false)
     if(enable){
@@ -64,13 +66,20 @@ export function useJourney(canvas){
   function go(i,method='pushState',replay=false){
     mode(false)
     const dest=clamp(i)
-    if(s.reduced||!s.world)land(dest)
+    if((s.reduced&&!replay)||!s.world)land(dest)
     else {
       s.tour=guide(s.pose,s.zone,dest,portrait(),replay)
       s.elapsed=0;s.progress=0
       setTouring(true)
     }
     change(dest,'',method)
+  }
+  function showProfile(){
+    mode(false)
+    if(s.reduced||!s.world)land(7)
+    else {s.tour=guide(s.pose,s.zone,7,portrait());s.elapsed=0;setTouring(true)}
+    s.social=true;setSocial(true)
+    change(0,'','replaceState')
   }
   function seek(seconds){
     const zone=s.index
@@ -101,7 +110,9 @@ export function useJourney(canvas){
   }
   function close(){change(s.index,'','replaceState')}
   function activate(){
-    if(s.walking&&s.focus>=10)transfer(s.focus)
+    if(s.walking&&s.focus===7){
+      unlock();window.open(instagram,'_blank','noopener,noreferrer')
+    }else if(s.walking&&s.focus>=10)transfer(s.focus)
     else if(!s.walking||s.focus>=0)open(s.index?'gallery':'reel')
   }
   function toggleSound(){
@@ -117,7 +128,11 @@ export function useJourney(canvas){
     const node=canvas.current
     const query=matchMedia('(prefers-reduced-motion: reduce)')
     const invalidate=()=>s.invalidate=true
-    const preference=()=>{s.reduced=query.matches;invalidate()}
+    const preference=()=>{
+      s.reduced=query.matches
+      if(s.reduced&&s.tour)land(s.social?7:s.index)
+      invalidate()
+    }
     const onBlur=()=>{stop(s);drag=null}
     const visibility=()=>{onBlur();s.sound?.setPaused(document.hidden||!!s.page);invalidate();last=performance.now()}
     const back=()=>{
@@ -125,7 +140,7 @@ export function useJourney(canvas){
       mode(false);land(i);change(i,p,null)
     }
     const resize=()=>{
-      if(!s.walking&&!s.tour&&wasPortrait!==portrait())land(s.index)
+      if(!s.walking&&!s.tour&&wasPortrait!==portrait())land(s.social?7:s.index)
       wasPortrait=portrait();invalidate()
     }
     function failure(error){
@@ -163,11 +178,11 @@ export function useJourney(canvas){
         const next=nearby(s.zone,s.pose)
         if(next!==s.focus){
           s.focus=next;setFocus(next)
-          if(next>=0&&next<10&&next!==s.index)change(next,'','replaceState')
+          if(next>=0&&next<7&&next!==s.index)change(next,'','replaceState')
         }
         s.sound?.step(s.speed)
       }else if(s.tour&&!s.page){
-        s.elapsed=s.reduced?s.tour.duration:s.elapsed+dt
+        s.elapsed+=dt
         s.tour.sample(s.elapsed,s)
         if(s.zone&&s.shotTime!=null)s.venueTime=s.shotTime
         if(s.elapsed>=s.tour.duration){s.tour=null;setTouring(false)}
@@ -200,6 +215,7 @@ export function useJourney(canvas){
       }else if(e.key==='Home')go(0)
       else if(e.key==='End')go(max)
       else if(e.key==='Escape'&&s.walking)leaveWalk()
+      else if(e.key==='Escape'&&s.social)go(0)
       else if(e.key==='Escape'&&s.tour)land(s.index)
       else if(e.code==='KeyB'&&s.zone){if(s.walking)transfer(10);else go(0)}
       else if(e.code==='KeyE')activate()
@@ -248,7 +264,8 @@ export function useJourney(canvas){
       if(s.page)return
       if(!s.walking&&Math.abs(dy)>38&&Math.abs(dy)>Math.abs(dx))go(s.index+Math.sign(dy))
       else if(Math.hypot(dx,dy)<5){
-        if(!s.walking&&s.index)activate()
+        if(!s.walking&&s.social)window.open(instagram,'_blank','noopener,noreferrer')
+        else if(!s.walking&&s.index)activate()
         else if(e.pointerType==='mouse')mode(true,true)
         else if(s.walking)activate()
       }
@@ -269,5 +286,5 @@ export function useJourney(canvas){
       unlock();s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
     }
   },[])
-  return {zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
+  return {social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
 }

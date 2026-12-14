@@ -97,9 +97,9 @@ const hillside = functions + `
     vec3 color = vTint*(.32+.62*broad+.77*canopy);
     color += max(0.,canopy-.57)*vec3(.078,.052,.017);
     float bank = (1.-smoothstep(13.,38.,length(vWorld.xz))) * .64;
-    float patch = smoothstep(.53,.81,canopy*.72+broad*.44);
+    float snowPatch = smoothstep(.53,.81,canopy*.72+broad*.44);
     vec3 snow = vec3(.38,.46,.59)+vTint.r*vec3(2.7,1.6,.61);
-    color = mix(color,snow,clamp(bank+.31*patch,0.,1.));
+    color = mix(color,snow,clamp(bank+.31*snowPatch,0.,1.));
     gl_FragColor=vec4(scatter(color),1.);
 ` + end
 

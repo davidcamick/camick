@@ -1,7 +1,7 @@
 import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft } from 'lucide-react'
-import { chapters, padded } from './data/catalog.mjs'
+import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
+import { chapters, padded, instagram } from './data/catalog.mjs'
 import { cuts } from './venues/routes.mjs'
 import { max } from './world/route.mjs'
 import { useJourney } from './useJourney'
@@ -39,7 +39,7 @@ function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
   const venue=index===1||index===2
   const sceneTitle=j.spot||chapter.name
-  const prompt=j.focus===10?'Return to studio':j.focus===11?'Walk of Champions':j.focus===12?'Go backstage':
+  const prompt=j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Walk of Champions':j.focus===12?'Go backstage':
     index===0?'Cover reel + résumé':venue?'View '+chapter.films.length+' films':chapter.name
   return <>
     <header className="topbar">
@@ -47,6 +47,7 @@ function Controls({journey:j}) {
         <img src={asset("/mark.svg")} width="55" alt=""/><span className="mono">Portfolio <b>’27</b></span>
       </button>
       <div className="top-actions">
+        {!index&&j.graphics==='ready'&&!walking&&<button className="social-toggle" aria-label="Instagram profile" onClick={()=>j.social?go(0):j.showProfile()}><Instagram size={19}/></button>}
         <button className="sound mono" aria-label="Sound" aria-pressed={j.audio} onClick={j.toggleSound}>
           <span className="wave">{[4,10,15,8,13,6,3].map((v,i)=><i key={i} style={{height:v,animationDelay:-i*.27+'s'}}/>)}</span>
           <span>Sound {j.audio?'on':'off'}</span>
@@ -71,7 +72,8 @@ function Controls({journey:j}) {
     </nav>}
     {venue&&j.touring&&<div className="tour-meter"><i/></div>}
     <div className="actions" key={'actions'+index}>
-      {!index?<><button className="pill primary" onClick={()=>open('reel')}><Play size={16} fill="currentColor" strokeWidth={1.8}/>Cover reel + résumé</button>
+      {j.social?<><button aria-label="Back to studio" className="round" onClick={()=>go(0)}><ArrowLeft size={18}/></button>
+        <a className="pill primary" href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>@davidcamick <ArrowUpRight size={16}/></a></>:!index?<><button className="pill primary" onClick={()=>open('reel')}><Play size={16} fill="currentColor" strokeWidth={1.8}/>Cover reel + résumé</button>
         <button className="pill secondary" disabled={j.graphics==="loading"} onClick={()=>j.graphics==="fallback"?open("menu"):mode(true,true)}>Explore <Footprints size={17}/></button></>:
         <><button className="round" aria-label="Previous location" onClick={()=>go(index-1)}><ChevronLeft size={20}/></button>
         <button className="pill primary" onClick={()=>open('gallery')}>{index===4?'View projects':index===5?'About me':index===6?'Life Teen films':'View '+chapter.films.length+' films'} <ArrowUpRight size={18}/></button>

@@ -592,4 +592,3 @@ export function stadium(mobile=false,invalidate=()=>{}){
   glare(root,lamps)
   return root
 }
-

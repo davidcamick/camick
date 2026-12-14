@@ -29,7 +29,7 @@ try {
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:69})
-      if(process.env.CI && (mobile?['football','live','gallery']:['home','football','look','entrance','walk','tunnel','locker','live','dj','gallery','faith']).includes(label)){
+      if(process.env.CI && (mobile?['social','football','live','gallery']:['social','home','football','look','entrance','walk','tunnel','locker','live','dj','gallery','faith']).includes(label)){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -42,6 +42,11 @@ try {
     await canvas.waitFor()
     console.log('HDR target',await canvas.getAttribute('data-hdr'))
     await snap('home')
+    await button('Instagram profile').click()
+    await p.locator('.actions a[href*="instagram.com/davidcamick"]').waitFor()
+    await snap('social')
+    await button('Back to studio').click()
+    await button('Explore').waitFor()
     if(mobile){
       await button('Explore').tap()
       await p.locator('[data-stick]').waitFor()
@@ -70,6 +75,12 @@ try {
     await p.locator('canvas[data-zone="1"]').waitFor()
     assert.ok(Number(await canvas.getAttribute('data-people'))>40000)
     await snap('football')
+    if(!mobile){
+      await button('Replay tour').click()
+      await p.locator('canvas[data-tour=moving]').waitFor()
+      await button('Skip tour').click()
+      await p.locator('canvas[data-tour=still][data-zone="1"]').waitFor()
+    }
     if(!mobile){
       for(const [location,key] of [['Walk of Champions','walk'],['Team entrance','entrance'],['Locker room','locker'],['Tunnel','tunnel']]){
         await button('Go to '+location).click()
