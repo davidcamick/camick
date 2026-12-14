@@ -17,7 +17,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run portable
-      - run: npx playwright install --with-deps chromium
+      - name: Select browser for WebGL and video playback
+        run: |
+          if command -v google-chrome >/dev/null; then
+            google-chrome --version
+            echo "CAMICK_BROWSER=chrome" >> "$GITHUB_ENV"
+          else
+            npx playwright install --only-shell chromium
+          fi
       - run: node tests/browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()

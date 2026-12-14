@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 // profiles, or third-party film providers during continuous integration.
 const server=await preview({preview:{host:'127.0.0.1',port:4173,strictPort:true}})
 const origin='http://127.0.0.1:4173'
-const browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+const browser=await chromium.launch({channel:process.env.CAMICK_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 await mkdir('review',{recursive:true})
 const errors=[]
 try {
