@@ -1,0 +1,192 @@
+// XZ coordinates in metres. Positive Y rotation turns from -Z toward -X.
+const { PI, min, max, hypot, sqrt } = Math
+const stops = [
+  [0, 3.65, 0, .055],
+  [4.1, -6.9, -PI/2],
+  [4.72, 0, -PI/2],
+  [4.1, 6.9, -PI/2],
+  [0, -6.65, 0],
+  [-2, 6.65, PI]
+]
+
+export function makePose(index, portrait = false) {
+  if (index === 0 && portrait) return { x: 0, z: 8.15, yaw: 0, pitch: .03 }
+  const [x, z, yaw, pitch = 0] = stops[index]
+  return { x, z, yaw, pitch }
+}
+
+const radius = .30
+const boxes = [
+  [-3.75, 3.75, -4, -3.4],   // divider
+  [-3.45, 3.45, -3.4, -2.95], // bench
+  [-6.02, -4.88, -1.32, 1.42], // sofa
+  [-4.34, -3.56, -.64, .88], // coffee table
+  [-1.6, 1.6, -10.79, -8.7] // workstation
+]
+const circles = [
+  [-5.85, -3.65, .44], // planter
+  [3.25, -.52, .6], // tripod
+  [4, -.8, .35] // case
+]
+
+// Cast a moving disc against the walls, flat faces and rounded corners. The
+// walk and the guide share this exact test, even when a frame crosses a prop.
+function sweep({x, z}, dx, dz, margin = 0) {
+  const r = radius + margin, length2 = dx*dx + dz*dz
+  const hit = { t: 1, nx: 0, nz: 0 }
+  function record(t, nx, nz) {
+    if (t >= -1e-8 && t < hit.t) {
+      hit.t = max(0, t)
+      hit.nx = nx
+      hit.nz = nz
+    }
+  }
+  function disc(cx, cz, size) {
+    const u = x-cx, v = z-cz
+    const dot = u*dx + v*dz, cross = u*dz - v*dx
+    const d = size*size*length2 - cross*cross
+    if (dot >= 0 || d <= 1e-14 * length2) return
+    const t = (-dot - sqrt(d))/length2
+    record(t, (u+t*dx)/size, (v+t*dz)/size)
+  }
+
+  if (dx) record(((dx > 0 ? 8-r : r-8) - x)/dx, -Math.sign(dx), 0)
+  if (dz) record(((dz > 0 ? 11-r : r-11) - z)/dz, 0, -Math.sign(dz))
+  for (const [x0,x1,z0,z1] of boxes) {
+    if (dx) {
+      const t = ((dx > 0 ? x0-r : x1+r) - x)/dx
+      const at = z+t*dz
+      if (z0 <= at && at <= z1) record(t, -Math.sign(dx), 0)
+    }
+    if (dz) {
+      const t = ((dz > 0 ? z0-r : z1+r) - z)/dz
+      const at = x+t*dx
+      if (x0 <= at && at <= x1) record(t, 0, -Math.sign(dz))
+    }
+    disc(x0,z0,r)
+    disc(x0,z1,r)
+    disc(x1,z0,r)
+    disc(x1,z1,r)
+  }
+  for (const [cx,cz,size] of circles) disc(cx,cz,size+r)
+  return hit
+}
+
+export function move(pose, dx, dz) {
+  for (let i = 0; i < 5 && dx*dx+dz*dz > 1e-16; i++) {
+    const {t,nx,nz} = sweep(pose, dx, dz)
+    pose.x += dx*t
+    pose.z += dz*t
+    if (t === 1) break
+    // Keep the tangential component for the rest of the frame.
+    const inward = dx*nx + dz*nz
+    dx = (dx - nx*inward)*(1-t)
+    dz = (dz - nz*inward)*(1-t)
+  }
+}
+
+const distance = (a,b) => hypot(b.x-a.x, b.z-a.z)
+const blend = (a,b,t) => ({x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t})
+const clear = (a,b,margin) => sweep(a, b.x-a.x, b.z-a.z, margin).t === 1
+
+// These are the centres of the passages around the set. Route on the
+// visibility graph so either end of the divider can be used, even after a
+// walk or an interrupted tour. Prefer generous clearance for camera turns.
+const lanes = [
+  [-4.55,-4.98], [-4.55,-2.25], [4.7,-4.98], [4.7,-2.25],
+  [-7.1,-4.92], [-7.1,-2.16], [-5.8,-5.02], [-5.8,-2.18],
+  [-6.9,2.24], [-4.4,2.24], [-2.68,1.74], [-2.68,-1.54],
+  [1.85,-1.84], [1.85,.72], [3.66,.96], [5.22,.28], [5.22,-1.96],
+  [-2.53,-7.88], [2.53,-7.88]
+].map(([x,z]) => ({x,z}))
+
+function route(start, end) {
+  if (clear(start,end,.24) && clear(start,end)) return [start, end]
+  const nodes = [start, ...lanes, end]
+  const costs = nodes.map(() => Infinity), prev = [], visited = []
+  costs[0] = 0
+  for (;;) {
+    let i = -1
+    for (let j = 0; j < nodes.length; j++) {
+      if (!visited[j] && (i === -1 || costs[j] < costs[i])) i = j
+    }
+    if (!Number.isFinite(costs[i])) throw new RangeError('Guide origin is outside the walkable area')
+    if (i === nodes.length-1) {
+      const path = [end]
+      while (i) {
+        i = prev[i]
+        path.unshift(nodes[i])
+      }
+      return path
+    }
+    visited[i] = true
+    for (let j = 1; j < nodes.length; j++) {
+      if (visited[j]) continue
+      const a = nodes[i], b = nodes[j]
+      const cost = costs[i] + distance(a,b)
+      if (cost >= costs[j] || !clear(a,b)) continue
+      // A player starting flush against a wall can still step away from it.
+      const penalty = clear(a,b,.24) ? 0 : 1.8
+      if (cost + penalty < costs[j]) {
+        costs[j] = cost + penalty
+        prev[j] = i
+      }
+    }
+  }
+}
+
+// Cut corners with a quadratic arc and shorten its handles until every
+// segment clears the set. Store cumulative length for even dolly speed.
+function dolly(path) {
+  const points = [{ ...path[0], at: 0 }]
+  function append(p) {
+    const last = points[points.length-1]
+    points.push({...p, at: last.at + distance(last,p)})
+  }
+  for (let i = 1; i < path.length-1; i++) {
+    const a = path[i-1], b = path[i], c = path[i+1]
+    for (let reach = 2.3; ; reach *= .5) {
+      if (reach < .001) { append(b); break }
+      const enter = blend(b,a,min(.49,reach/distance(a,b)))
+      const exit = blend(b,c,min(.49,reach/distance(b,c)))
+      const arc = [enter]
+      for (let k = 1; k <= 24; k++) {
+        const t = k/24
+        arc.push(blend(blend(enter,b,t),blend(b,exit,t),t))
+      }
+      if (arc.every((p,k) => !k || clear(arc[k-1],p))) {
+        arc.forEach(append)
+        break
+      }
+    }
+  }
+  append(path[path.length-1])
+  return points
+}
+
+export function plan(pose, index, portrait = false) {
+  const start = {...pose}, end = makePose(index, portrait)
+  const path = dolly(route(start, end))
+  const length = path[path.length-1].at
+  let turn = end.yaw - start.yaw
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+  // For a half turn, pan through the side of the room we're travelling into.
+  if (Math.abs(Math.abs(turn)-PI) < 1e-6) {
+    const dx = path[1].x-start.x, dz = path[1].z-start.z
+    turn = dx*Math.cos(start.yaw)-dz*Math.sin(start.yaw) > 0 ? -PI : PI
+  }
+  function sample(t, out) {
+    t = max(0,min(1,t))
+    const eased = t*t*(3-2*t), at = length*eased
+    let i = 1
+    while (i < path.length-1 && path[i].at < at) i++
+    const a = path[i-1], b = path[i]
+    const k = b.at === a.at ? 1 : (at-a.at)/(b.at-a.at)
+    out.x = a.x+(b.x-a.x)*k
+    out.z = a.z+(b.z-a.z)*k
+    out.yaw = start.yaw+turn*eased
+    out.pitch = start.pitch+(end.pitch-start.pitch)*eased
+  }
+  sample.duration = min(3.6, .7+.165*length+.18*Math.abs(turn))
+  return sample
+}

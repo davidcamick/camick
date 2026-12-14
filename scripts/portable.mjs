@@ -6,9 +6,8 @@ import { extname } from 'node:path'
 import { films, resume } from '../src/data/catalog.mjs'
 
 const files=['/mark.svg',resume,'/assets/other assets/hero-me.jpg',
-  ...films.filter(f=>f.poster.startsWith('/')).map(f=>f.poster),
-  ...(await readdir('dist/world')).map(f=>'/world/'+f)]
-const mime={'.jpg':'image/jpeg','.webp':'image/webp','.hdr':'application/octet-stream','.svg':'image/svg+xml','.pdf':'application/pdf'}
+  ...films.filter(f=>f.poster.startsWith('/')).map(f=>f.poster)]
+const mime={'.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.pdf':'application/pdf'}
 const data={}
 for (const path of files) data[path]=[mime[extname(path)],(await readFile('dist'+path)).toString('base64')]
 const {outputFiles}=await build({

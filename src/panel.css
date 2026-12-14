@@ -18,7 +18,7 @@
 .camp-head span{font-weight:400;color:#aaa;margin-left:7px}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px 22px}
 .card{flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:0;min-width:0}
-.still{position:relative;width:100%;aspect-ratio:16/9;background:#142128 url('/world/camp.webp') center / cover;overflow:hidden;border-radius:5px}
+.still{position:relative;width:100%;aspect-ratio:16/9;background:#142128;overflow:hidden;border-radius:5px}
 .still img,.still video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .65s var(--ease)}
 .play{position:absolute;left:15px;bottom:15px;display:grid;place-items:center;background:#090e12a8;border:1px solid #fff6;border-radius:50%;width:42px;height:42px;backdrop-filter:blur(9px);transition:.27s}
 .duration{position:absolute;right:11px;bottom:11px;padding:5px 7px;background:#040709bb;border-radius:3px;letter-spacing:.06em}

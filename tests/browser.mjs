@@ -11,16 +11,16 @@ const browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-
 await mkdir('review',{recursive:true})
 const errors=[]
 try {
-  for(const [name,width,height,mobile] of [['desktop',1440,900,false],['phone',390,844,true]]){
+  for(const [name,width,height,mobile] of [['desktop',1180,740,false],['phone',390,844,true]]){
     const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
-    p.setDefaultTimeout(30000)
+    p.setDefaultTimeout(60000)
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
-    p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}else if(m.type()==='warning')console.log(m.text().slice(0,320))})
     await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,body:'',contentType:'text/html'}))
     await p.goto(origin)
     const button=text=>p.getByRole('button',{name:text,exact:true})
     const snap=async label=>{
-      await p.waitForTimeout(1550)
+      await p.locator('canvas[data-tour=still]').waitFor();await p.waitForTimeout(750)
       const layout=await p.evaluate(()=>[...document.querySelectorAll('main > .heading, main > .actions > button, main > header button,dialog[open] h2')].filter(el=>el.offsetWidth>0).map(el=>{
         const b=el.getBoundingClientRect()
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
@@ -28,11 +28,41 @@ try {
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
       console.log(name,label,layout)
+      if(process.env.CI && (['home','football'].includes(label)||(!mobile&&label==='look'))){
+        const thumb=await p.screenshot({type:'jpeg',quality:58})
+        console.log('::group::Proof '+name+' '+label)
+        for(const line of thumb.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
+        console.log('::endgroup::')
+      }
     }
     await p.locator('.journey.ready').waitFor()
+    const canvas=p.locator('canvas[data-gi=ready]')
+    await canvas.waitFor()
+    console.log('HDR target',await canvas.getAttribute('data-hdr'))
     await snap('home')
-    await button('Explore').click()
+    if(mobile){
+      await button('Explore').tap()
+      await p.locator('[data-stick]').waitFor()
+      await button('Exit walk').tap()
+    }else{
+      const pose=async()=> (await canvas.getAttribute('data-pose')).split(',').map(Number)
+      const start=await pose()
+      await p.mouse.move(870,360)
+      await p.mouse.down()
+      await p.mouse.move(392,365,{steps:4})
+      await p.mouse.up()
+      await button('Exit walk').waitFor()
+      await snap('look')
+      assert.ok((await pose())[2]>start[2]+.8)
+      await p.keyboard.down('w')
+      await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[0])<-.03)
+      await p.keyboard.up('w')
+      await p.keyboard.press('Escape')
+    }
+    if(mobile)await p.keyboard.press('ArrowDown')
+    else await p.mouse.wheel(0,600)
     await button('View 4 films').waitFor()
+    await p.locator('canvas[data-tour=moving]').waitFor({timeout:800}).catch(()=>{})
     await snap('football')
     await button('View 4 films').click()
     assert.equal(await p.locator('dialog .card').count(),4)

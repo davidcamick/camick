@@ -26,7 +26,7 @@ function Menu({j}) {
       </div>
     </div>
     <div className="menu-preview">
-      <img key={preview} src={asset('/world/'+chapters[preview].id+'.webp')} alt=""/>
+      <img key={preview} src={asset(preview>3?'/assets/other assets/hero-me.jpg':chapters[preview].films[0]?.poster||reel.poster)} alt=""/>
       <div><em className="mono">{chapters[preview].category}</em>
         <button onClick={()=>{j.go(preview);j.open(preview?'gallery':'reel')}}>
           {preview?'Open '+chapters[preview].name:'Watch the reel'}<ArrowRight size={22}/>

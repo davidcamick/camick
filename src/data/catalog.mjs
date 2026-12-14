@@ -23,7 +23,7 @@ export const reel = drive('cover-reel', '2025 cover reel', '1W6gNDy5tgLfgEZT6KZJ
   'My previous reel, while I cut the 2027 edition.', true)
 
 export const chapters = [
-  { id: 'overlook', name: 'The overlook', title: 'Camick', category: 'Portfolio', films: [] },
+  { id: 'overlook', name: 'Studio', title: 'Camick', category: 'Portfolio', films: [] },
   {
     id: 'football', name: 'Alabama Football', title: 'Alabama Football', category: 'Sports',
     intro: 'I travel with Alabama Football, shooting from the sidelines and making films for the team. Some stay in the building. The ones you see here went out to the fans.',

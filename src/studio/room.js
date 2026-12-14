@@ -1,0 +1,188 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
+import { concrete } from './materials.js'
+import { cameraRig } from './camera.js'
+import { tree } from './tree.js'
+import { workstation } from './workstation.js'
+import { lounge } from './lounge.js'
+import { exhibits } from './exhibits.js'
+
+const cast=[.30,.28,.25], oak=[.24,.103,.041], iron=[.032,.03,.03]
+const standard=(color,roughness=.75,metalness=0,extra={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extra})
+
+// Vector artwork in millimetres at 1:7 scale. Each glyph has its own bevel,
+// side wall and air gap behind it, including the counter inside the A.
+function wordmark(){
+  const c='M157 61H109C106 47 97 39 81 39C61 39 50 53 50 76S61 113 81 113Q105 113 109 90H157C154 129 125 152 81 152C30 152 1 121 1 76S30 0 81 0C126 0 154 25 157 61Z'
+  const paths=new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg">
+    <path d="${c}"/><path fill-rule="evenodd" d="M150 149L204 3H265L320 149H268L261 126H207L200 149ZM217 91H251L234 37Z"/>
+    <path d="M324 149V3H392L418 86L445 3H512V149H467V62L438 149H397L369 62V149Z"/>
+    <path d="M524 3H573V149H524Z"/><path transform="translate(581 0)" d="${c}"/>
+    <path d="M747 149V3H796V58L844 3H902L841 67L907 149H845L809 99L796 113V149Z"/></svg>`).paths
+  const geo=new T.ExtrudeGeometry(paths.flatMap(path=>SVGLoader.createShapes(path)),{
+    depth:14,curveSegments:18,bevelThickness:1.15,bevelSize:1.05,bevelSegments:4
+  })
+  geo.translate(-454,-76,0)
+  const mesh=new T.Mesh(geo,standard(0xfff8e4,.31,.21,{emissive:0xfff9ea,emissiveIntensity:.36}))
+  mesh.scale.set(.0072,-.0072,.0072)
+  mesh.position.set(0,2.37,-3.355)
+  return mesh
+}
+
+function inscription(value,w,h,y){
+  const canvas=document.createElement('canvas')
+  canvas.width=2048;canvas.height=Math.round(2048*h/w)
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='#fff9e8';ctx.font='600 '+canvas.height*.87+'px Arial'
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  const dx=canvas.width/value.length
+  for(let i=0;i<value.length;i++)ctx.fillText(value[i],dx*(i+.5),canvas.height*.53)
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+  mesh.position.set(0,y,-3.392)
+  return mesh
+}
+
+export function room(){
+  const inside=new T.Group(), boxes=[], batches=new Map()
+  const walls=standard(0xffffff,1,0,concrete()), slab=standard(0xffffff,1,0,concrete(true))
+  const aluminum=standard(0x343431,.32,.65), shadow=standard(0x24221f), tie=standard(0x625e57)
+  const amber=new T.MeshBasicMaterial({color:new T.Color(6,3.6,1.45)})
+  const cedar=[0x865633,0x734727,0x674428,0x895c3d,0x7c4a2d].map(c=>standard(c,.41))
+  const add=(group,x=0,z=0,angle=0)=>{
+    group.position.set(x,0,z); group.rotation.y=angle;inside.add(group);return group
+  }
+  const proxy=(x,y,z,w,h,d,color=cast)=>boxes.push([x-w/2,y-h/2,z-d/2,x+w/2,y+h/2,z+d/2,...color])
+  // Planar UVs in world metres. Maintain texel density even across mouldings.
+  const batch=(g,material)=>{
+    if(material===walls||material===slab){
+      const {position:p,normal:n,uv}=g.attributes
+      for(let i=0;i<p.count;i++)uv.setXY(i,(Math.abs(n.getX(i))>.5?p.getZ(i):p.getX(i))/3,
+        (Math.abs(n.getY(i))>.5?p.getZ(i):p.getY(i))/3)
+    }
+    if(!batches.has(material))batches.set(material,[])
+    batches.get(material).push(g)
+  }
+  const box=(m,x,y,z,w,h,d,bounce)=>{
+    batch(new T.BoxGeometry(w,h,d).translate(x,y,z),m)
+    if(bounce)proxy(x,y,z,w,h,d,bounce)
+  }
+  const bore=new T.CylinderGeometry(.022,.023,.004,14).rotateX(Math.PI/2)
+  const dot=new T.CylinderGeometry(.016,.016,.005,14).rotateX(Math.PI/2)
+  function form(x,y,z,side=0){
+    batch(bore.clone().rotateY(side).translate(x,y,z),tie)
+    batch(dot.clone().rotateY(side).translate(x,y,z),shadow)
+  }
+
+  box(slab,0,-.12,0,16,.24,22,[.22,.2,.17])
+  // All floor markings are in a separate batch hidden during the reflection pass.
+  const joint=standard(0x504c47,.55)
+  for(let x=-6;x<=6;x+=2)box(joint,x,.0006,0,.006,.001,22)
+  for(let z=-10;z<=10;z+=2)box(joint,0,.0006,z,16,.001,.006)
+  box(walls,0,5.62,0,16.65,.44,22.6,cast)
+  box(walls,8.19,2.7,0,.38,5.4,22,cast)
+  box(walls,0,2.7,11.19,16.5,5.4,.38,cast)
+  box(walls,0,2.7,-11.19,4.9,5.4,.38,cast)
+  box(walls,-9.45,-.22,0,2.9,.28,26,cast)
+  box(walls,0,-.22,-12.55,16,.28,3.1,cast)
+  for(const side of [-1,1]){
+    box(walls,7.88*side,2.7,-10.93,.34,5.4,.4,cast)
+    box(aluminum,side*5.22,.09,-11,5.6,.18,.22)
+    box(aluminum,side*5.22,3.94,-11,5.6,.09,.18)
+    for(let i=0;i<5;i++)box(aluminum,side*(2.5+i*1.355),2.7,-11,.062,5.4,.18,iron)
+  }
+  // West curtain wall. Deep piers, fine gaskets and a recessed clerestory.
+  for(let i=0;i<=16;i++){
+    const z=-11+i*22/16
+    if(i%4===0){
+      box(walls,-7.98,2.7,z,.52,5.4,.38,cast)
+      box(walls,0,5.17,z,16,.46,.38,cast)
+      for(let k=0;k<5;k++)form(-7.718,.55+k*1.06,z,Math.PI/2)
+    }else{
+      box(aluminum,-8.02,2.7,z,.17,5.4,.055,iron)
+      box(shadow,-8.09,2.7,z,.09,5.39,.084)
+    }
+  }
+  for(const y of [.09,3.83,5.3])box(aluminum,-8.01,y,0,.24,y===.09?.18:.09,22,iron)
+  for(let i=0;i<7;i++)box(aluminum,-8.18,4+i*.19,0,.45,.026,22)
+  for(let z=-10.5;z<=11;z+=2.75)box(aluminum,-8.34,4.6,z,.036,1.47,.035)
+  for(let z=-9;z<=9;z+=2.25){
+    box(shadow,7.998,2.7,z,.004,5.4,.009)
+    for(const dz of [-.91,.91])for(let k=0;k<4;k++)for(const dy of [.18,1.17])
+      form(7.997,k*1.35+dy,z+dz,-Math.PI/2)
+  }
+  for(let k=1;k<4;k++){
+    box(tie,7.998,k*1.35,0,.004,.008,22)
+    box(tie,0,k*1.35,10.998,16,.008,.004)
+  }
+  for(let x=-8;x<=8;x+=2)box(tie,x,2.7,10.998,.008,5.4,.004)
+  for(const z of [-6.9,0,6.9])box(aluminum,7.97,.055,z,.075,.11,6.89)
+  // Walnut door leaf with narrow vertical reveals and a brushed pull.
+  for(let i=0;i<44;i++)box(cedar[(i*i+1)%5],3.12+.11*i,2.69,10.91,.102,5.38,.18,oak)
+  box(shadow,5.52,1.61,10.8,1.35,3.22,.08)
+  box(cedar[2],5.52,1.59,10.74,1.31,3.18,.08)
+  box(aluminum,5.08,1.32,10.61,.032,1.14,.045)
+  for(const y of [.85,1.79])box(aluminum,5.08,y,10.665,.032,.038,.12)
+
+  // Floating cast-in-place monolith with independent front panels.
+  box(shadow,0,2.13,-3.72,7.48,4.22,.51)
+  proxy(0,2.12,-3.7,7.5,4.24,.6,cast)
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    const x=-3.75+1.875*(i+.5),y=1.06*(j+.5)
+    box(walls,x,y,-3.433,1.867,1.052,.066)
+    for(const dx of [-.744,.744])for(const dy of [-.37,.37])form(x+dx,y+dy,-3.398)
+  }
+  for(let i=0;i<72;i++)box(cedar[(i*11+Math.floor(i/3))%5],-3.697+i*.1041,2.12,-3.98,.09,4.24,.076)
+  box(aluminum,0,4.244,-3.7,7.5,.024,.6)
+  box(cedar[0],0,.47,-3.18,6.88,.105,.44,oak)
+  box(amber,0,.406,-3.28,6.8,.018,.033)
+  for(const x of [-2.82,-1.34,1.34,2.82])box(aluminum,x,.31,-3.28,.047,.21,.21)
+  inside.add(wordmark(),inscription('DAVID',1.34,.27,3.37),inscription('VIDEOGRAPHER  /  DEVELOPER  /  STUDENT',5.06,.186,1.35))
+
+  for(let i=0;i<7;i++){
+    const x=-6+i*2
+    box(tie,x,5.395,0,.01,.012,22)
+  }
+  for(const x of [-5.8,-2.6,2.6,5.8]){
+    box(aluminum,x,4.72,0,.062,.065,21.95)
+    for(let z=-10;z<=10;z+=2){
+      box(aluminum,x,5.07,z,.016,.68,.016)
+      batch(new T.CylinderGeometry(.074,.077,.204,20).translate(x,4.58,z),aluminum)
+      batch(new T.CylinderGeometry(.064,.064,.005,20).translate(x,4.477,z),amber)
+    }
+  }
+  for(let z=-8;z<11;z+=5.5)for(let i=0;i<4;i++)
+    batch(new T.CylinderGeometry(.019,.019,16,10).rotateZ(Math.PI/2).translate(0,5.33,z+i*.08),aluminum)
+  const floor=[]
+  for(const [m,geos] of batches){
+    const mesh=new T.Mesh(mergeGeometries(geos),m)
+    if(m===slab||m===joint)floor.push(mesh)
+    inside.add(mesh)
+    geos.forEach(g=>g.dispose())
+  }
+
+  add(cameraRig(),3.25,-.52,.60)
+  proxy(4,.25,-.8,.64,.5,.47,iron)
+  proxy(3.25,1.58,-.52,.42,.41,.49,iron)
+  const seating=add(lounge(),-4.65,.05)
+  for(const {x0,x1,z0,z1} of seating.userData.bounds){
+    const h=x1<0?.85:.34
+    proxy((x0+x1)/2-4.65,h/2,(z0+z1)/2+.05,x1-x0,h,z1-z0,x1<0?[.38,.31,.22]:oak)
+  }
+  add(tree(4),-5.85,-3.65)
+  proxy(-5.85,.34,-3.65,.66,.68,.66)
+  add(workstation(),0,-10.2)
+  proxy(0,.74,-10.2,3.18,.1,1.1,oak)
+  proxy(0,1.25,-10.45,1.33,.72,.11,iron)
+  inside.add(exhibits())
+  inside.traverse(o=>{
+    if(o.isMesh){
+      o.receiveShadow=true
+      o.castShadow=!o.material.transparent && !o.material.isMeshBasicMaterial
+      o.material.shadowSide=T.DoubleSide
+    }
+  })
+  return {inside,boxes,floor,slab}
+}

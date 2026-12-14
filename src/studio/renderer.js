@@ -1,0 +1,110 @@
+import * as T from 'three'
+import { room } from './room.js'
+import { horizon } from './horizon.js'
+import { lighting } from './light.js'
+import { optics } from './optics.js'
+
+export function createWorld(canvas,onReady,failed,invalidate){
+  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false})
+  const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
+  const type=hdr?T.HalfFloatType:T.UnsignedByteType
+  const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
+  const camera=new T.PerspectiveCamera(60,1,.042,480)
+  const scene=new T.Scene(), outside=horizon(), studio=room()
+  scene.add(outside,studio.inside)
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFShadowMap
+  renderer.shadowMap.autoUpdate=false
+  renderer.shadowMap.needsUpdate=true
+  const mirror=new T.PerspectiveCamera()
+  mirror.matrixAutoUpdate=false
+  const invertY=new T.Matrix4().makeScale(1,-1,1)
+  const rt=new T.WebGLRenderTarget(1,1,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  const reflectedVP=new T.Matrix4()
+  const cube=new T.WebGLCubeRenderTarget(mobile?64:128,{type})
+  const probe=new T.CubeCamera(.05,480,cube)
+  probe.position.set(0,1.7,.7)
+  let solved=false,first=true
+  const light=lighting(scene,studio,mobile,{reflected:{value:rt.texture},reflectedVP:{value:reflectedVP}},()=>{
+    solved=true;invalidate()
+  })
+  const film=optics(renderer,camera,light,type,mobile)
+  canvas.dataset.hdr=hdr?'float16':'standard'
+  const lose=event=>{event.preventDefault();failed()}
+  canvas.addEventListener('webglcontextlost',lose)
+  let width=0,height=0,clock=0,phase=0,weight=0,bank=0,turn=0,priorYaw
+  let scale=1,slow=0
+  function resize(){
+    width=canvas.clientWidth;height=canvas.clientHeight
+    const dpr=Math.min(devicePixelRatio,Math.sqrt((mobile?1050000:2300000)/(width*height)))*scale
+    const w=Math.max(2,Math.floor(width*dpr)),h=Math.max(2,Math.floor(height*dpr))
+    renderer.setSize(w,h,false)
+    camera.aspect=width/height
+    film.resize(w,h)
+    rt.setSize(Math.max(2,Math.floor(w*.49)),Math.max(2,Math.floor(h*.49)))
+  }
+  function frame(s,dt){
+    if(dt>.038&&s.walking)slow++;else slow=Math.max(0,slow-1)
+    if(slow>=22&&scale>.7){scale*=.82;width=0;slow=0}
+    if(width!==canvas.clientWidth||height!==canvas.clientHeight)resize()
+    const {x,z,pitch,yaw}=s.pose
+    const motion=s.reduced?0:1
+    clock+=dt*motion
+    phase+=dt*(3.2+s.speed*1.56)
+    const follow=1-Math.exp(-dt*9)
+    weight+=(Math.min(1.28,s.speed*.51)*motion-weight)*follow
+    const delta=yaw-(priorYaw??yaw)
+    priorYaw=yaw
+    turn+=(T.MathUtils.clamp(Math.sin(delta)/dt,-3,3)*Number(s.walking)-turn)*follow
+    bank+=((.012*turn-.011*s.side)*motion-bank)*follow
+    const sway=weight*.031*Math.sin(phase)
+    const breath=.006*Math.sin(clock*1.5)
+    const foot=weight*(.031*Math.sin(2*phase-.55)-.006*Math.cos(4*phase))
+    const bounce=weight*(.005*Math.sin(2*phase)+.002*Math.sin(4*phase+.31))
+    camera.position.set(x+sway*Math.cos(yaw),1.56+breath+foot,z-sway*Math.sin(yaw))
+    camera.rotation.set(pitch+breath*.29+bounce,yaw+.004*weight*Math.cos(phase)+.0025*Math.sin(.95*clock),
+      bank+.009*weight*Math.sin(phase+.55)+.0014*Math.sin(clock*1.25),'YXZ')
+    const aspect=camera.aspect
+    camera.fov=(aspect<.84?Math.min(91,2*Math.atan(.37/aspect)*180/Math.PI+3):Math.max(57,2*Math.atan(.53/aspect)*180/Math.PI))+
+      (s.walking?5:0)+Math.max(0,weight-1)*7
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld(true)
+    // Reflect the full pose, including roll, about the floor plane. Flip local
+    // Y once more to restore handedness and project with the resulting matrix.
+    mirror.matrix.copy(invertY).multiply(camera.matrixWorld).multiply(invertY)
+    mirror.projectionMatrix.copy(camera.projectionMatrix)
+    mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+    mirror.updateMatrixWorld(true)
+    reflectedVP.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+    for(const o of studio.floor)o.visible=false
+    renderer.setRenderTarget(rt)
+    renderer.render(scene,mirror)
+    for(const o of studio.floor)o.visible=true
+    if(solved&&!scene.environment){
+      // Capture the actual room into an HDR reflection probe once the bounce
+      // field is ready. Three prefilters the cube by material roughness.
+      renderer.setRenderTarget(null)
+      probe.update(renderer,scene)
+      scene.environment=cube.texture
+      scene.environmentIntensity=.16
+      canvas.dataset.gi='ready'
+    }
+    film.render(scene,clock)
+    if(first){first=false;onReady()}
+  }
+  return {frame,dispose(){
+    canvas.removeEventListener('webglcontextlost',lose)
+    light.dispose();outside.userData.dispose()
+    const resources=new Set()
+    scene.traverse(o=>{
+      if(!o.isMesh)return
+      resources.add(o.geometry)
+      for(const mat of [o.material].flat()){
+        resources.add(mat)
+        for(const value of Object.values(mat))if(value?.isTexture)resources.add(value)
+      }
+    })
+    for(const resource of resources)resource.dispose()
+    rt.dispose();cube.dispose();film.dispose();renderer.dispose()
+  }}
+}
