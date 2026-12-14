@@ -6,6 +6,7 @@ import { cuts } from './venues/routes.mjs'
 import { max } from './world/route.mjs'
 import { useJourney } from './useJourney'
 import Panel from './Panel'
+import Booth from './dimes/Booth'
 
 function Location() {
   const display=()=>new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'America/Chicago',hour12:false})
@@ -113,6 +114,8 @@ export default function App() {
     <canvas ref={canvas} aria-hidden="true" className="stage"/>
     <div className="grade"/>
     <Controls journey={j}/>
+    {j.preparing&&<span className="club-pending mono" role="status">Two Dimes &nbsp; / &nbsp; Setting the lights</span>}
+    {index===2&&graphics==='ready'&&!page&&<Booth journey={j}/>}
     {page && <Panel journey={j}/>}
   </main>
 }

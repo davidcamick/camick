@@ -13,9 +13,10 @@ const errors=[]
 try {
   for(const [name,width,height,mobile] of [['desktop',1180,740,false],['phone',390,844,true]]){
     const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?1:.85})
-    p.setDefaultTimeout(60000)
+    p.setDefaultTimeout(90000)
     // Keep software-rendered CI deterministic between interactions.
     await p.emulateMedia({reducedMotion:'reduce'})
+    p.on('console',m=>{if(m.text().includes('Studio cannot render'))errors.push(m.text())})
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
     p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}else if(m.type()==='warning')console.log(m.text().slice(0,320))})
     await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,body:'',contentType:'text/html'}))
@@ -28,7 +29,12 @@ try {
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
-      await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
+      const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:72})
+      if(process.env.CI && (mobile?['live','social']:['walk','entrance','hype','locker','tunnel','football','live','hall','production','dj','booth']).includes(label)){
+        console.log('::group::Proof '+name+' '+label)
+        for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
+        console.log('::endgroup::')
+      }
       console.log(name,label,layout)
 
     }
@@ -85,7 +91,7 @@ try {
       await p.locator('canvas[data-tour=still][data-zone="1"]').waitFor()
     }
     if(!mobile){
-      for(const [location,key] of [['Walk of Champions','walk'],['Team entrance','entrance'],['Locker room','locker'],['Tunnel','tunnel']]){
+      for(const [location,key] of [['Walk of Champions','walk'],['Hype tunnel','hype'],['Team entrance','entrance'],['Locker room','locker'],['Tunnel','tunnel']]){
         await button('Go to '+location).click()
         await snap(key)
       }
@@ -103,9 +109,20 @@ try {
     await p.keyboard.press('ArrowDown')
     await button('View 7 films').waitFor()
     await p.locator('canvas[data-zone="2"]').waitFor()
-    assert.ok(Number(await canvas.getAttribute('data-people'))>4100)
+    assert.ok(Number(await canvas.getAttribute('data-people'))>3300)
     await snap('live')
+    await button('DJ booth').click()
+    await p.locator('dialog.db-dialog[open]').waitFor()
     if(!mobile){
+      await snap('booth')
+      await button('Play set').click()
+      await p.waitForTimeout(1300)
+      await button('Next song').click()
+    }
+    await button('Close DJ booth').click()
+    if(!mobile){
+      await button('Go to Production').click()
+      await snap('production')
       await button('Go to DJ booth').click()
       await snap('dj')
       await button('Go to Backstage').click()

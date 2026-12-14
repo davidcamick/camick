@@ -71,7 +71,7 @@ function volley(mobile,timer){
       varying vec3 tint;
       uniform float t;
       void main(){
-        float age=mod(t-11.8-flight.w,8.);
+        float age=mod(t-24.04-flight.w,8.);
         float a=max(0.,age-spark.w*.27);
         vec3 p=position+flight.xyz*(1.-exp(-.72*a))/.72;
         p.y-=3.95*a*a;
@@ -123,7 +123,7 @@ export function gameDay(mobile,invalidate){
   sky.frustumCulled=false
   g.add(sky,fireworks,boards)
   g.userData.update=(t,reduced,camera)=>{
-    time.value=reduced?12.98:t
+    time.value=reduced?25.22:t
     fireworks.visible=camera.position.z<66
     boards.visible=camera.position.z<81
   }

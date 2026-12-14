@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { createVenue, disposeScene } from '../venues/scenes.js'
+import { createFootball, disposeScene } from '../venues/scenes.js'
 import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
 import { social } from './social.js'
@@ -35,7 +35,20 @@ export function createWorld(canvas,onReady,failed,invalidate){
   })
   const air=dust(light,mobile)
   scene.add(air.motes)
-  let venue,zone=0
+  let venue,zone=0,clubBuilder,preparation,clubFailure
+  function prepareClub(){
+    if(!preparation){
+      preparation=import('../dimes/club.js').then(m=>m.prepareClub()).then(build=>{clubBuilder=build},
+        error=>{clubFailure=error}).finally(invalidate)
+    }
+    if(clubFailure)throw clubFailure
+    return !!clubBuilder
+  }
+  function leaveVenue(){
+    venue?.dispose?.()
+    if(venue)disposeScene(venue.scene)
+    venue=null
+  }
   const film=optics(renderer,camera,light,type,mobile)
   canvas.dataset.hdr=hdr?'float16':'standard'
   const lose=event=>{event.preventDefault();failed()}
@@ -64,9 +77,12 @@ export function createWorld(canvas,onReady,failed,invalidate){
   }
   function frame(s,dt){
     if(zone!==s.zone){
-      if(venue)disposeScene(venue.scene)
+      leaveVenue()
       zone=s.zone
-      venue=zone?createVenue(zone,mobile,invalidate):null
+      if(zone===1)venue=createFootball(mobile,invalidate)
+      if(zone===2)venue=clubBuilder(renderer,camera,mobile,invalidate)
+      s.clubEffects=venue?.effects
+      camera.far=zone===2?75:480
       canvas.dataset.people=venue?.people||0
       priorYaw=null
     }
@@ -87,7 +103,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     const breath=.006*Math.sin(clock*1.5)
     const foot=weight*(.031*Math.sin(2*phase-.55)-.006*Math.cos(4*phase))
     const bounce=weight*(.005*Math.sin(2*phase)+.002*Math.sin(4*phase+.31))
-    camera.position.set(x+sway*Math.cos(yaw),(s.pose.eye??1.56)+breath+foot,z-sway*Math.sin(yaw))
+    camera.position.set(x+sway*Math.cos(yaw),(s.pose.eye??(zone===2?2.81:1.56))+breath+foot,z-sway*Math.sin(yaw))
     camera.rotation.set(pitch+breath*.29+bounce,yaw+.004*weight*Math.cos(phase)+.0025*Math.sin(.95*clock),
       (s.pose.roll||0)+bank+.009*weight*Math.sin(phase+.55)+.0014*Math.sin(clock*1.25),'YXZ')
     const desired=Math.max(zone?69:0,tourFov(camera.aspect))+(s.walking?5:0)+Math.max(0,weight-1)*7
@@ -95,6 +111,13 @@ export function createWorld(canvas,onReady,failed,invalidate){
     camera.fov=fieldOfView
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
+    if(zone===2){
+      // Let the original show perform its own light transport, screen-space
+      // reflections, fog integration and tone mapping exactly once.
+      venue.draw(s,dt,scale)
+      if(first){first=false;onReady()}
+      return
+    }
     if(venue && light.sun.shadow.map){
       venue.update(s.venueTime,s.reduced,camera)
       film.render(venue.scene,clock,zone)
@@ -145,7 +168,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     const bounds=canvas.getBoundingClientRect()
     const p=new T.Vector2(clientX==null?0:(clientX-bounds.left)/bounds.width-.5,
       clientY==null?0:.5-(clientY-bounds.top)/bounds.height)
-    p.multiplyScalar(2*(.944+.132*p.lengthSq()))
+    p.multiplyScalar(2*(zone===2 ? .872+.256*p.lengthSq() : .944+.132*p.lengthSq()))
     const ray=new T.Raycaster()
     ray.far=guided?10:2.5
     ray.setFromCamera(p,camera)
@@ -155,11 +178,11 @@ export function createWorld(canvas,onReady,failed,invalidate){
     const meta=object.userData
     return {profile:!!meta.profile,film:meta.film||object.material?.userData?.film||meta.prints?.[Math.floor(faceIndex/2)]}
   }
-  return {frame,pick,dispose(){
+  return {frame,pick,prepareClub,dispose(){
     canvas.removeEventListener('webglcontextlost',lose)
     air.dispose();light.dispose()
     disposeScene(scene)
-    if(venue)disposeScene(venue.scene)
+    leaveVenue()
     rt.dispose();cube.dispose();film.dispose();renderer.dispose()
   }}
 }

@@ -4,51 +4,83 @@ import { chapters } from '../data/catalog.mjs'
 
 const { PI,sin,cos,atan2,hypot,abs,max,floor }=Math
 const yard=.9144, endZone=60*yard, edge=80*.3048
-const tiers=[
-  // First step radius, elevation, step depth and rise, number of risers.
-  {base:25,h:1.84,d:.76,rise:.385,count:50},
-  {base:58,h:24.72,d:.81,rise:.405,count:7},
-  {base:59.8,h:33.2,d:.755,rise:.54,count:30}
-]
-
-/** A continuous rounded-rectangle plan. Segment boundaries are also aisles.
- * +Z is north. One sector forms each half of the north end so the intake
- * tunnel can remove the front rows locally without cutting the south seats. */
-function sectors(r,visit){
-  for(const sx of [-1,1])for(const sz of [-1,1]){
-    const line=(x,z,u,v,part)=>visit(sx*x,sz*z,sx*u,sz*v,part,sx,sz)
-    for(let i=0;i<4;i++)line(10+r,10*i,10+r,10*i+10,i)
-    for(let i=0;i<6;i++){
-      const a=i*PI/12,b=(i+1)*PI/12
-      line(10+r*cos(a),40+r*sin(a),10+r*cos(b),40+r*sin(b),i+4)
+// North is +Z, Alabama sideline is +X (west). Independently modelled bowl.
+// Section layout: UA 2026 /documents/download/2026/6/10/2026__BDS_Map__Full_Detail__Updated_Draft_.pdf
+// Row counts and approximate tier heights adapted from Stadium Seating Charts'
+// "Bryant-Denny Stadium seat and sun data", USGS 3DEP flight of 4 Feb 2023,
+// https://stadiumseatingcharts.com/bryant-denny-stadium/data/ CC BY 4.0
+// https://creativecommons.org/licenses/by/4.0/ . Corners, overhangs and suites
+// use interpolated profiles from stadium photographs, not survey-grade plans.
+const mix=(a,b,f)=>a+(b-a)*f
+const lerpPoint=([x,z],[u,v],t)=>[mix(x,u,t),mix(z,v,t)]
+const south=-1,north=1,west=1,east=-1
+const signs=[-1,1]
+const inner=[[41.7,0],[41.7,9.5],[41.7,19],[41.6,28.5],[41.5,38],
+  [39.8,47.5],[34,56.7],[25,61.4],[13,64.36],[0,65]]
+const outer=[[88,0],[87.8,15],[87.3,30],[86,44],[82.5,57],
+  [75.25,68],[63,80.7],[42.4,95],[21.6,99],[0,99]]
+const sectorDefs=[]
+for(const sx of signs)for(const sz of signs){
+  const point=([x,z])=>[sx*x,sz*z]
+  const sector=(tier,idx,rows,y0,top,lo,hi,side,exit)=>{
+    // Endpoints in each survey plane. The same points drive the crowd,
+    // concrete treads and fences, so changing the rake never floats a row.
+    const segment=v=>[lerpPoint(lo[0],hi[0],v),lerpPoint(lo[1],hi[1],v)]
+    const line=i=>segment(i/rows).map(point)
+    const y=i=>mix(y0,top,i/rows)
+    sectorDefs.push({sx,sz,tier,idx,rows,y,line,side,exit})
+  }
+  for(let i=0;i<inner.length-1;i++){
+    const fieldSuite=i>=7
+    const rows=fieldSuite?37:i===6?42:61
+    const near=[inner[i],inner[i+1]],far=[outer[i],outer[i+1]]
+    sector(0,i,rows,fieldSuite?5.9:1.64,17.9,near,far,i<6,fieldSuite?12:21)
+  }
+  // Sideline and end-zone stands are four disconnected upper decks.
+  // The press box is on the east. The opposite canopy drops slightly.
+  for(let t=1;t<=2;t++){
+    for(const side of [true,false]){
+      const n=side?8:6
+      const start=side?(sx===east?29.05:28.25):28.47
+      const rim=side?(sx===east?43.11:42.62):(sz===north?47.64:49.68)
+      const count=side?30:sz===north?31:35
+      const a=t===1?(side?73.7:91.2):(side?78.8:97.2)
+      const b=t===1?a+5.3:a+(side?24.1:count*.92)
+      function coord(i,dist,back){
+        const u=i/n
+        if(side)return [dist-10*u**3,u*(back?75.4:66.3)]
+        return [u*(back?55:46),dist-10.4*u**3]
+      }
+      for(let k=0;k<n;k++){
+        const cut=t===2&&k===n-1,penultimate=t===2&&k===n-2
+        const rows=t===1?7:cut?8:penultimate?count-3:count
+        const front=[coord(k,a,false),coord(k+1,a,false)]
+        const back=front.map((q,j)=>lerpPoint(q,coord(k+j,b,true),t===1?1:rows/count))
+        sector(t,k,rows,t===1?19.5:start,t===1?21.7:mix(start,rim,rows/count),
+          front,back,side,t===2?1:-1)
+      }
     }
-    line(10,40+r,0,40+r,10)
   }
 }
-const isBoard=(tier,part)=>tier===2&&(part===6||part===7)
+
 export function eachSeat(mobile,emit){
-  tiers.forEach(({base,h,d,rise,count},tier)=>{
-    for(let row=0;row<count;row++){
-      const r=base+(row+.5)*d
-      sectors(r,(x,z,u,v,part,sx,sz)=>{
-        if(isBoard(tier,part))return
-        const length=hypot(u-x,v-z)
-        const width=mobile?(tier===0?.71:.95):.48
-        const n=floor((length-1.06)/width)
-        const yaw=atan2(-sx*abs(v-z),-sz*abs(u-x))
-        for(let j=0;j<n;j++){
-          const k=.5+((j+.5)/n-.5)*(1-1.06/length)
-          const X=x+(u-x)*k,Z=z+(v-z)*k
-          if(part===10&&sz>0&&tier===0&&row<11&&abs(X)<4.1)continue
-          if(((tier===0&&row>17&&row<25)||(tier===2&&row<5))&&part%2===1&&j*width<1.7)continue
-          emit(X,h+rise*row,Z,yaw,tier,row)
-        }
-      })
+  for(const {tier,rows,line,y,exit,idx} of sectorDefs)for(let row=0;row<rows;row++){
+    const [[x,z],[u,v]]=line(row+.5)
+    const length=hypot(u-x,v-z)
+    const spacing=mobile?(tier===0?.78:.99):.45
+    const n=floor((length-1.13)/spacing)
+    // Orient the standing fans normal to each row.
+    let yaw=atan2(v-z,x-u)
+    if(x*sin(yaw)+z*cos(yaw)>0)yaw+=PI
+    for(let j=0;j<n;j++){
+      if(exit>=0&&row>=exit&&row<exit+(tier===0?8:5)&&j*spacing<1.82)continue
+      const k=.5+((j+.5)/n-.5)*(1-1.13/length)
+      const X=mix(x,u,k),Z=mix(z,v,k)
+      if(tier===0&&idx===8&&Z>0&&row<3&&abs(X)<5.48)continue
+      emit(X,y(row),Z,yaw,tier,row)
     }
-  })
+  }
 }
-
-
 // Packed triangles keep the entire three-level bowl down to a handful of
 // draws. Lit and emissive parts use different batches, including HDR lamps.
 function batch(root,name,map=null,lit=false){
@@ -122,25 +154,53 @@ function scriptA(ctx,x,y,width,color){
   ctx.translate(x,y)
   ctx.scale(width/100,width/100)
   ctx.fillStyle=color
-  // Hand-drawn script mark fitted to the painted midfield roundel.
-  const glyph=new Path2D('M3 32 Q18 33 26 25 C40 7 60 8 77 -3 Q87 -8 92 -13 C64 15 63 41 61 63 Q74 53 89 55 Q100 53 103 44 Q99 60 79 61 Q68 62 61 68 C58 91 67 105 90 78 L92 82 C70 111 40 108 45 78 C28 82 27 70 12 81 Q12 74 22 70 Q10 64 2 84 C-1 101 23 91 31 73 L35 77 C19 108 -8 108 -6 87 C-5 69 8 67 16 68 C24 64 32 48 43 34 Q55 17 70 10 Q59 16 45 23 Q16 45 3 32 Z M29 65 Q38 72 46 69 Q50 41 64 20 Q45 33 29 65 Z')
-  ctx.fill(glyph,'evenodd')
+  // Script pennant, hook and cross stroke of the painted A.
+  ctx.fill(new Path2D('M-44 -24 C-24 -23 -19 -43 3 -43 C18 -43 23 -43 39 -56 C18 -28 24 -7 18 9 C24 8 35 3 41 -7 C39 5 31 15 16 20 C13 32 19 42 30 29 C26 41 8 51 3 35 L2 23 C-9 23 -15 15 -24 20 L-33 31 C-41 42 -32 46 -25 31 C-26 46 -46 54 -50 42 C-52 36 -47 25 -36 23 C-22 4 -15 -20 9 -30 C-5 -30 -22 -7 -44 -24 Z M-17 8 Q-9 6 2 11 C7 -4 4 -15 21 -35 C1 -27 -9 -3 -17 8 Z'),'evenodd')
   ctx.restore()
 }
 
-// All pitch coordinates are metres, including the 40-foot collegiate hash
-// spacing, six-foot limit strip, and the hollow arc of the midfield emblem.
+// Custom varsity block alphabet for the broad chamfered end-zone lettering.
+const glyphs={
+  A:'M0 10V8H.8L3 0H7L9.2 8H10V10H6V8H6.9L6.6 7H3.4L3.1 8H4V10ZM4 5H6L5 1.7Z',
+  L:'M0 0H5V2H3.8V8H7V6H9.7V10H0V8H1V2H0Z',
+  B:'M0 0H8L9.6 1.6V4L8.4 5L9.6 6V8.4L8 10H0V8H1V2H0ZM3.7 2V4H6.8V2ZM3.7 6V8H6.8V6Z',
+  M:'M0 0H3.6L5 4L6.4 0H10V2H9.35V8H10V10H6V8H7V4L5 8L3 4V8H4V10H0V8H.65V2H0Z',
+  C:'M1.9 0H8.1L9.6 1.5V3.8H6.8V2.1H3.2V7.9H6.8V6.2H9.6V8.5L8.1 10H1.9L.4 8.5V1.5Z',
+  R:'M0 0H8L9.5 1.5V4.6L7.9 6H7L8.9 8H10V10H6.8L4.3 6H3.7V8H4.6V10H0V8H1V2H0ZM3.7 2V4H6.9V2Z',
+  I:'M1 0H9V2H6.5V8H9V10H1V8H3.5V2H1Z',
+  S:'M2 0H8L9.5 1.5V3.2H6.8V2.1H3.2V3.5L8.2 4.5L9.5 5.6V8.6L8 10H2L.5 8.5V6.8H3.2V7.9H6.8V6.4L1.8 5.4L.5 4.2V1.5Z',
+  O:'M2 0H8L9.6 1.6V8.4L8 10H2L.4 8.4V1.6ZM3.2 2.1V7.9H6.8V2.1Z',
+  N:'M0 0H3.5L7 5.8V2H6.2V0H10V2H9.3V10H6.8L3 4.2V8H3.9V10H0V8H.7V2H0Z',
+  T:'M0 0H10V3.4H7.8V2H6.4V8H7.6V10H2.4V8H3.6V2H2.2V3.4H0Z',
+  D:'M0 0H7.7L9.6 1.9V8.1L7.7 10H0V8H1V2H0ZM3.7 2V8H6.8V2Z',
+  E:'M0 0H9.7V3.2H7V2H3.8V4H6.5V6H3.8V8H7V6.8H9.7V10H0V8H1V2H0Z'
+}
+function lettering(ctx,str,x,y,w,h,color){
+  ctx.save()
+  ctx.fillStyle=color
+  ctx.translate(x-w/2,y-h/2)
+  const advance=w/str.length
+  for(let i=0;i<str.length;i++){
+    if(str[i]===' ')continue
+    ctx.save()
+    ctx.translate((i+.047)*advance,0)
+    ctx.scale(advance*.091,h/10)
+    ctx.fill(new Path2D(glyphs[str[i]]),'evenodd')
+    ctx.restore()
+  }
+  ctx.restore()
+}
 function pitch(root,mobile){
   const size=mobile?1024:2048
   const [ctx,map]=surface(size,size*2)
-  const scale=size/72
+  const scale=size/90
   ctx.translate(size/2,size);ctx.scale(scale,scale)
-  ctx.fillStyle='#45503c';ctx.fillRect(-36,-72,72,144)
-  ctx.fillStyle='#538030';ctx.fillRect(-31,-61,62,122)
-  const white='#ececdc',red='#9b1234'
+  ctx.fillStyle='#596b35';ctx.fillRect(-45,-90,90,180)
+  ctx.fillStyle='#688742';ctx.fillRect(-33,-62,66,124)
+  const white='#f0f1e3',red='#a31834'
   ctx.fillStyle=white;ctx.fillRect(-edge-1.82,-endZone-1.82,2*edge+3.64,2*endZone+3.64)
   for(let i=-10;i<10;i++){
-    ctx.fillStyle=(i%2===0?'#6c983b':'#628e34')
+    ctx.fillStyle=(i%2===0?'#65933d':'#61913a')
     ctx.fillRect(-edge,i*5*yard,edge*2,5*yard+.05)
   }
   for(const s of [-1,1]){
@@ -148,7 +208,7 @@ function pitch(root,mobile){
     ctx.save()
     if(s>0)ctx.rotate(PI)
     const label=s>0?'ALABAMA':'CRIMSON TIDE'
-    type(ctx,label,0,-55.25*yard,42,6.62,white,'Georgia,serif')
+    lettering(ctx,label,0,-55*yard,s>0?43.32:45.12,6.86,white)
     ctx.restore()
   }
   ctx.fillStyle=white
@@ -172,11 +232,22 @@ function pitch(root,mobile){
       ctx.lineTo(x+q*1.61,-18.16);ctx.closePath();ctx.fill()
     }
     ctx.fillStyle=white
-    for(let i=-45;i<=45;i+=2)ctx.fillRect(i,-27,1.2,.095)
-    for(const i of [-25,25]){
+    // Wide crimson coaches’ boxes flank the white boundary. The
+    // slashed limit strip separates media from the team areas.
+    ctx.fillStyle=red;ctx.fillRect(-30*yard,-31.7,60*yard,5.49)
+    ctx.fillStyle=white
+    ctx.fillRect(-30*yard,-31.78,60*yard,.11)
+    ctx.fillRect(-30*yard,-28.09,60*yard,.09)
+    for(let x=-29.8*yard;x<30*yard;x+=.76){
+      ctx.beginPath();ctx.moveTo(x-.24,-31.68);ctx.lineTo(x-.1,-31.68)
+      ctx.lineTo(x+.31,-31.1);ctx.lineTo(x+.17,-31.1);ctx.fill()
+    }
+    type(ctx,s>0?'ALABAMA':'CRIMSON TIDE',0,-29.61,10.5,1.65,white)
+    for(let x=-55;x<55;x+=1.85)if(abs(x)>28)ctx.fillRect(x,-27,.99,.095)
+    for(const i of [25]){
       ctx.lineWidth=.19;ctx.strokeStyle=white
-      ctx.beginPath();ctx.arc(i*yard,-11.9,2.03,0,2*PI);ctx.stroke()
-      type(ctx,'SEC',i*yard,-11.9,3.54,2.14,white)
+      ctx.beginPath();ctx.arc(i*yard,-11.9,2.16,0,2*PI);ctx.stroke()
+      type(ctx,'SEC',i*yard,-11.9,3.82,2.28,white)
     }
     ctx.restore()
   }
@@ -192,7 +263,10 @@ function pitch(root,mobile){
       ctx.restore()
     }
   }
-  scriptA(ctx,0,.2,6.67,red)
+  for(const s of [-1,1]){
+    ctx.fillStyle=red;ctx.beginPath();ctx.arc(s*5.45,0,.41,0,2*PI);ctx.fill()
+  }
+  scriptA(ctx,0,.16,6.11,red)
   ctx.restore()
   const grass=new T.MeshBasicMaterial({map})
   grass.onBeforeCompile=shader=>{
@@ -209,15 +283,20 @@ function pitch(root,mobile){
       }
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
-      vec2 p=(vMapUv-.5)*vec2(72.,-144.);
+      vec2 p=(vMapUv-.5)*vec2(90.,-180.);
       float dist=distance(cameraPosition,vec3(p.x,0.,p.y));
-      float grain=sod(p*vec2(133.,76.));
-      float tufts=sod(p*vec2(28.,19.));
+      vec2 local=p+vec2(.021*sod(p*4.6),.033*sod(p*2.7));
+      float grain=sod(local*vec2(148.,59.));
+      float tufts=sod(local*vec2(26.,24.));
       float clumps=sod(p*vec2(8.,6.));
       float irregularity=(grain-.5)*(1.-smoothstep(3.,14.,dist))+
         (tufts-.5)*.68*(1.-smoothstep(10.,35.,dist))+.25*(clumps-.5);
-      float light=.80+.23*sod(p*.34)+.095*sod(p*.08);
-      light*=1.-.51*smoothstep(25.,35.,abs(p.x));
+      float mow=.016*sin(p.y*1.37+sod(p*.81)*.3);
+      float wear=smoothstep(.67,.87,sod(p*vec2(1.96,2.03)))*sod(p*16.);
+      float light=.77+.23*sod(p*.34)+.12*sod(p*.08)+mow;
+      light*=1.-.32*wear;
+      light+=.047*pow(max(0.,sin(p.y*.084+p.x*.15)),2.);
+      light*=1.-.51*smoothstep(27.,42.,abs(p.x));
       light*=1.-.55*smoothstep(54.,65.,abs(p.y));
       vec2 q=vec2(p.x,abs(p.y)-56.7);
       light*=1.-.67*(1.-smoothstep(.2,.81,length(q)));
@@ -228,16 +307,71 @@ function pitch(root,mobile){
       }
       diffuseColor.rgb*=light*max(.14,1.+irregularity);
       diffuseColor.rgb+=vec3(.002,.004,.002)*grain;
+      diffuseColor.rgb+=vec3(.053,.012,.002)*wear;
+      float sidelineWorn=smoothstep(26.,30.,abs(p.x))*(1.-smoothstep(24.,28.,abs(p.y)));
+      diffuseColor.rgb*=1.-sidelineWorn*.16;
     `)
   }
-  const grassPlane=new T.PlaneGeometry(72,130).rotateX(-PI/2)
+  const grassPlane=new T.PlaneGeometry(90,130).rotateX(-PI/2)
   const uv=grassPlane.attributes.uv
-  for(let i=0;i<uv.count;i++)uv.setY(i,.5+(uv.getY(i)-.5)*130/144)
+  for(let i=0;i<uv.count;i++)uv.setY(i,.5+(uv.getY(i)-.5)*130/180)
   const field=new T.Mesh(grassPlane,grass)
   field.name='Saban Field • collegiate markings'
   root.add(field)
+  if(!mobile)grassFringe(root,map)
 }
 
+
+// Small, crossed foreground grass blades. Each root is snapped to a
+// world grid so turning or walking leaves the blades fixed on the pitch.
+// The same painted surface is sampled again at each blade's exact root.
+function grassFringe(root,map){
+  const blade=new T.InstancedBufferGeometry()
+  const rnd=[]
+  for(let i=0;i<186*186;i++){
+    rnd.push(i%186,floor(i/186))
+  }
+  blade.setAttribute('position',new T.Float32BufferAttribute([
+    -.006,0,0,.006,0,0,.005,.034,.012, 0,0,-.005,0,0,.005,-.006,.029,.002
+  ],3))
+  blade.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(rnd),2))
+  blade.instanceCount=rnd.length/2
+  const grass=new T.Mesh(blade,new T.ShaderMaterial({
+    side:T.DoubleSide,uniforms:{paint:{value:map}},
+    vertexShader:`
+      attribute vec2 cell;
+      varying vec2 coord;
+      varying float shade;
+      float hash(vec2 p){
+        vec3 a=fract(p.xyx*vec3(.0973,.1031,.1099));
+        a+=dot(a,a.yzx+33.33);
+        return fract((a.x+a.y)*a.z);
+      }
+      void main(){
+        vec2 patchID=cell+floor(cameraPosition.xz/.036)-93.;
+        vec2 jitter=vec2(hash(patchID),hash(patchID.yx+5.));
+        vec2 rootXZ=(patchID+jitter)*.036;
+        float falloff=1.-smoothstep(1.62,3.25,distance(rootXZ,cameraPosition.xz));
+        vec3 p=position*(.68+.65*jitter.x)*falloff;
+        p+=vec3(rootXZ.x,0.,rootXZ.y);
+        coord=vec2(.5)+rootXZ/vec2(90.,-180.);
+        shade=(.43+.5*jitter.y+.8*position.y/.034)*
+          (1.-.48*smoothstep(54.,65.,abs(rootXZ.y)));
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        if(abs(rootXZ.y)>64.85)gl_Position=vec4(2.,2.,2.,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D paint;
+      varying vec2 coord;
+      varying float shade;
+      void main(){
+        gl_FragColor=vec4(texture2D(paint,coord).rgb*shade,1.);
+      }`
+  }))
+  grass.frustumCulled=false
+  grass.name='Saban Field • near grass'
+  root.add(grass)
+}
 
 function suiteWindows(rand){
   const [ctx,map]=surface(1024,128)
@@ -280,137 +414,153 @@ function ribbon(label){
 }
 
 function buildBowl(root,stone,light,rand,mobile){
-  const windows=batch(root,'Three tiers of suites',suiteWindows(rand))
+  const windows=batch(root,'Skyboxes and press windows',suiteWindows(rand))
   const boards=batch(root,'Ribbon display • Roll Tide',ribbon('ROLL TIDE'))
-  const belt=batch(root,'Saban Field wall padding',ribbon('ALABAMA'))
-  const points=r=>{
-    const all=[]
-    sectors(r,(x,z,u,v,part,sx,sz)=>all.push({x,z,u,v,part,sx,sz}))
-    return all
-  }
-  const ring=(r,y,h,color,layer=stone,wrap=0,skip=()=>false)=>{
-    sectors(r,(x,z,u,v,part,sx,sz)=>{
-      if(skip(part,sz))return
-      const length=wrap?hypot(x-u,z-v)/wrap:1
-      const start=sx*sz>0?0:length
-      layer.wall(x,z,u,v,y,h,color,start,length-start)
-    })
-  }
-  // Lower wall stops short at the north tunnel mouth. No invisible end cap.
-  for(const [r,y,h,c,m,w] of [
-    [25,0,1.88,0x741329,stone,0],[24.92,.08,1.34,0xcca69b,belt,42],
-    [24.94,1.46,.33,0xc1b1a2,stone,0],[24.93,1.76,.095,0x393639,stone,0]
-  ]){
-    ring(r,y,h,c,m,w,(part,sz)=>part===10&&sz>0)
-    for(const s of [-1,1])m.wall(s*10,40+r,s*3.2,40+r,y,h,c,s>0?0:.19,s>0?.19:0)
-  }
-  tiers.forEach(({base,h,d,rise,count},tier)=>{
-    let before=points(base)
-    for(let row=0;row<count;row++){
-      const after=points(base+d*(row+1)),y=h+row*rise
-      const cut=tier===0&&row<11
-      for(let k=0;k<before.length;k++){
-        const {x,z,part,sz,sx}=before[k]
-        const {x:X,z:Z}=after[k]
-        let {u,v}=before[k],{u:U,v:V}=after[k]
-        if(cut&&part===10&&sz>0)u=U=sx*3.8
-        if(isBoard(tier,part))continue
-        const shade=row%4===0?0x918782:0x766e67
-        const step=row%3===0?0x534746:0x423c3b
-        stone.quad([x,y,z],[u,y,v],[U,y,V],[X,y,Z],shade)
-        stone.wall(X,Z,U,V,y,rise,step)
-        const l=.54/hypot(x-u,z-v),L=.54/hypot(X-U,Z-V)
-        const a=x+(u-x)*l,b=z+(v-z)*l,A=X+(U-X)*L,B=Z+(V-Z)*L
-        const m=x+(X-x)*.45,n=z+(Z-z)*.45
-        const M=a+(A-a)*.45,N=b+(B-b)*.45
-        const color=0xc3b9ac
-        stone.quad([m,y+rise*.5,n],[M,y+rise*.5,N],[A,y+rise*.5,B],[X,y+rise*.5,Z],color)
-        if(row%4===0&&!mobile){
-          stone.block(x,y+.39,z,.052,.78,.052,0x323135)
-        }
-        const exit=((tier===0&&row===18)||(tier===2&&row===0))&&part%2===1
-        if(exit){
-          const ht=tier===0?2.86:2.56
-          const c=x+(u-x)*l*4.55,e=z+(v-z)*l*4.55
-          stone.wall(x,z,c,e,y,ht,0x17151b)
-          stone.wall(x,z,c,e,y+ht,.32,0x857e77)
-          light.wall(x,z,c,e,y+ht+.14,.055,[1.5,.89,.51])
-        }
-      }
-      before=after
-    }
-  })
-  // Deep, stepped overhangs and the black aluminum reveals between suites.
-  ring(63,21.0,12.4,0x28262a)
-  for(const [r,y] of [[62.79,21.7],[62.97,27.42],[62.97,30.27]]){
-    ring(r,y,2.31,[1.35,1.25,1.22],windows,30.3)
-    ring(r-.1,y-.25,.27,0x9e978e)
-    ring(r-.12,y+2.2,.12,0x242833)
-    sectors(r-.2,(x,z,u,v)=>{
-      const length=hypot(x-u,z-v)
-      for(let k=0;k<length;k+=5.08){
-        const a=k/length,X=x+(u-x)*a,Z=z+(v-z)*a
-        stone.block(X,y+1.16,Z,.35,2.72,.35,0x433c39)
-        if(rand()>.41)light.block(X,y+1.9,Z,.16,.09,.16,[3,2.6,1.83])
-      }
-    })
-  }
-  for(const [r,y,thick] of [[58,24.1,.66],[59.8,32.3,.95],[82.45,49.2,.57]]){
-    const upper=y>30
-    const back=points(r+(y>45?.5:5.51))
-    let k=0
-    sectors(r,(x,z,u,v,part)=>{
-      const {x:X,z:Z,u:U,v:V}=back[k++]
-      if(upper&&isBoard(2,part))return
-      stone.quad([x,y,z],[u,y,v],[U,y,V],[X,y,Z],0x363438)
-      stone.wall(x,z,u,v,y,thick,0xc2b6a6)
-      stone.wall(x,z,u,v,y-.14,.14,0x443f42)
-      stone.wall(x,z,u,v,y+thick,.5,0x696464)
-    })
-  }
-  ring(57.87,23.5,1.12,[2.1,1.44,1.42],boards,49)
-  ring(59.67,31.89,1.13,[1.7,1.21,1.18],boards,53,part=>isBoard(2,part))
-  ring(82.39,49.77,1.09,0xada49d,stone,0,p=>isBoard(2,p))
-  ring(82.44,50.85,.114,0x211e22,stone,0,p=>isBoard(2,p))
-  // Stadium lights on trussed steel fascias directly above the last rows.
+  const belt=batch(root,'West and east field walls',ribbon('ALABAMA'))
   const lamps=[]
-  sectors(82.7,(x,z,u,v,part,sx,sz)=>{
-    if(isBoard(2,part))return
-    const yaw=atan2(-sx*abs(v-z),-sz*abs(u-x))
-    const length=hypot(u-x,v-z)
-    const w=length*.5,dx=(u-x)/length,dz=(v-z)/length
-    const px=(x+u)*.5,pz=(z+v)*.5
-    const alongSide=part<=4
-    if(alongSide) {
-      const r=points(87.6).find(p=>p.sx===sx&&p.sz===sz&&p.part===part)
-      stone.quad([x,52.69,z],[u,52.69,v],[r.u,53.98,r.v],[r.x,53.98,r.z],0x3e3c3b)
-      stone.wall(r.x,r.z,r.u,r.v,49.61,4.37,0x767174)
+  // Facades take a run of two points. UV winding is always toward the field.
+  const face=(m,[[x,z],[u,v]],y,h,c,w=0)=>{
+    const d=w?hypot(x-u,z-v)/w:1
+    const start=(u-x)*z>(v-z)*x?d:0
+    m.wall(x,z,u,v,y,h,c,start,d-start)
+  }
+  const ledge=([[x,z],[u,v]],[[X,Z],[U,V]],a,b,c)=>stone.quad(
+    [x,a,z],[u,a,v],[U,b,V],[X,b,Z],c)
+  const rod=(a,b,width,c)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
+    const s=width*.5/hypot(dx,dz),nx=dz*s,nz=-dx*s
+    stone.quad([a[0]-nx,a[1],a[2]-nz],[b[0]-nx,b[1],b[2]-nz],
+      [b[0]+nx,b[1],b[2]+nz],[a[0]+nx,a[1],a[2]+nz],c)
+    if(abs(dy)>0)stone.quad([a[0],a[1],a[2]],[b[0],b[1],b[2]],
+      [b[0],b[1]+width,b[2]],[a[0],a[1]+width,a[2]],c)
+  }
+  // Vertical concrete risers with aisle ramps and black section entry portals.
+  for(const {sx,sz,idx,tier,line,rows,y,exit,side} of sectorDefs){
+    const front=line(0),rear=line(rows)
+    if(tier===0&&idx<7){
+      face(stone,front,0,1.72,0xa4927e)
+      face(belt,line(-.09),.05,1.29,[.52,.44,.45],39)
+      face(stone,line(-.05),1.42,.25,0xc0afa0)
     }
-    for(let i=-w;i<w-.1;i+=2.43){
-      stone.block(px+dx*i,51.52,pz+dz*i,.15,2.91,.15,0x5c5653)
+    for(let i=0;i<rows;i++){
+      const a=line(i),b=line(i+1),base=y(i),top=y(i+1)
+      const [[x,z],[u,v]]=a,[[X,Z],[U,V]]=b
+      ledge(a,b,base,base,i%3?0x928983:0xa39993)
+      face(stone,b,base,top-base,i%8?0x675852:0x6e6360)
+      const k=.64/hypot(u-x,v-z),K=.64/hypot(U-X,V-Z)
+      ledge([[x,z],lerpPoint(a[0],a[1],k)],[[X,Z],lerpPoint(b[0],b[1],K)],
+        base+.045,top+.045,0xd8cec4)
+      if(!mobile&&i%3===0&&i+3<=rows){
+        const [p,q]=line(i+3)[0]
+        stone.block(x,base+.51,z,.067,1.02,.067,0x4d4a4a)
+        rod([x,base+1,z],[p,y(i+3)+1,q],.055,0x515052)
+      }
+      if(i===exit){
+        const h=tier===0?2.28:2.46
+        const door=[[x,z],lerpPoint(a[0],a[1],4.28*k)]
+        face(stone,door,base,h,0x15161b)
+        face(stone,door,base+h,.39,0xbcb8ad)
+        face(light,door,base+h+.41,.055,[1.85,1.57,1.13])
+        for(const p of door)stone.block(p[0],base+h*.5,p[1],.18,h+.38,.18,0x9f9892)
+      }
     }
-    stone.block(px,52.85,pz,length,.2,.25,0x625d59,yaw)
-    if(!alongSide&&part!==10&&part!==9)return
-    const sets=alongSide?2:1
-    for(let j=0;j<sets;j++){
-      const offset=sets===1?0:(j-.5)*length*.64
-      const X=px+offset*dx,Z=pz+offset*dz
-      stone.block(X,53.01,Z,3.68,1.88,1.02,0x34373a,yaw)
-      const bx=X+sin(yaw)*.61,bz=Z+cos(yaw)*.61
-      for(let i=-2;i<=2;i++)for(const a of [-.38,.38])
-        light.wall(bx+dx*(i*.7-.283),bz+dz*(i*.7-.283),bx+dx*(i*.7+.283),bz+dz*(i*.7+.283),
-          52.73+a,.53,[10.2,10.46,10.9])
-      lamps.push(bx,53.02,bz)
+    if(tier===0){
+      // Glazed club levels. West has Founders and Ivory suites, while the
+      // east has a separate projecting press block and darker mullions.
+      const windowLevel=(row,bottom,h,brightness)=>{
+        const faceLine=line(row)
+        face(windows,faceLine,bottom,h,brightness,28)
+        face(stone,line(row-.14),bottom+h,.24,0xc4bdb8)
+        for(let k=0;k<4;k++){
+          const [a,b]=lerpPoint(...faceLine,k/4)
+          stone.block(a,bottom+h/2,b,.22,h+.1,.22,0x484648)
+        }
+      }
+      face(stone,line(rows+.46),17.8,11.44,0x27262c)
+      windowLevel(rows-.65,17.94,2.49,[1.27,1.21,1.14])
+      windowLevel(rows-.65,20.67,2.36,[1.26,1.24,1.18])
+      windowLevel(rows-.81,23.26,2.36,[1.51,1.29,1.08])
+      windowLevel(rows-.81,25.87,2.74,[1.38,1.23,1.14])
+    }else{
+      const h=y(0)
+      ledge(line(-.3),line(tier===1?13:12),h-1.1,h-1.1,0x2a292a)
+      face(stone,front,h-1.24,1.99,0x9c9994)
+      face(stone,line(-.08),h+.73,.16,0xc6bcae)
+      if(tier===1||side)face(boards,line(-.14),h-1.24,1.04,[1.77,1.17,1.19],43)
+      if(tier===2){
+        const t=y(rows)
+        face(stone,rear,t-.06,1.07,0xaba49a)
+        face(stone,line(rows-.07),t+1.06,.19,0x656468)
+        const [[x,z],[u,v]]=rear
+        for(let j=0;j<=4;j++)stone.block(mix(x,u,j/4),t+1.52,mix(z,v,j/4),.071,1.02,.071,0x5e5e63)
+        face(stone,rear,t+1.93,.066,0x43464a)
+        if(idx>=(side?5:3)){
+          // Tiered returns at the open corners. Their exposed concrete
+          // undersides trace the rake rather than bridging the air gaps.
+          const [a,b]=front[1],[c,d]=rear[1]
+          stone.quad([a,h-1.1,b],[c,t-1.25,d],[c,t+.81,d],[a,h+.81,b],0xaaa49e)
+          rod([a,h+.82,b],[c,t+.82,d],.15,0xd2c9bd)
+        }
+      }
     }
-  })
-  windows.finish()
-  boards.finish();belt.finish()
+  }
+  function lampsAt(x,y,z,yaw,count){
+    const dx=cos(yaw),dz=-sin(yaw),f=sin(yaw),r=cos(yaw)
+    const w=count*.65
+    stone.block(x,y,z,w+.44,1.97,1.11,0x2c3032,yaw)
+    const px=x+f*.61,pz=z+r*.61
+    for(let i=0;i<count;i++)for(const h of [-.39,.39]){
+      const m=(i-(count-1)/2)*.65
+      light.wall(px+dx*(m-.27),pz+dz*(m-.27),px+dx*(m+.27),pz+dz*(m+.27),
+        y+h-.242,.49,[13.2,13.4,14.8])
+    }
+    lamps.push(px+f*.3,y,pz+r*.3)
+  }
+  for(const sx of signs){
+    const isPress=sx===east
+    const top=isPress?50.52:49.43
+    const forward=sx*(isPress?86.8:85.7)
+    const rear=sx*105.3
+    const yaw=-sx*PI/2
+    // The long cantilevered side roofs cover stadium rows 15/16 and up.
+    // The end-zone bleachers remain fully open above the corner boards.
+    const n=isPress?16:15
+    const span=isPress?119:116
+    for(let i=0;i<n;i++){
+      const a=(i/n-.5)*span,b=a+span/n
+      const c=(a+b)/2
+      const h=top-.68*(abs(c)/span)**2
+      stone.block((forward+rear)*.5,h,c,abs(forward-rear),.47,b-a+.065,0x888889)
+      stone.block(forward,h-.42,c,.67,1.4,b-a+.085,0xd2d1cc)
+      stone.block(forward+.13*sx,h-1.44,c,.69,.42,b-a+.08,0x585a5b)
+      stone.block(rear,45.92,c,1.02,7.21,b-a+.1,0x43474c)
+      stone.block((rear+forward)*.5,h-.61,a,abs(rear-forward),1.58,.51,0xaca99e)
+      stone.block(rear-1.6*sx,45.6,a,1.08,7.86,.81,0x6d6e72)
+      rod([rear-2*sx,h-4.3,a],[forward,h-.5,a],.34,0x817f7e)
+      lampsAt(forward-.84*sx,h-.72,c,yaw,i%3===0?9:5)
+      if(i%3===0){
+        stone.block(forward,h-2.63,c,.82,1.96,1.32,0x26262b)
+        for(let k=0;k<4;k++)stone.block(forward-.4*sx,h-2.06-.38*k,c,.07,.029,1.22,0x5b5b5c)
+      }
+    }
+    if(isPress){
+      // Northeast press level is set into the open edge of the east deck.
+      stone.block(-81.1,30.94,61.96,4.26,6.26,33,0x38383f,.34)
+      for(let k=0;k<2;k++)windows.wall(-83.92,45.99,-73.67,76.35,28.95+2.34*k,2.01,[1.73,1.91,2.21],0,1.54)
+    }
+  }
+  for(const sz of signs){
+    const y=sz===north?49.24:51.15
+    for(let i=-4;i<=4;i++){
+      const x=i*9.63,z=sz*((sz>0?126.8:129.1)-i*i*.153)
+      stone.block(x,y-.64,z,.33,3.49,.34,0x838485)
+      stone.block(x,y+1.24,z,9.67,.23,.45,0xb3aea8)
+      if(i%2===0)lampsAt(x,y+1.29,z-.52*sz,sz===north?PI:0,6)
+    }
+  }
+  windows.finish();boards.finish();belt.finish()
   return lamps
 }
-
-
-// Four corner LED boards. Each display is 67 × 30 feet. Video stills come
-// from David's football portfolio, packed two wide in one dynamic atlas.
 function cornerDisplays(root,stone,invalidate){
   const [ctx,map]=surface(2048,512)
   const screens=batch(root,'Corner videoboards',map)
@@ -440,35 +590,27 @@ function cornerDisplays(root,stone,invalidate){
     pending.clear()
   })
   for(const sx of [-1,1])for(const sz of [-1,1]){
-    const x=sx*50,z=sz*80,y=28.15
-    const yaw=atan2(-sx,-sz),f=sin(yaw),r=cos(yaw)
+    const x=sx*57.35,z=sz*76.04,y=23.22
+    const yaw=atan2(-sx*.73,-sz*.684),f=sin(yaw),r=cos(yaw)
     // The upper decks terminate either side of each board. Stepped
     // masonry piers and glazed return walls leave the corners open to sky.
-    stone.block(x-2.7*f,28.3,z-2.7*r,31.2,13.6,2.65,0x26232b,yaw)
-    stone.block(x-2.7*f,35.25,z-2.7*r,31.2,.38,2.72,0xa89d96,yaw)
+    stone.block(x-2.7*f,y-.22,z-2.7*r,30.4,11.64,2.65,0x272730,yaw)
+    stone.block(x-2.7*f,y+5.61,z-2.7*r,30.83,.53,2.72,0xa39a93,yaw)
     for(const sign of [-1,1]){
-      const side=sign*13.11
+      const side=sign*12.68
       const X=x+r*side-f*1.73,Z=z-f*side-r*1.73
-      stone.block(X,29.2,Z,4.1,15.6,2.8,0x764837,yaw)
-      stone.block(X,37.18,Z,4.37,.46,3,0xc2b59f,yaw)
-      for(let i=0;i<3;i++){
-        stone.block(X+f*1.39,25.1+i*3.27,Z+r*1.39,2.74,2.23,.18,0x28262a,yaw)
-        stone.block(X+f*1.44,26.45+i*3.27,Z+r*1.44,3.41,.28,.27,0xa99a83,yaw)
-      }
-      stone.block(X,39.6,Z,.09,4.6,.09,0xf1dfc7)
-      stone.block(X+r*1.17,41.2,Z-f*1.17,2.35,1.19,.055,0xb91834,yaw)
-      for(let i=0;i<4;i++){
-        const u=sign*(16.1+i*1.97)
-        const a=x+r*u-f*(5+i*6),b=z-f*u-r*(5+i*6)
-        stone.block(a,31.3+2.1*i,b,1.41,10+i*3.51,6.8,0x504340,yaw)
-        stone.block(a,36.38+3.85*i,b,1.75,.33,6.92,0xb2a49a,yaw)
-      }
+      stone.block(X,y,Z,4.28,12.29,2.6,0x35343a,yaw)
+      for(let i=0;i<8;i++)
+        stone.block(X+f*1.28,y-4.88+i*1.39,Z+r*1.28,3.9,.27,.1,0x15151a,yaw)
+      const ax=X-8*f,az=Z-8*r
+      stone.block(ax,29.1,az,1.28,9.72,1.29,0x847d76,yaw)
+      stone.block(ax,34.1,az,1.49,.31,1.57,0xc8b9a5,yaw)
     }
     stone.block(x-.68*f,y,z-.68*r,21.32,10.91,1.3,0x17171d,yaw)
     stone.block(x-.68*f,y+5.58,z-.68*r,21.88,.22,1.8,0x828388,yaw)
     for(let i=0;i<5;i++){
       const offset=(i-2)*4.58
-      stone.block(x+r*offset-f*1.8,26.6,z-f*offset-r*1.8,.67,11.9,1.45,0x494448,yaw)
+      stone.block(x+r*offset-f*1.8,22.89,z-f*offset-r*1.8,.67,11.9,1.45,0x494448,yaw)
     }
     const col=sx*sz===1?0:.5
     screens.wall(x-10.21*r,z+10.21*f,x+10.21*r,z-10.21*f,y-5.09,10.18,[1.57,1.61,1.7],col,col+.5)
@@ -514,18 +656,91 @@ function goalposts(root,stone){
   }
 }
 
+// The north runout is centred on the uprights. Masonry piers and low
+// ramp walls open onto the field. The south wall has continuous suites.
+function fieldLevel(root,stone,lights){
+  const [ctx,map]=surface(1024,512)
+  let seed=278
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  ctx.fillStyle='#896b61';ctx.fillRect(0,0,1024,512)
+  for(let row=0;row<32;row++)for(let i=-1;i<=22;i++){
+    const x=(i+(row%2)*.5)*48,y=row*16
+    const shade=.73+.47*rand()
+    ctx.fillStyle='rgb('+floor(115*shade)+','+floor(60*shade)+','+floor(45*shade)+')'
+    ctx.fillRect(x,y,46.5,14.42)
+    ctx.fillStyle='rgba(39,28,22,.34)'
+    ctx.fillRect(x,y,46.5,1.55)
+    for(let n=0;n<11;n++)ctx.fillRect(x+rand()*44,y+rand()*12,rand()*7,1)
+  }
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  const brick=batch(root,'Brick ramps and field suites',map,true)
+  const [lcd,display]=surface(2048,512)
+  const led=batch(root,'Field-level LED and game clocks',display)
+  lcd.fillStyle='#98072d';lcd.fillRect(0,0,2048,512)
+  lcd.fillStyle='#07080b';lcd.fillRect(0,0,2048,250)
+  lettering(lcd,'BAMA',512,124,816,176,'#ff2947')
+  type(lcd,'25',1528,129,382,196,'#ffcc48','monospace')
+  type(lcd,'BRYANT–DENNY STADIUM',512,379,908,78)
+  type(lcd,'SABAN FIELD',1536,379,892,112)
+  const move=(sx,sz,t)=>[sx*t,sz*(t<13?65-t*.049:64.363-(t-13)*.2469)]
+  const between=(layer,sx,sz,i,j,y,h,color,offset=0,u=0,v=1,low=0,high=1)=>{
+    const [x,z]=move(sx,sz,i),[a,b]=move(sx,sz,j)
+    const forward=sx*sz<0
+    layer.wall(x,z-offset*sz,a,b-offset*sz,y,h,color,forward?u:v,forward?v:u,low,high)
+  }
+  for(const sz of signs)for(const sx of signs){
+    for(const [i,j] of [[sz===north?3.2:0,13],[13,25]]){
+      between(brick,sx,sz,i,j,0,5.9,0xffffff,0,0,(j-i)/4.28,0,2.48)
+      between(stone,sx,sz,i,j,5.7,.19,0xd8cec0,.07)
+      between(stone,sx,sz,i,j,5.43,.27,0x3b3739,.04)
+      between(stone,sx,sz,i,j,1.38,.17,0xbfaa90,.09)
+      between(stone,sx,sz,i,j,3.86,.14,0xaea093,.11)
+      between(stone,sx,sz,i,j,1.6,2.24,0x232937,.03)
+      for(let k=0;k<4;k++){
+        const a=mix(i,j,k/4),b=mix(i,j,(k+1)/4)
+        between(stone,sx,sz,a+.13,b-.13,1.86,1.87,k%2===0?0x45505c:0x353841,.056)
+        between(lights,sx,sz,a+.38,b-.38,3.45,.043,[.82,.58,.29],.076)
+        const [x,z]=move(sx,sz,a)
+        stone.block(x,2.77,z-.08*sz,.25,2.91,.26,0x372f31)
+      }
+      between(stone,sx,sz,i,j,4.09,1.22,0x181821,.048)
+      between(led,sx,sz,i+.22,j-.22,4.16,1.02,[1.31,1.17,1.14],.11,
+        i===13?0:.5,i===13?.5:1,.015,.47)
+      between(stone,sx,sz,i,j,6.77,.042,0x404044,.015)
+      for(let x=i;x<j;x+=1.3){
+        const [u,v]=move(sx,sz,x)
+        stone.block(u,6.28,v,.055,1.02,.055,0x555455)
+      }
+    }
+    // Thick brick wing walls cover the change of rake at the field boxes.
+    brick.wall(sx*25,sz*61.4,sx*31.6,sz*68.04,1.63,4.28,0xffffff,0,2.3,0,1.83)
+    const signZ=sz*61.03
+    stone.block(25.95*sx,4.06,signZ,2.72,2.68,.46,0x161620,-sx*sz*.27)
+    between(led,sx,sz,24.95,26.97,3.19,1.84,[2.1,1.68,1.18],.49,.613,.89,.505,.99)
+    if(sz===north){
+      const x=sx*3.2
+      // Taper the short ramps outward at the carpet edge.
+      brick.quad([x,0,65.02],[sx*5.1,0,62.06],[sx*5.1,1.14,62.06],[x,3.22,65.02],
+        0xffffff,0,1,0,1)
+      const a=[x,3.22,65.02],b=[sx*5.1,1.14,62.06]
+      stone.quad(a,b,[sx*5.45,1.14,62.06],[sx*3.55,3.22,65.02],0xd2b49e)
+      stone.quad([sx*5.45,0,62.06],[sx*3.55,0,65.02],[sx*3.55,3.22,65.02],[sx*5.45,1.14,62.06],0x70372c)
+      stone.block(sx*5.26,.56,62.07,.35,1.12,.13,0x744136)
+      stone.block(sx*3.54,2.81,64.85,.73,5.65,.65,0x682c2a)
+      brick.wall(sx*3.19,64.511,sx*3.86,64.511,0,5.64,0xffffff,0,.16,0,2.48)
+      stone.block(sx*3.54,5.62,64.79,.85,.25,.76,0xb8ab98)
+      lights.block(sx*3.22,2.32,64.51,.027,4.32,.046,[2.55,.08,.072])
+    }
+  }
+  stone.block(0,5.19,65.21,7.96,1.38,1.16,0x191922)
+  led.wall(3.31,64.57,-3.31,64.57,4.53,1.3,[1.88,.87,.82],.003,.498,.515,.999)
+  stone.block(0,5.91,67.1,8.38,.21,4.81,0xd0c2b0)
+  lights.block(0,4.51,64.6,6.42,.027,.061,[2.1,1.63,1.18])
+  led.finish();brick.finish()
+}
 function sideline(root,stone,lights){
-  const [ctx,map]=surface(1024,128)
-  ctx.fillStyle='#7b0a23';ctx.fillRect(0,0,1024,128)
-  type(ctx,'CRIMSON TIDE',512,67,712,72)
-  scriptA(ctx,79,65,76,'#fff');scriptA(ctx,945,65,76,'#fff')
-  const plaques=batch(root,'Field tunnel signage',map)
-  plaques.wall(4.1,64.681,-4.1,64.681,4.56,1.06,[1.67,1.56,1.52])
-  plaques.wall(-6, -64.8,6,-64.8,1.82,1.6,[1.39,1.29,1.25])
+  fieldLevel(root,stone,lights)
   for(const s of [-1,1]){
-    stone.block(s*3.55,2.8,64.95,.7,5.6,.48,0x78112c)
-    stone.block(s*3.92,2.94,65,.15,5.89,.56,0xbab0a4)
-    lights.block(s*3.22,2.33,64.7,.018,4.42,.09,[2.2,.12,.11])
     for(let k=0;k<7;k++){
       const z=(k-3)*8
       stone.block(32*s,.29,z,.61,.095,6,0xbac1c5)
@@ -540,12 +755,7 @@ function sideline(root,stone,lights){
       }
     }
   }
-  stone.block(0,5.13,65.72,8.22,1.24,2.02,0x32191c)
-  stone.block(0,5.71,70,7.58,.24,9.8,0x414046)
-  lights.block(0,4.52,64.71,6.4,.036,.061,[2.1,1.63,1.18])
-  plaques.finish()
 }
-
 function glare(root,positions){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))

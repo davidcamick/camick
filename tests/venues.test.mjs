@@ -16,28 +16,35 @@ test('interactions require looking directly at an object at arm’s reach',()=>{
   assert.equal(nearby(0,pose(-2,9.65,Math.PI)),5)
   assert.equal(nearby(0,pose(6.94,6.9,facingRight)),3)
   assert.equal(nearby(1,pose(4.81,96.9,facingRight)),1)
-  assert.equal(nearby(1,pose(5.75,81.43)),1)
+  assert.equal(nearby(1,pose(4.55,81.43)),1)
   assert.equal(nearby(1,pose(-23.51,44,-facingRight)),1)
-  assert.equal(nearby(2,pose(1,19.5,facingRight)),2)
-  assert.equal(nearby(2,pose(1,23.2,facingRight)),-1)
+  assert.equal(nearby(2,pose(30.4,-12.4,facingRight)),2)
+  assert.equal(nearby(2,pose(30.4,-10.2,facingRight)),-1)
 })
 test('cross each real doorway in both directions and stop against solid walls',()=>{
   for(const zone of [1,2]){
-    const z=gateZ(zone), exit=zone===1?134.66:29.63
+    const z=gateZ(zone), exit=zone===1?217.24:-7.21
     assert.equal(nearby(0,pose(6.76,z,facingRight)),zone+10)
     assert.equal(crossing(0,pose(7.65,z)),zone+10)
     assert.equal(crossing(0,pose(7.65,z+2.3)),-1)
-    assert.equal(crossing(zone,pose(0,exit)),10)
+    assert.equal(crossing(zone,pose(zone===1?0:29.9,exit)),10)
     const walker=shot(zone,0)
     advance(zone,walker,100,0)
-    assert.ok(walker.x<(zone===1?4.03:2))
+    assert.ok(walker.x<(zone===1?4.03:31.7))
   }
   const runner=pose(0,60)
   advance(1,runner,0,-25)
   assert.ok(runner.z>57.38)
-  const guest=pose(0,7)
-  advance(2,guest,0,-13)
-  assert.ok(guest.z>=3.47)
+  const guest=pose(0,-14.3)
+  advance(2,guest,0,13)
+  assert.ok(guest.z< -13.64)
+  for(const sign of [-1,1]){
+    const line=pose(0,87)
+    advance(1,line,sign*31,0)
+    assert.ok(Math.abs(line.x)>18.4&&Math.abs(line.x)<=18.56)
+    advance(1,line,0,8)
+    assert.ok(line.z<=92.68)
+  }
 })
 test('walkable director tracks clear each door, booth and goalpost, including between keys',()=>{
   for(const zone of [1,2]){

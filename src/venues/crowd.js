@@ -322,7 +322,7 @@ function audience(club,mobile){
     }
     store(row)
     if(phone)store(phones)
-    row.shirts.push(...choose(club?dance:game))
+    row.shirts.push(...(!club&&x< -25&&x> -34&&z>53&&z<71&&y<9?game[10]:choose(club?dance:game)))
     row.faces.push(...choose(faces))
     row.hair.push(...choose(cuts))
     row.bounds.expandByPoint(low.set(x-.75,y-.1,z-.95))
