@@ -184,9 +184,12 @@ function dolly(path) {
   return points
 }
 
-export function plan(pose, index, portrait = false) {
-  const start = {...pose}, end = makePose(index, portrait)
-  const path = dolly(route(start, end))
+export function plan(pose, index, portrait = false, doorway = null) {
+  const start = {...pose}, end = doorway || makePose(index, portrait)
+  // Get square to the entrance while the whole illuminated frame is still
+  // visible. Round this corner in the same pass as the rest of the route.
+  const lead = doorway && distance(start,end)>3.5 && {x:5.14,z:end.z}
+  const path = dolly(lead ? [...route(start,lead),end] : route(start,end))
   const length = path[path.length-1].at
   let turn = end.yaw - start.yaw
   turn = Math.atan2(Math.sin(turn), Math.cos(turn))
@@ -197,7 +200,9 @@ export function plan(pose, index, portrait = false) {
   }
   function sample(t, out) {
     t = max(0,min(1,t))
-    const eased = t*t*(3-2*t), at = length*eased
+    // Keep travelling as the arch fills the frame. For a studio exhibit,
+    // settle at its viewing distance instead.
+    const eased = t*t*(3-2*t), at = length*(doorway ? t*t*(2-t) : eased)
     let i = 1
     while (i < path.length-1 && path[i].at < at) i++
     const a = path[i-1], b = path[i]
@@ -206,7 +211,20 @@ export function plan(pose, index, portrait = false) {
     out.z = a.z+(b.z-a.z)*k
     out.yaw = start.yaw+turn*eased
     out.pitch = start.pitch+(end.pitch-start.pitch)*eased
+    if (doorway) {
+      // Sight along the corridor and lead the turn into the portal.
+      // On a narrow phone, facing the wall too early hides the doorway.
+      const aim = Math.atan2(out.x-8,out.z-end.z)
+      const leadAngle = Math.atan2(Math.sin(aim-out.yaw),Math.cos(aim-out.yaw))
+      if (Math.abs(turn)<2 && Math.abs(leadAngle)<Math.PI/2) {
+        const u = min(1,t*2)
+        out.yaw += leadAngle*u*u*(3-2*u)*.72*Math.cos(leadAngle)**2
+      }
+      out.pitch += .085*Math.sin(Math.PI*t)**2
+      out.roll = -.023*Math.sign(turn)*Math.sin(Math.PI*t)**2
+    }
   }
+  sample.lengthMetres = length
   sample.duration = min(3.6, .7+.165*length+.18*Math.abs(turn))
   return sample
 }

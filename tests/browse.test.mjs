@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browse, advance, crossing, endpoint, guide, isVenue, tracks } from '../src/venues/routes.mjs'
+import { browse, reverseFlight, advance, crossing, endpoint, guide, isVenue, tracks } from '../src/venues/routes.mjs'
 import { scrollDrive } from '../src/world/scrollDrive.mjs'
 import { suiteInside } from '../src/venues/suitePath.mjs'
 import { clubInside } from '../src/dimes/backPath.mjs'
@@ -10,19 +10,19 @@ const inside=[null,suiteInside,clubInside,museumInside]
 const zone=i=>isVenue(i)?i:0
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' != '+b)
 
-test('chapter moves take under three seconds and land on the same walkable shots as replay',()=>{
-  for(const portrait of [false,true])for(let dest=0;dest<=7;dest++){
-    const from=dest===1?0:dest===2?1:dest===3?2:3
+test('chapter flights are walkable in both directions and land on the full tour views',()=>{
+  for(const portrait of [false,true])for(let dest=0;dest<=7;dest++)for(let from=0;from<=7;from++){
+    if(from===dest)continue
     const start=endpoint(from,portrait),end=endpoint(dest,portrait)
     const trip=browse(start,zone(from),dest,portrait)
-    assert.ok(trip.duration>0 && trip.duration<3)
+    assert.ok(trip.duration>0 && trip.duration<(dest===from+1?6:7.2))
     let prev
-    for(let i=0;i<=150;i++){
+    for(let i=0;i<=480;i++){
       const s={}
-      trip.sample(i*trip.duration/150,s)
+      trip.sample(i*trip.duration/480,s)
       const {pose:p}=s
-      assert.ok(s.cut>=0&&s.cut<=1&&Object.values(p).every(Number.isFinite))
-      near(s.progress,i/150)
+      assert.ok(s.cut===0&&Object.values(p).every(Number.isFinite))
+      near(s.progress,i/480)
       if(s.zone)assert.ok(inside[s.zone](p.x,p.z))
       assert.equal(crossing(s.zone,p),-1)
       if(prev?.zone===s.zone){
@@ -33,44 +33,81 @@ test('chapter moves take under three seconds and land on the same walkable shots
       }
       prev=s
     }
-    for(const key of Object.keys(end))near(prev.pose[key],end[key])
+    for(const key of Object.keys(end)){
+      if(key==='yaw')near(Math.cos(prev.pose.yaw-end.yaw),1)
+      else near(prev.pose[key],end[key])
+    }
     assert.equal(prev.zone,zone(dest))
     assert.equal(prev.cut,0)
     if(isVenue(dest))near(prev.shotTime,tracks[dest].at(-1)[0])
   }
 })
 
-test('the museum eases straight down the aisle, while replay still visits the side cases',()=>{
-  const trip=browse(endpoint(2),2,3,false)
-  assert.ok(trip.duration<1.3)
-  let first,last
-  for(let t=0;t<=trip.duration;t+=.01){
+test('scrolling flies through the studio door, the entire suite hall and the backstage bend',()=>{
+  for(const portrait of [false,true]){
+    for(let dest=1;dest<=3;dest++){
+      const trip=browse(endpoint(0,portrait),0,dest,portrait)
+      const s={}
+      trip.sample(trip.seam-.01,s)
+      assert.equal(s.zone,0)
+      assert.ok(s.pose.x>7.2)
+      near(s.pose.z,(dest-2)*6.9)
+      assert.ok(Math.abs(s.pose.yaw+Math.PI/2)<.02)
+      trip.sample(trip.seam,s)
+      assert.equal(s.zone,dest)
+      if(dest===1)assert.ok(s.pose.z>19)
+      if(dest===2)assert.ok(s.pose.x>29&&s.pose.z> -9)
+    }
+  }
+  const trip=browse(endpoint(1),1,2,false)
+  const seen=[]
+  for(let t=trip.seam;t<trip.duration;t+=.01){
     const s={}
     trip.sample(t,s)
-    if(s.zone!==3)continue
-    const {x,z,yaw}=s.pose
-    near(x,0);near(yaw,0)
-    first??=z
-    assert.ok(z<=(last??first))
-    last=z
+    const {x,z}=s.pose
+    if(x>27&&z> -12)seen.push('vestibule')
+    else if(x>19&&x<24)seen.push('production')
+    else if(x>7&&x<12)seen.push('wing')
+    else if(x<3&&x>0)seen.push('decks')
   }
-  assert.ok(first-last>1.9&&first-last<2.6)
-  const replay=guide(endpoint(3),3,3,false,true)
-  assert.ok(replay.duration>14)
+  assert.deepEqual([...new Set(seen)],['vestibule','production','wing','decks'])
 })
 
-test('a quick direction reversal unwinds the cut without restarting the outgoing venue',()=>{
-  const start=endpoint(1),away=browse(start,1,2,false)
-  const s={}
-  away.sample(.09,s)
-  assert.ok(s.cut>0&&s.cut<1)
-  const partial=s.cut,back=browse(s.pose,s.zone,1,false,partial)
-  back.sample(0,s)
-  near(s.cut,partial)
-  back.sample(back.duration,s)
-  assert.equal(s.cut,0)
-  assert.equal(s.shotTime,null)
-  assert.deepEqual(s.pose,start)
+test('the museum passes both side screens without stopping or turning to face a wall',()=>{
+  const trip=browse(endpoint(2),2,3,false)
+  assert.ok(trip.duration<3.5)
+  let first,last
+  for(let t=trip.seam;t<trip.duration;t+=.01){
+    const s={}
+    trip.sample(t,s)
+    const {x,z,yaw}=s.pose
+    assert.ok(Math.abs(x)<.1&&Math.abs(yaw)<.28)
+    first??=z
+    if(last!=null){
+      assert.ok(z<last)
+      if(z>7.5)assert.ok(last-z>.03)
+    }
+    last=z
+  }
+  assert.ok(first-last>12.5)
+  assert.ok(guide(endpoint(3),3,3,false,true).duration>14)
+})
+
+test('reversing twice retraces the same path on either side of a world change',()=>{
+  for(const [from,to] of [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]]){
+    const start=endpoint(from),away=browse(start,zone(from),to,false)
+    for(const at of [.09,.8*away.duration]){
+      const back=reverseFlight(away,at),again=reverseFlight(back,at*.63)
+      for(const [trip,time,expected] of [[back,0,at],[back,at,0],[again,0,at*.37],[again,again.duration,away.duration]]){
+        const s={},ref={}
+        trip.sample(time,s)
+        away.sample(expected,ref)
+        assert.equal(s.zone,ref.zone)
+        assert.equal(s.cut,0)
+        for(const key of Object.keys(ref.pose))near(s.pose[key],ref.pose[key])
+      }
+    }
+  }
 })
 
 test('a flick including its trailing inertia advances one chapter, even with reduced motion',()=>{

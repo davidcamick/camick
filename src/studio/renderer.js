@@ -8,6 +8,7 @@ import { social } from './social.js'
 import { room } from './room.js'
 import { horizon } from './horizon.js'
 import { lighting } from './light.js'
+import { flightLens } from './flightLens.js'
 import { optics } from './optics.js'
 
 export function createWorld(canvas,onReady,failed,invalidate){
@@ -62,6 +63,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     if(venue)disposeScene(venue.scene)
     venue=null
   }
+  const flight=flightLens(renderer,camera)
   const film=optics(renderer,camera,light,type,mobile)
   canvas.dataset.hdr=hdr?'float16':'standard'
   const lose=event=>{event.preventDefault();failed()}
@@ -90,6 +92,10 @@ export function createWorld(canvas,onReady,failed,invalidate){
     rt.setSize(Math.max(2,Math.floor(w*.49)),Math.max(2,Math.floor(h*.49)))
   }
   function frame(s,dt){
+    renderWorld(s,dt)
+    flight.draw(s)
+  }
+  function renderWorld(s,dt){
     if(zone!==s.zone){
       leaveVenue()
       zone=s.zone
@@ -139,7 +145,9 @@ export function createWorld(canvas,onReady,failed,invalidate){
     // angle to hold a route and its coverage in the same frame.
     const target=Number(zone===1&&s.followGame)
     zoom=s.reduced?target:T.MathUtils.damp(zoom,target,5.4,dt)
-    let desired=wide
+    // Use metres travelled, independent of walking gait and footfalls.
+    const rush=s.tour?.browsing&&!s.reduced?T.MathUtils.smoothstep(s.flightSpeed,0,9):0
+    let desired=wide+rush*(camera.aspect<.84?6:9)
     if(zone===1&&zoom>.001){
       const {focusX,focusY,focusZ,tdAge}=gameState(s.venueTime)
       const k=zoom*zoom*(3-2*zoom)
@@ -231,6 +239,6 @@ export function createWorld(canvas,onReady,failed,invalidate){
     previews.dispose();air.dispose();light.dispose()
     disposeScene(scene)
     leaveVenue()
-    rt.dispose();cube.dispose();film.dispose();renderer.dispose()
+    rt.dispose();cube.dispose();film.dispose();flight.dispose();renderer.dispose()
   }}
 }

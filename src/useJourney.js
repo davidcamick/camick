@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { chapters, films, instagram, indexOfFilm } from './data/catalog.mjs'
 import { address, route, clamp, max } from './world/route.mjs'
 import { isPortrait } from './studio/motion.mjs'
-import { browse, guide, endpoint, shot, gateZ, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
+import { browse, reverseFlight, guide, endpoint, shot, gateZ, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
 import { scrollDrive } from './world/scrollDrive.mjs'
 import { createSound } from './world/sound'
 
@@ -77,6 +77,12 @@ export function useJourney(canvas){
     if(!scrolling)s.drive.reset()
     followGame(false)
     if(enable&&!s.world)return
+    // A flight can still be in the studio or departing the last venue.
+    // Take over the visible room, not the chapter queued in the address bar.
+    if(enable&&s.tour&&(isVenue(s.index)?s.index:0)!==s.zone){
+      change(s.zone,'','replaceState')
+    }
+    if(s.waitingForWing){s.waitingForWing=false;setPreparing(false)}
     s.social=false;setSocial(false)
     s.returnIndex=null;s.selectedFilm=null
     stop(s);s.walking=enable;s.tour=null;s.cut=0;s.progress=0;s.invalidate=true
@@ -91,17 +97,23 @@ export function useJourney(canvas){
     else if(capture)requestLook(s,canvas.current)
   }
   function land(dest){
+    if(s.waitingForWing){s.waitingForWing=false;setPreparing(false)}
     s.tour=null;s.cut=0;s.progress=0;s.zone=isVenue(dest)?dest:0
     s.pose=endpoint(dest,portrait());s.venueTime=cuts[dest]?.at(-1)?.[1]||0
     s.invalidate=true;setTouring(false);setZone(s.zone)
   }
   function go(i,method='pushState',replay=false,instant=false,scrolling=false){
-    const fade=s.cut,dest=clamp(i)
+    const fade=s.cut,dest=clamp(i),prior=s.tour
+    const reverse=!replay&&prior?.browsing&&dest===prior.from
+    const from=reverse||(!prior&&!s.walking&&!s.social)?s.index:null
     mode(false,false,scrolling)
     if(!scrolling)s.drive.reset(dest-s.index)
-    if(instant||(s.reduced&&!replay)||!s.world)land(dest)
+    if(instant||(s.reduced&&!replay)||!s.world||(!replay&&!reverse&&s.zone&&s.zone===dest))land(dest)
     else {
-      s.tour=replay?guide(s.pose,s.zone,dest,portrait(),true):browse(s.pose,s.zone,dest,portrait(),fade)
+      if(replay)s.tour=guide(s.pose,s.zone,dest,portrait(),true)
+      else if(reverse)s.tour=reverseFlight(prior,s.elapsed)
+      else s.tour=browse(s.pose,s.zone,dest,portrait(),fade)
+      s.tour.from=from
       s.tour.full=replay
       s.shotTime=null
       s.elapsed=0;s.progress=0
@@ -233,6 +245,13 @@ export function useJourney(canvas){
       const dt=clamp((t-last)*.001,.001,.083)
       last=t
       if(s.zone&&!s.page&&(!s.reduced||s.followGame))s.venueTime+=dt
+      // Begin loading backstage during the flight. On a slow connection
+      // keep the outgoing scene live and reversible until the wing is ready.
+      let wingReady=false
+      if(s.index===2||s.zone===2){
+        try{wingReady=s.world.prepareClub()}catch(error){failure(error);return}
+      }
+      s.flightSpeed=0
       if(s.walking&&!s.page&&!s.boothOpen&&!s.loadingClub){
         s.cut=Math.max(0,s.cut-dt*2.8)
         const held=k=>Number(s.keys.has('Key'+k))
@@ -255,8 +274,17 @@ export function useJourney(canvas){
         }
         s.sound?.step(s.speed)
       }else if(s.tour&&!s.page&&!s.loadingClub&&!s.boothOpen){
-        s.elapsed+=s.drive.step(dt)
+        const prev=s.pose,zone=s.zone
+        const step=Math.min(.125,s.drive.step(dt))
+        const waiting=s.index===2&&zone!==2&&!wingReady&&s.tour.browsing&&
+          s.tour.seam!=null&&s.elapsed+step>=s.tour.seam-.20
+        if(!!s.waitingForWing!==!!waiting){
+          s.waitingForWing=!!waiting
+          setPreparing(!!waiting)
+        }
+        if(!waiting)s.elapsed+=step
         s.tour.sample(s.elapsed,s)
+        if(zone===s.zone)s.flightSpeed=Math.hypot(s.pose.x-prev.x,s.pose.z-prev.z)/dt
         if(s.zone&&s.shotTime!=null)s.venueTime=s.shotTime
         if(s.elapsed>=s.tour.duration){s.tour=null;setTouring(false)}
       }
@@ -265,10 +293,9 @@ export function useJourney(canvas){
       if(s.label!==label){s.label=label;setSpot(label)}
       try{
         if(s.index===2||s.zone===2||(!s.zone&&s.pose.x>4&&Math.abs(s.pose.z)<2.3)){
-          const ready=s.world.prepareClub()
-          if(s.zone===2&&!ready){
+          if(!wingReady)wingReady=s.world.prepareClub()
+          if(s.zone===2&&!wingReady){
             s.loadingClub=true;s.invalidate=false;setPreparing(true)
-            node.style.opacity='0'
             return
           }
         }

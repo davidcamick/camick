@@ -30,71 +30,117 @@ export function endpoint(i,portrait){
   return isVenue(i)?shot(i,Infinity):makePose(i,portrait)
 }
 
-// Scrolling uses one move per chapter. Keep the last frame and its clock
-// identical to the long replay, so walking and the close-up lens start
-// in the same spot regardless of how someone arrived.
+// The quick paths run from the first doorway to the same final view as the
+// optional full tours. Times, position, yaw, pitch, eye height and bank.
+// Keep the tangent pointing down the aisle even when a screen passes by.
 const arrivals=[null,[
-  [0, .04,11.7, .005,.04,1.55,0],
-  [.91,-.06,7.07,-.004,-.044,1.61,0],
-  [1.54,-.04,4.36,-.006,-.132,1.7,0],
-  [2.2,...suiteTrack.at(-1).slice(1)]
+  [0,-.31,19.1,-.066,.032,1.56,-.007],
+  [.52,.07,15.67,.052,.095,1.58,.008],
+  [1.05,.23,11.65,.049,.103,1.56,.004],
+  [1.57,-.09,8.89,-.01,.007,1.54,-.006],
+  [2.13,-.32,6.47,-.13,-.038,1.59,-.009],
+  [2.72,-.12,4.15,-.047,-.13,1.7,.005],
+  [3.34,...suiteTrack.at(-1).slice(1)]
 ],[
-  [0,14.86,-14.83,1.62,.02,2.79,0],
-  [.86,8.24,-14.80,1.91,.045,2.84,.004],
-  [1.51,3.38,-14.69,2.52,-.04,2.98,.005],
-  [2.08,.21,-14.83,3.12,-.048,3.07,.002],
-  [2.52,...clubTrack.at(-1).slice(1)]
+  [0,29.90,-8.52,-.23,.032,2.81,0],
+  [.49,29.74,-12.11,.10,.012,2.78,.017],
+  [.90,28.64,-14.40,.88,-.028,2.82,.030],
+  [1.29,25.58,-14.91,1.57,.006,2.86,.015],
+  [1.85,20.09,-15.22,1.76,-.017,2.84,-.003],
+  [2.50,12.57,-14.85,1.59,.025,2.79,-.003],
+  [3.05,6.87,-14.71,1.96,.027,2.81,.019],
+  [3.62,2.69,-14.52,2.35,-.103,2.98,.026],
+  [4.17,.01,-14.77,3.04,-.093,3.1,.011],
+  [4.68,...clubTrack.at(-1).slice(1)]
 ],[
-  [0,0,8.35,0,.025,1.57,0],
-  [1.02,...museumTrack.at(-1).slice(1)]
+  [0,0,18.85,.15,.034,1.60,0],
+  [.40,.04,16.63,.22,.016,1.62,.005],
+  [1.01,0,13.04,-.10,.001,1.59,-.008],
+  [1.48,-.04,10.12,-.20,.014,1.55,-.004],
+  [2.03,0,7.34,-.022,.033,1.55,.004],
+  [2.55,...museumTrack.at(-1).slice(1)]
 ]]
 
+// A short push out of the current view carries motion across the change of
+// coordinate systems. Stay inside the collision hull even from a manual stop.
+function depart(start,zone){
+  const end={...start}
+  advance(zone,end,-1.55*sin(start.yaw),-1.55*cos(start.yaw))
+  if(crossing(zone,end)>0)return ()=>({...start})
+  return u=>({...start,x:start.x+(end.x-start.x)*u*u,z:start.z+(end.z-start.z)*u*u})
+}
+
+function approach(start,dest,portrait,doorway){
+  const path=plan(start,dest,portrait,doorway)
+  const turn=Math.acos(cos((doorway||makePose(dest,portrait)).yaw-start.yaw))
+  const seconds=max(turn*.67,doorway?min(2.45,.57+path.lengthMetres*.098):min(2.65,path.duration*.74))
+  function sample(t){
+    const u=clamp(t/seconds,0,1),p={}
+    path(u,p)
+    const lift=sin(PI*u)**2
+    p.eye=1.56+((start.eye??1.56)-1.56)*(1-smooth(u))+.086*lift
+    p.roll=(p.roll||0)+(start.roll||0)*(1-smooth(u))
+    return p
+  }
+  return {seconds,sample}
+}
+
 export function browse(start,zone,dest,portrait,fade=0){
-  const before={...start},end=endpoint(dest,portrait)
-  const facing=cos(end.yaw-start.yaw),distance=hypot(start.x-end.x,start.z-end.z)
   const track=arrivals[dest]
-  // Reversing before a scene change should bring the current view straight
-  // back, without restarting the arrival or resetting the game clock.
-  if(zone===(track?dest:0)&&distance<.001&&facing>.99999&&abs(end.pitch-start.pitch)<.001){
-    const duration=.15
-    return {duration,sample(time,s){
-      s.zone=zone;s.pose={...end};s.shotTime=null
-      s.progress=clamp(time/duration,0,1)
-      s.cut=fade*(1-smooth(s.progress))
-    }}
+  const outgoingZone=zone!==0
+  const entering=!!track&&!outgoingZone
+  const door=entering?{x:7.47,z:gateZ(dest),yaw:-PI/2,pitch:0}:null
+  // A studio-to-studio trip never changes scenes, including the long move
+  // around the sign between the desk and the portrait.
+  let studio
+  if(!outgoingZone)studio=approach(start,dest,portrait,door)
+  else if(!track){
+    const entry={x:6.73,z:gateZ(zone),pitch:.025}
+    const end=endpoint(dest,portrait)
+    entry.yaw=Math.atan2(entry.x-end.x,entry.z-end.z)
+    studio=approach(entry,dest,portrait)
   }
-  // Avoid a long trip around the studio divider or a rapid 180° pan.
-  // Start a little behind each print, respecting the workstation and bench.
-  let dolly,swap=.16*(1-fade)
-  if(!track){
-    if(!zone&&facing>.35&&distance<5)dolly=plan(before,dest,portrait)
-    if(dolly?.duration<=1.65)swap=0
-    else{
-      const from={...end}
-      move(from,1.35*sin(end.yaw),1.35*cos(end.yaw))
-      dolly=plan(from,dest,portrait)
-    }
-  }
-  const duration=swap+(track?track.at(-1)[0]:min(1.1,dolly.duration))
+  const exit=outgoingZone?depart(start,zone):null
+  const seam=outgoingZone ? .38 : entering ? studio.seconds : null
+  const duration=(outgoingZone?seam:0)+(studio?.seconds||0)+(track?.at(-1)[0]||0)
   function sample(time,s){
     const t=clamp(time,0,duration)
     s.progress=t/duration
     s.shotTime=null
-    if(t<swap){
-      s.zone=zone;s.pose={...before};s.cut=fade+(1-fade)*smooth(t/swap)
-      return
-    }
-    s.zone=track?dest:0
-    s.cut=(swap?1:fade)*(1-smooth(min(1,(t-swap)/.23)))
-    if(track){
-      s.pose=sampleTrack(track,t-swap)
+    s.cut=fade*(1-smooth(min(1,t/.2)))
+    if(exit&&t<seam){
+      s.zone=zone
+      s.pose=exit(t/seam)
+    }else if(track&&t>=seam){
+      s.zone=dest
+      s.pose=sampleTrack(track,t-seam)
       s.shotTime=tracks[dest].at(-1)[0]-(duration-t)
     }else{
-      s.pose={...end}
-      dolly((t-swap)/(duration-swap),s.pose)
+      s.zone=0
+      s.pose=studio.sample(t-(exit?seam:0))
     }
   }
-  return {duration,sample}
+  return {duration,seam,sample,browsing:true}
+}
+
+// Run back along the same curve if the visitor changes direction before
+// landing. Keep the underlying trip flat, even after many reversals.
+export function reverseFlight(trip,elapsed){
+  const path=trip.path||trip
+  const time=clamp(elapsed,0,trip.duration)
+  const start=(trip.start??0)+(trip.backwards?-time:time)
+  const backwards=!trip.backwards
+  const duration=max(.001,backwards?start:path.duration-start)
+  const seam=path.seam==null?null:(path.seam-start)*(backwards?-1:1)
+  return {path,start,backwards,duration,browsing:true,
+    seam:seam>0&&seam<duration?seam:null,
+    sample(t,s){
+      const u=clamp(t/duration,0,1)
+      path.sample(start+(backwards?-1:1)*duration*u,s)
+      s.progress=u
+      if(backwards)s.shotTime=null
+    }
+  }
 }
 
 // Approach a real doorway first. The short black interval is the only place

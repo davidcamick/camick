@@ -42,6 +42,49 @@ try {
     const canvas=p.locator('canvas[data-gi=ready]')
     await canvas.waitFor()
     console.log('HDR target',await canvas.getAttribute('data-hdr'))
+    // Observe real WebGL frames before the browser discards its back buffer.
+    // Test motion separately from the reduced-motion views at each stop.
+    async function fly(label,trigger){
+      await p.emulateMedia({reducedMotion:'no-preference'})
+      await canvas.evaluate(node=>{
+        const sheet=document.createElement('canvas')
+        const w=innerWidth<500?120:300,h=Math.round(w*innerHeight/innerWidth)
+        sheet.width=w*3;sheet.height=h*3
+        const ctx=sheet.getContext('2d')
+        let count=0,moving=false
+        const locations=new Set()
+        const observer=new MutationObserver(()=>{
+          if(node.dataset.tour!=='moving'){
+            if(moving){
+              observer.disconnect()
+              window.travelResult={locations:[...locations],count,picture:sheet.toDataURL('image/jpeg',.84).split(',')[1]}
+            }
+            return
+          }
+          moving=true
+          if(Number(node.style.opacity)<.995)throw new Error('Blackout during '+node.dataset.location)
+          const u=Number(node.parentElement.style.getPropertyValue('--travel'))
+          locations.add(node.dataset.location)
+          if(count<9&&u>=[.04,.10,.2,.30,.38,.45,.57,.73,.9][count]){
+            ctx.drawImage(node,w*(count%3),h*Math.floor(count/3),w,h)
+            count++
+          }
+        })
+        window.travelResult=null
+        observer.observe(node,{attributes:true,attributeFilter:['data-tour']})
+      })
+      await trigger()
+      const handle=await p.waitForFunction(()=>window.travelResult,null,{timeout:180000})
+      const {locations,count,picture}=await handle.jsonValue()
+      await handle.dispose()
+      console.log('Flight',name,label,locations)
+      console.log('::group::Proof '+name+' '+label)
+      for(const line of picture.match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
+      console.log('::endgroup::')
+      assert.equal(count,9)
+      await p.emulateMedia({reducedMotion:'reduce'})
+      return locations
+    }
     await snap('home')
     await button('Instagram profile').click()
     await p.locator('.actions a[href*="instagram.com/davidcamick"]').waitFor()
@@ -78,7 +121,10 @@ try {
 
     }
     if(mobile)await p.keyboard.press('ArrowDown')
-    else await p.mouse.wheel(0,600)
+    else {
+      const locations=await fly('arrival',()=>p.mouse.wheel(0,600))
+      for(const label of ['Suite entrance','Midfield suite','Saban Field'])assert.ok(locations.includes(label),label)
+    }
     await button('View 4 films').waitFor()
 
     await p.locator('canvas[data-zone="1"]').waitFor()
@@ -123,7 +169,11 @@ try {
     await p.locator('dialog .showcase[data-film="bama-cinematic"] .showcase-play').click()
     await p.locator('iframe[src*="1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe"]').waitFor()
     await button('Close').click()
-    await p.keyboard.press('ArrowDown')
+    if(mobile)await p.keyboard.press('ArrowDown')
+    else {
+      const locations=await fly('wing',()=>p.keyboard.press('ArrowDown'))
+      for(const label of ['Backstage','Production','Stage wing','DJ booth','Main stage'])assert.ok(locations.includes(label),label)
+    }
     await button('View 7 films').waitFor()
     await p.locator('canvas[data-zone="2"]').waitFor()
     // The original scene's street and shop crowds are outside this route.
@@ -174,7 +224,8 @@ try {
     await button('View Tee Grizzley film').click()
     await currentFilm('tee-grizzley')
     await button('Close').click()
-    await p.keyboard.press('ArrowDown')
+    const aisle=await fly('aisle',()=>p.keyboard.press('ArrowDown'))
+    for(const label of ['Film museum','Fall rush 2026','GTA 6 in real life','Dimes Baby'])assert.ok(aisle.includes(label),label)
     await button('View 3 films').waitFor()
     await p.locator('canvas[data-zone="3"]').waitFor()
     await snap('museum')
