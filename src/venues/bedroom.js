@@ -248,6 +248,7 @@ export function createBedroom(mobile,invalidate=()=>{}){
   // Window seat, west corner and passage. Separate, recessed trim returns
   // give the light source a real depth from either end of the room.
   box(paint,coffee,0,-.07,4,7.1,.09,8.08)
+  box(paint,coffee,0,3.46,4,7.1,.04,8.08)
   for(let i=0;i<34;i++){
     const x=-3.5+(i+.5)*7/34
     for(let z=0;z<8;){
@@ -272,10 +273,9 @@ export function createBedroom(mobile,invalidate=()=>{}){
   }
   box(wood,oak,0,2.73,6.28,2.23,.114,.14)
   box(paint,0xded0b5,0,3.04,6.37,2,.68,.14)
-  box(wood,coffee,0,1.65,8.045,2,3.4,.1)
-  box(wood,oak,0,1.28,7.967,1.77,2.56,.056)
-  box(metal,gold,-.68,1,7.893,.203,.04,.074,.018)
-  label('STUDIO',0,1.59,7.925,.64,PI)
+  // Matching opening at the studio threshold. Leave the passage clear
+  // below the lintel for the moving leaves and the view back into the house.
+  box(wood,coffee,0,3.005,8,2.04,.79,.38)
   for(const z of [.2,2.3,4.32,6.14]){
     box(wood,coffee,0,3.251,z,7,.207,.135)
     for(const x of [-2.15,2.15]){

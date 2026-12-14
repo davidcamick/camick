@@ -365,7 +365,9 @@ export function optics(renderer,atmosphere) {
     if (uniforms.useMeter.value && (lastTick === null || Math.max(cue.y,cue.z,cue.w)<.03)) {
       measure.initial.value = lastTick === null ? 1 : 0
       measure.elapsed.value = Math.min(.12, Math.abs(t - (lastTick ?? t)))
-      lastTick = t
+      // Compile and allocate the exposure pass behind the loader. The
+      // first visible frame must still meter its own view of the stage.
+      lastTick = state.prewarming ? null : t
       q.material = iris
       measure.previous.value = meters[0].texture
       renderer.setRenderTarget(meters[1])

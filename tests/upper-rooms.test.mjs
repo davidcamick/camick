@@ -1,10 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { atCollection, shot, endpoint, crossing, nearby, advance, studioExit, tracks } from '../src/venues/routes.mjs'
+import { atCollection, browse, shot, endpoint, crossing, nearby, advance, studioExit, tracks } from '../src/venues/routes.mjs'
 import { lab, stations } from '../src/venues/labPath.mjs'
-import { bedroom, memories, keepsakes } from '../src/venues/bedroomPath.mjs'
+import { bedroom, doorOpening, throughDoor, memories, keepsakes } from '../src/venues/bedroomPath.mjs'
 import { cathedral, archive } from '../src/venues/cathedralPath.mjs'
 import { projects } from '../src/data/catalog.mjs'
+import { homeViews } from '../src/studio/house.mjs'
+
+test('the guided approach frames the closed bedroom door and the walk crosses both ways',()=>{
+  for(const portrait of [false,true]){
+    const trip=browse(endpoint(0,portrait),0,5,portrait)
+    const s={}
+    let framed=false,opening=false
+    for(let i=0;i<=200;i++){
+      trip.sample(trip.crossingTime*i/200,s)
+      const gap=doorOpening(s.zone,s.pose)
+      if(!s.zone&&nearby(0,s.pose)===15&&gap===0)framed=true
+      if(framed&&gap>0&&gap<1)opening=true
+    }
+    assert.ok(opening)
+    assert.equal(s.zone,5)
+    assert.equal(doorOpening(5,s.pose),1)
+    assert.equal(s.cut,0)
+  }
+  const p={...homeViews['room-door']}
+  advance(0,p,0,4)
+  assert.equal(crossing(0,p),15)
+  const inside=throughDoor(p,false)
+  assert.equal(crossing(5,inside),-1)
+  advance(5,inside,0,.4)
+  assert.equal(crossing(5,inside),10)
+  const back=throughDoor(inside,true)
+  assert.equal(crossing(0,back),-1)
+  assert.equal(back.yaw,p.yaw)
+  assert.equal(doorOpening(0,back),1)
+})
 
 test('every new lift and the bedroom have a continuous walking path, overview, and exit',()=>{
   for(const [i,space] of [lab,bedroom,cathedral].entries()){

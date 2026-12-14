@@ -72,7 +72,7 @@ function Controls({journey:j}) {
   const venue=isVenue(index)
   const sceneTitle=j.touring&&!j.replaying?chapter.name:j.spot||chapter.name
   const show=j.summary&&venue&&!j.touring&&!j.following&&!j.page
-  const entrance=!j.zone&&({4:'View projects',5:'Enter bedroom',6:'Life Teen films'})[j.focus]
+  const entrance=!j.zone&&({4:'View projects',5:'Enter David’s room',15:'Enter David’s room',6:'Life Teen films'})[j.focus]
   const prompt=j.focus>=50?keepsakes[j.focus-50]?.title:j.focus>=40?projects[j.focus-40]?.[0]:j.focus===9?(j.scoping?'Leave telescope':'Look through telescope'):j.focus===8?'Watch game':j.focusedTitle||entrance|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
     index===0?'Cover reel + résumé':venue&&chapter.films.length?'View '+chapter.films.length+' films':chapter.name)
   return <>
@@ -110,7 +110,7 @@ function Controls({journey:j}) {
       {j.focus>=0&&<button onClick={j.activate} className="mono"><kbd>E</kbd>{prompt} <ArrowUpRight size={14}/></button>}
     </div>):<>
     {index>0 && !show && <div className="chapter-name mono" aria-live="polite" key={sceneTitle}>{padded(index)} &nbsp; / &nbsp; {sceneTitle}</div>}
-    {venue&&j.graphics==='ready'&&<nav className="scene-cuts" aria-label="Tour stops">
+    {venue&&j.graphics==='ready'&&!(index===5&&j.touring&&!j.zone)&&<nav className="scene-cuts" aria-label="Tour stops">
       {cuts[index].map(([title,seconds])=><button key={title} onClick={()=>j.seek(seconds)} aria-label={'Go to '+title} title={title}
         aria-current={title===j.spot||(title==='Game view'&&j.spot==='Saban Field')?'step':undefined}><span>{title}</span></button>)}
     </nav>}
@@ -152,13 +152,13 @@ export default function App() {
   const canvas=useRef(null)
   const j=useJourney(canvas)
   const {index,page,graphics,walking}=j
-  return <main className={'journey '+graphics+(walking?' walking':'')+(index?' chapter':'')+(page?' presenting':'')+(j.following?' broadcast':'')}>
+  return <main inert={graphics==='loading'?'':undefined} className={'journey '+graphics+(walking?' walking':'')+(index?' chapter':'')+(page?' presenting':'')+(j.following?' broadcast':'')}>
     <a className="skip" href="#menu" onClick={e=>{e.preventDefault();j.open('menu')}}>Skip to portfolio index</a>
     <canvas ref={canvas} aria-hidden="true" className="stage"/>
     <div className="grade"/>
     <Controls journey={j}/>
     {j.preparing&&<span className="club-pending mono" role="status">Two Dimes &nbsp; / &nbsp; Setting the lights</span>}
     {index===2&&graphics==='ready'&&!page&&(!walking||j.zone===2)&&<Booth journey={j}/>}
-    {page && <Panel journey={j}/>}
+    {page && graphics!=='loading' && <Panel journey={j}/>}
   </main>
 }

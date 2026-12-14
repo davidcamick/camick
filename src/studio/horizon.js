@@ -92,8 +92,8 @@ const sky = functions + `
     float disc = 1.-smoothstep(.0064-fringe,.0064+fringe,d);
     // The first orange light reaches the cirrus before the valley floor.
     base *= mix(vec3(.13,.24,.52),vec3(1.),sqrt(daylight));
-    base += mix(vec3(.64,.14,.05),vec3(1.,.61,.205),daylight)*(.014/(d*d+.00082));
-    base += vec3(88.,64.,33.)*disc;
+    base += mix(vec3(.64,.14,.05),vec3(1.,.61,.205),daylight)*(.014/(d*d+.00082))*(.09+.91*daylight);
+    base += vec3(88.,64.,33.)*disc*smoothstep(.025,.7,daylight);
     gl_FragColor=vec4(base,1.);
 ` + end
 
@@ -354,8 +354,8 @@ export function horizon(mobile=false){
       // The west ridge occludes the solar disk for the first third of the
       // reveal. Reuse the studio's baked shadow direction and brighten the
       // direct beam as the disk clears the crest, avoiding a per-frame bake.
-      const altitude=.08+.24*T.MathUtils.smoothstep(rise,0,1)
-      const daylight=T.MathUtils.smoothstep(rise,.20,.97)
+      const altitude=.08+.24*T.MathUtils.smootherstep(rise,0,1)
+      const daylight=T.MathUtils.smootherstep(rise,0,1)
       uniforms.sunDir.value.set(-1,altitude,.48).normalize()
       uniforms.daylight.value=daylight
       if(key){

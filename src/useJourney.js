@@ -1,3 +1,4 @@
+import { throughDoor } from './venues/bedroomPath.mjs'
 import { cabinZone, floors, inCar, onFloor, rideFrame } from './studio/elevator.mjs'
 import { useEffect, useRef, useState } from 'react'
 import { chapters, films, instagram, indexOfFilm } from './data/catalog.mjs'
@@ -85,7 +86,7 @@ export function useJourney(canvas){
     s.invalidate=true
   }
   function change(i,dialog='',method='pushState'){
-    if(dialog){telescope(false);s.sunrise=1}
+    if(dialog)telescope(false)
     s.index=i;s.page=dialog;s.invalidate=true
     setPage(dialog);setIndex(i)
     s.sound?.setChapter(i)
@@ -162,7 +163,6 @@ export function useJourney(canvas){
     telescope(false)
     if(enable&&(!s.world||s.scrollOnly))return
     leaveCar()
-    s.sunrise=1
     overview(false)
     // A flight can still be in the studio or departing the last venue.
     // Take over the visible room, not the chapter queued in the address bar.
@@ -285,10 +285,15 @@ export function useJourney(canvas){
     s.onTrack=false
     overview(false)
     s.zone=code-10
-    if(!s.zone)s.pose=studioExit(previous)
+    const bedroom=code===15||(previous===5&&s.pose.z>=8)
+    if(bedroom){
+      s.pose=throughDoor(s.pose,previous===5)
+      s.pose.z=Math.min(s.pose.z,previous===5?11.189:7.999)
+    }
+    else if(!s.zone)s.pose=studioExit(previous)
     else s.pose=shot(s.zone,0)
     s.focus=-1;setFocus(-1);setZone(s.zone)
-    s.venueTime=0;s.cut=s.reduced?0:1
+    s.venueTime=0;s.cut=bedroom||s.reduced?0:1
     s.crossed=performance.now()
     change(s.zone,'','pushState')
   }
@@ -326,7 +331,10 @@ export function useJourney(canvas){
   function activate(){
     if(s.walking&&s.focus>=40){detail(s.focus);return}
     if(s.walking&&s.cabin)return
-    if(s.walking&&!s.zone&&s.focus===5){transfer(15);return}
+    if(s.walking&&!s.zone&&(s.focus===5||s.focus===15)){
+      go(5)
+      return
+    }
     if(s.walking&&s.focus===9){
       telescope(!s.telescope)
       return
@@ -384,28 +392,35 @@ export function useJourney(canvas){
     }
     function failure(error){
       if(disposed)return
+      s.warming=false
       setPreparing(false)
       if(error)console.warn('Studio cannot render. Keeping the portfolio index active.',error)
       finishBoot(true);setGraphics('fallback');mode(false);s.world?.dispose();s.world=null
     }
-    bootProgress(8,'Loading the studio')
+    s.warming=true
+    bootProgress(6)
     import('./studio/renderer').then(async ({createWorld})=>{
       if(disposed)return
-      bootProgress(21,'Lighting the studio')
+      bootProgress(13)
       await new Promise(done=>requestAnimationFrame(done))
       if(disposed)return
-      const world=createWorld(node,()=>{
+      const world=await createWorld(node,()=>{
         if(disposed)return
-        setGraphics('ready')
-        finishBoot()
-      },()=>failure(),invalidate)
+        finishBoot(false,()=>{
+          if(disposed)return
+          s.entered=true
+          setGraphics('ready')
+          last=performance.now()
+          invalidate()
+        })
+      },()=>failure(),invalidate,bootProgress)
+      if(disposed){world.dispose();return}
       s.world=world
-      s.warming=true
-      bootProgress(30,'Lighting the studio')
-      await world.warmUp(bootProgress)
+      bootProgress(22)
+      await world.warmUp()
       if(disposed||s.world!==world)return
       s.warming=false
-      bootProgress(95,'Opening the studio')
+      bootProgress(98)
       last=performance.now()
       invalidate()
     }).catch(failure)
@@ -417,10 +432,12 @@ export function useJourney(canvas){
       // The decks schedule against the audio clock. In reduced motion the
       // open console only needs a new 3D frame when controls or assets change.
       const still=s.reduced&&!s.ride&&!s.followGame&&settled&&(!s.tour||s.boothOpen)
-      if(!s.invalidate && (s.page||(s.loadingClub&&s.zone===2)||still||(!s.walking&&!s.tour&&t-last<32)))return
+      const idle=!s.walking&&!s.tour&&s.sunrise===1
+      if(!s.invalidate && (s.page||(s.loadingClub&&s.zone===2)||still||(idle&&t-last<32)))return
       const dt=clamp((t-last)*.001,.001,.083)
       last=t
-      if(s.sunrise<1)s.sunrise=Math.min(1,s.sunrise+dt/3.2)
+      if(s.entered&&s.sunrise<1)s.sunrise=Math.min(1,s.sunrise+Math.min(dt,.045)/5.25)
+      if(node.dataset.sunrise!=='1.000')node.dataset.sunrise=s.sunrise.toFixed(3)
       if(s.zone&&!s.page&&(!s.reduced||s.followGame))s.venueTime+=dt
       // Begin loading backstage during the flight. On a slow connection
       // keep the outgoing scene live and reversible until the wing is ready.
@@ -444,10 +461,11 @@ export function useJourney(canvas){
         s.speed=Math.hypot(s.pose.x-x,s.pose.z-z)/dt
         const boarded=board()
         const portal=boarded?-1:crossing(s.zone,s.pose)
-        if(portal>0&&t-(s.crossed||0)>490)transfer(portal)
+        if(portal>0&&(portal===15||s.zone===5||t-(s.crossed||0)>490))transfer(portal)
         const atWindow=s.zone===1&&s.pose.z<1.76&&Math.cos(s.pose.yaw)>.72&&
           s.pose.pitch<.12&&s.pose.pitch>-.93
-        const next=boarded?-1:atWindow?8:nearby(s.zone,s.pose,innerWidth/innerHeight<.635)
+        const hit=boarded?-1:atWindow?8:nearby(s.zone,s.pose,innerWidth/innerHeight<.635)
+        const next=s.zone===5&&hit===10?-1:hit
         if(next!==s.focus){
           s.focus=next;setFocus(next)
           if(next>=0&&next<7&&next!==s.index)change(next,'','replaceState')
@@ -520,7 +538,7 @@ export function useJourney(canvas){
       }catch(error){failure(error)}
     }
     function key(e){
-      if(s.warming||s.boothOpen||e.metaKey||e.altKey||e.ctrlKey||s.page)return
+      if(s.warming||(s.world&&!s.entered)||s.boothOpen||e.metaKey||e.altKey||e.ctrlKey||s.page)return
       if(s.telescope&&e.key==='Escape'){telescope(false);return}
       if(e.key==='Escape'&&s.followGame){followGame(false);return}
       if(s.cabin==='choose'&&!e.repeat){
@@ -563,7 +581,7 @@ export function useJourney(canvas){
       if(dir&&dest!==s.index)go(dest,'pushState',false,false,true)
     }
     function scroll(e){
-      if(s.warming||s.boothOpen||s.page||e.ctrlKey||Math.abs(e.deltaY)<Math.abs(e.deltaX))return
+      if(s.warming||(s.world&&!s.entered)||s.boothOpen||s.page||e.ctrlKey||Math.abs(e.deltaY)<Math.abs(e.deltaX))return
       travel(e.deltaY*(e.deltaMode===2?innerHeight:e.deltaMode===1?32:1))
     }
     function look(dx,dy,k){

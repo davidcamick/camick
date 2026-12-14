@@ -26,6 +26,11 @@ try {
     const button=text=>p.getByRole('button',{name:text,exact:true})
     const snap=async label=>{
       await p.locator('canvas[data-tour=still]').waitFor();await p.waitForTimeout(275)
+      if(label==='football'||label==='live'){
+        const card=await p.locator('.collection-intro').boundingBox()
+        assert.ok(Math.abs(card.x+card.width/2-width/2)<1,'Film selector centered horizontally')
+        assert.ok(Math.abs(card.y+card.height/2-height/2)<1,'Film selector centered vertically')
+      }
       const layout=await p.evaluate(()=>[...document.querySelectorAll('main > .heading, main > .actions > button, main > .actions > a, main > header button,dialog[open] h2')].filter(el=>el.offsetWidth>0).map(el=>{
         const b=el.getBoundingClientRect()
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
@@ -205,7 +210,8 @@ try {
       }
       console.log('Passed',name,room,'round trip through both sides of the door')
     }
-    if(mobile)assert.equal(await canvas.getAttribute('data-staged'),'6')
+    assert.equal(await canvas.getAttribute('data-staged'),'6')
+    assert.equal(await canvas.getAttribute('data-primed'),'ready')
     await snap('home')
     await button('Contact').click()
     for(const link of ['sms:','mailto:','https://www.instagram.com/'])await p.locator('dialog .contact a[href^="'+link+'"]').waitFor()

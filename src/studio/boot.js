@@ -1,67 +1,91 @@
-// The live page mounts this before fetching JS. The standalone build keeps
-// the head template and inlines the application into a fresh body instead.
+// The live page paints this before fetching JS. The standalone file instead
+// takes the same template from its head when the bundled script executes.
 const template=document.getElementById('first-light-template')
 if(template?.content.childElementCount)document.body.prepend(template.content)
 template?.remove()
 let screen=document.getElementById('first-light')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let shown=1,target=1,frame=0,lastTime=0,complete=false
+let shown=0,target=0,frame=0,complete=false,timer,enter,animation,counter
+const fill=screen?.querySelector('.scale i')
+const readout=screen?.querySelector('b span')
 
 function paint(value){
-  if(!screen)return
   shown=value
   const label=String(Math.floor(shown))
-  screen.style.setProperty('--level',String(shown/100))
-  if(screen.getAttribute('aria-valuenow')!==label){
-    screen.setAttribute('aria-valuenow',label)
-    screen.querySelector('b').textContent=label+'%'
-  }
+  if(screen.getAttribute('aria-valuenow')!==label)screen.setAttribute('aria-valuenow',label)
 }
 
 function dismiss(){
   cancelAnimationFrame(frame)
+  animation?.cancel()
+  counter?.cancel()
+  clearTimeout(timer)
   screen?.remove()
   screen=null
+  const theme=document.querySelector('meta[name="theme-color"]')
+  if(theme)theme.content='#141311'
+  const reveal=enter
+  enter=null
+  reveal?.()
 }
-
-function animate(time){
-  frame=0
-  if(!screen)return
-  // Ease to the latest real milestone. A stalled request never earns
-  // fictional progress. The moving glint continues entirely in CSS.
-  const dt=Math.min(60,Math.max(0,time-lastTime))
-  lastTime=time
-  const step=(target-shown)*dt/70
-  paint(reduced.matches?target:Math.min(target,shown+Math.max(step,dt*.085)))
-  if(shown<target)frame=requestAnimationFrame(animate)
-  else if(complete){
-    screen.querySelector('.readout span').textContent='Portfolio ready'
-    screen.classList.add('complete')
-    // Don't wait for a transition event in hidden tabs.
-    setTimeout(dismiss,760)
+function advance(){
+  // Batch progress reports while the previous stretch is still moving.
+  // Restarting it for every downloaded file can pin the meter near zero.
+  if(animation)return
+  const start=shown,end=target
+  const transform=value=>'scaleX('+value/100+')'
+  fill.style.transform=transform(end)
+  if(reduced.matches||!fill.animate){
+    paint(end)
+    readout.textContent=end+'%'
+    if(complete)dismiss()
+    return
   }
+  // Both transforms run on the compositor while the main thread builds
+  // geometry. Step by whole lines so every percentage stays sharp.
+  const steps=end-start
+  const timing={duration:Math.min(850,125+steps*18),easing:'cubic-bezier(.27,.35,.53,.84)',fill:'both'}
+  readout.textContent=Array.from({length:steps+1},(_,i)=>(start+i)+'%').join('\n')
+  animation=fill.animate([{transform:transform(start)},{transform:transform(end)}],timing)
+  counter=readout.animate([
+    {transform:'translateY(0)',easing:'steps('+steps+')'},
+    {transform:'translateY('+(-steps*100)+'%)'}
+  ],timing)
+  function tick(){
+    if(!screen)return
+    const fraction=animation.effect.getComputedTiming().progress??0
+    paint(fraction<1?start+(end-start)*fraction:end)
+    if(fraction<1){
+      frame=requestAnimationFrame(tick)
+      return
+    }
+    animation.cancel()
+    counter.cancel()
+    readout.textContent=end+'%'
+    animation=counter=null
+    if(target>end)advance()
+    else if(complete){
+      screen.addEventListener('transitionend',dismiss,{once:true})
+      screen.classList.add('complete')
+      timer=setTimeout(dismiss,1080)
+    }
+  }
+  frame=requestAnimationFrame(tick)
 }
 
-export function bootProgress(percent,status){
+export function bootProgress(percent){
   if(!screen||complete||!Number.isFinite(percent))return
-  if(status&&percent>=target)screen.querySelector('.readout span').textContent=status
-  target=Math.max(target,Math.min(99,percent))
-  if(reduced.matches)paint(target)
-  else if(!frame&&target>shown){
-    lastTime=performance.now()
-    frame=requestAnimationFrame(animate)
-  }
+  const next=Math.min(99,Math.floor(percent))
+  if(next<=target)return
+  target=next
+  advance()
 }
-
-export function finishBoot(failed=false){
-  if(!screen)return
-  if(failed||reduced.matches){dismiss();return}
+export function finishBoot(failed=false,onEnter){
+  if(!screen){onEnter?.();return}
+  if(failed){dismiss();return}
   if(complete)return
+  enter=onEnter
   complete=true
-  screen.style.pointerEvents='none'
   target=100
-  if(!frame){
-    lastTime=performance.now()
-    frame=requestAnimationFrame(animate)
-  }
+  advance()
 }

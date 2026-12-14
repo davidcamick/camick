@@ -143,6 +143,9 @@ kbd{display:grid;place-items:center;border:1px solid #fff8;border-radius:4px;fon
 .finder button{animation:rise .32s var(--ease) both}
 .return,.replay{position:absolute;z-index:4;left:50%;translate:-50% 0;top:var(--top);height:44px;padding:0 18px;border-radius:44px;color:#fff;background:#16161b77;border:1px solid #fff4;backdrop-filter:blur(12px);white-space:nowrap}
 .replay:hover,.return:hover{background:#090909bc}
+@media(min-width:836px){
+  .journey.chapter .replay.in-flight{left:var(--gutter);top:calc(var(--top) + 54px);translate:0}
+}
 .tour-meter{height:2px;position:absolute;bottom:0;left:0;width:100%;background:#fff2;pointer-events:none}
 .tour-meter i{display:block;height:100%;width:100%;transform-origin:left center;transform:scaleX(var(--travel));background:var(--amber)}
 .chapter-name{animation:rise .4s var(--ease) both}

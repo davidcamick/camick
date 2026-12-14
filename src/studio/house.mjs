@@ -8,6 +8,7 @@ export const doors = [
 ]
 
 export const homeViews = {
+  'room-door':{x:1.65,z:7.7,yaw:Math.PI,pitch:.004},
   elevator:{x:lobby.x,z:7.25,yaw:Math.PI,pitch:.021},
   balcony:{x:-9.54,z:2.75,yaw:2.015,pitch:-.082},
   fireside:{x:5.52,z:12.53,yaw:Math.PI-.35,pitch:-.103}
@@ -34,7 +35,10 @@ const [west,north,den]=doors
 export const houseWalls = [
   [-8.12,-8,-11,west.z-west.width/2],[-8.12,-8,west.z+west.width/2,11],
   [-8,north.x-north.width/2,-11.09,-11],[north.x+north.width/2,8,-11.09,-11],
-  [-8,lobby.x-1.2,11,11.38],[lobby.x+1.2,den.x-den.width/2,11,11.38],[den.x+den.width/2,8,11,11.38],
+  [-8,lobby.x-1.2,11,11.38],[lobby.x+1.2,.67,11,11.38],[2.63,den.x-den.width/2,11,11.38],
+  // A turning circle in the wall pocket keeps the listening room separate.
+  // The visitor crosses into bedroom coordinates at z=11.19.
+  [1.22,2.08,11.50,11.50],[den.x+den.width/2,8,11,11.38],
   [-12,-8,10.81,19],[-8,lobby.x-1.34,11.38,19],[lobby.x+1.34,.65,11.38,19],
   [lobby.x-1.34,lobby.x+1.34,14.22,19],[7.75,8,-14.1,-11],
   // Projection of the terrace seat and telescope, hearth and furniture

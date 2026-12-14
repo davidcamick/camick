@@ -1,15 +1,24 @@
-/* Keep the viewfinder clear. The overview is a non-modal lower third, so
-   another scroll always continues down the same camera route. */
+/* The glass floats on the optical centre in both walk and scroll modes.
+   Keep its footprint small so the rest of the scene stays in focus. */
 .collection-intro{
-  position:absolute;left:var(--gutter);bottom:calc(var(--base) + 56px);
-  width:clamp(425px,37vw,560px);padding:clamp(20px,1.75vw,30px);
-  border-radius:21px;border:1px solid #ffffff32;color:var(--paper);
-  box-shadow:0 15px 65px #0004,inset 0 1px #ffffff0a;
-  background:linear-gradient(125deg,#201d1cce,#101012eb 90%);
-  backdrop-filter:blur(23px) saturate(125%);-webkit-backdrop-filter:blur(23px) saturate(125%);
+  position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:2;
+  width:clamp(470px,40vw,578px);padding:clamp(24px,2vw,32px);
+  border-radius:27px;border:1px solid #fff4;color:var(--paper);
+  background:radial-gradient(ellipse at 2% 0%,#ffffff18,transparent 45%),
+    linear-gradient(140deg,#18171a94,#0b0c11b8 78%,#17151c9c);
+  box-shadow:0 24px 70px #0005,0 3px 14px #0002,inset 0 1px 1px #ffffff47,
+    inset 1px 0 2px #ffffff1a,inset 0 -1px 1px #ffffff26;
+  -webkit-backdrop-filter:blur(24px) saturate(155%) brightness(.68);
+  backdrop-filter:blur(24px) saturate(155%) brightness(.68);
   animation:arrive .6s .08s var(--ease) backwards;touch-action:pan-x;
 }
-@keyframes arrive{from{opacity:0;transform:translate3d(0,18px,0)}}
+@keyframes arrive{from{opacity:0;transform:scale(.955)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .collection-intro{background:#161519ed}
+}
+@media(prefers-reduced-transparency:reduce){
+  .collection-intro{background:#17171a;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 .collection-intro .edition{display:flex;align-items:center;gap:9px;font-size:10px;letter-spacing:.055em;color:#e7dfd6;padding-right:19px;flex-wrap:wrap;row-gap:2px}
 .edition>span,.collection-links button:last-child svg,.extras svg{color:#ffbc77}
 .edition i{width:14px;height:1px;background:#fff7}
@@ -42,7 +51,6 @@
 .extras button:hover{background:#fff2}
 .contact-button{height:44px}
 .contact-button:hover{color:var(--amber)}
-.walking .collection-intro{bottom:calc(var(--base) + 70px)}
 .journey .collection-intro~.bottom .place,.journey.chapter .place{display:none}
 .journey .scene-cuts{opacity:.85}
 .journey .pane-memory{width:min(540px,90vw)}
@@ -69,8 +77,7 @@
   .scroll-tip .mouse:before{width:8px;height:8px;rotate:45deg;background:none;border-bottom:1.5px solid;border-right:1.5px solid;border-radius:0;animation:swipe-hint 1.9s ease-in-out infinite}
   @keyframes swipe-hint{0%,100%{transform:translate(0,0)}45%{transform:translate(4px,4px)}}
   .journey.chapter:not(.broadcast) .game-view{top:calc(var(--top) + 52px)}
-  .journey .collection-intro{width:min(440px,calc(100% - 28px));left:50%;translate:-50% 0;bottom:calc(var(--base) + 45px);padding:19px;border-radius:19px}
-  .journey.walking .collection-intro{bottom:calc(var(--base) + 130px)}
+  .journey .collection-intro{width:min(440px,calc(100% - 28px));padding:19px;border-radius:23px}
   .collection-intro h2{font-size:clamp(30px,8.5vw,39px);margin:11px 0 7px}
   .collection-intro p{font-size:14px;line-height:1.38}
   .collection-intro .edition{font-size:9px;letter-spacing:.05em;gap:6px}
@@ -102,20 +109,39 @@
   .extras button{font-size:11px;padding:9px 6px}
 }
 @media(max-height:650px){
+  .journey .collection-intro{width:min(440px,calc(100% - 28px));padding:min(4vw,18px)}
   .collection-intro h2{font-size:30px;margin:8px 0 5px}
   .collection-intro p{font-size:13px}
   .reel-rail,.extras{margin:10px 0}
   .collection-links .pill{height:39px}
+  .journey .collection-intro~.stick-label{display:none}
 }
-@media(max-height:510px){
-  .journey .collection-intro{width:clamp(320px,50%,430px);left:12px;translate:none;padding:14px;bottom:8px}
-  .journey .collection-intro .edition,.journey .collection-intro .thumbs b,.journey .collection-intro .extras{display:none}
+@media(max-height:550px){
+  .journey .collection-intro{width:min(410px,calc(100% - 28px));padding:14px;border-radius:19px}
+  .journey .collection-intro .edition,.journey .collection-intro .thumbs b{display:none}
+  .journey .collection-intro .extras{margin:8px 0;gap:5px}
+  .journey .collection-intro .extras button{padding:8px;font-size:11px}
   .journey .collection-intro h2{margin-top:0;font-size:26px}
   .journey .collection-intro p{font-size:12px}
   .journey .collection-intro .quiet-scene{top:1px;right:1px}
-  .journey.chapter .scroll-tip{display:none}
-  .journey.walking .collection-intro{bottom:10px;left:auto;right:17px}
-  .journey.chapter:not(.broadcast) .game-view{left:auto;right:var(--gutter)}
+  .journey .collection-intro~.bottom .scroll-tip{display:none}
+  .journey .collection-intro~.scene-cuts{top:auto;bottom:var(--base)}
+  .journey.chapter:not(.broadcast) .collection-intro~.game-view{
+    left:max(var(--gutter),env(safe-area-inset-left));top:auto;bottom:var(--base);height:33px
+  }
+  .journey .collection-intro~.bottom .stick{scale:.65;transform-origin:bottom left}
+}
+@media(max-height:550px) and (max-width:835px){
+  .journey.walking:has(.collection-intro) .return{left:50%;top:auto;bottom:var(--base);translate:-50% 0;height:33px}
+}
+@media(max-height:390px){
+  .journey .collection-intro{padding:11px 15px}
+  .journey .collection-intro .thumbs button>span{aspect-ratio:auto;height:clamp(40px,14dvh,55px)}
+  .journey .collection-intro .reel-rail{margin:8px 0}
+}
+@media(max-height:309px){
+  .journey .collection-intro p{display:none}
+  .journey .collection-intro .reel-rail{margin:5px 0}
 }
 
 .backstage-list{margin:12px 0 5px;font-size:15px}

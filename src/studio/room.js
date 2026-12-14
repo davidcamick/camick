@@ -117,7 +117,13 @@ export function room(invalidate){
   box(walls,lobby.x,4.01,11.19,2.48,2.78,.38,cast)
   box(aluminum,lobby.x,-.016,11.19,2.48,.031,.4)
   proxy(lobby.x,1.31,11.24,2.48,2.62,.08,iron)
-  for(const [a,b] of [[-8.25,shaftLeft],[shaftRight,left],[right,8.25]])box(walls,(a+b)/2,2.7,11.19,b-a,5.4,.38,cast)
+  const jambL=1.65-.98,jambR=1.65+.98
+  box(walls,1.65,(5.4+2.61)/2,11.19,1.96,5.4-2.61,.38,cast)
+  box(aluminum,1.65,-.016,11.19,1.96,.031,.39)
+  // The closed walnut leaves still contribute to the studio's baked bounce.
+  proxy(1.65,1.305,11.1,1.96,2.61,.065,oak)
+  for(const [a,b] of [[-8.25,shaftLeft],[shaftRight,jambL],[jambR,left],[right,8.25]])
+    box(walls,(a+b)/2,2.7,11.19,b-a,5.4,.38,cast)
   box(walls,den.x,(5.4+den.height)/2,11.19,den.width,5.4-den.height,.38,cast)
   box(walls,den.x,-.16,11.19,den.width,.31,.39)
   box(aluminum,den.x,-.016,11.19,den.width,.03,.396)
@@ -162,9 +168,11 @@ export function room(invalidate){
   }
   for(let k=1;k<4;k++){
     for(const [a,b] of bays)box(tie,7.998,k*1.35,(a+b)/2,.004,.008,b-a)
-    for(const [a,b] of [[-8,shaftLeft],[shaftRight,3.04]])box(tie,(a+b)/2,k*1.35,10.998,b-a,.008,.004)
+    for(const [a,b] of [[-8,shaftLeft],[shaftRight,jambL],[jambR,3.04]])
+      box(tie,(a+b)/2,k*1.35,10.998,b-a,.008,.004)
   }
-  for(let x=-8;x<3;x+=2)if(x<shaftLeft||x>shaftRight)box(tie,x,2.7,10.998,.008,5.4,.004)
+  for(let x=-8;x<3;x+=2)if(x<shaftLeft||x>shaftRight&&x<jambL)
+    box(tie,x,2.7,10.998,.008,5.4,.004)
   for(const [a,b] of bays)box(aluminum,7.97,.055,(a+b)/2,.075,.11,b-a)
   // Recess the moving panels behind the fixed cedar cladding.
   for(let i=0;i<44;i++){

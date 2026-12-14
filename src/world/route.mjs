@@ -19,7 +19,7 @@ export function address(raw) {
     const room=backstage.find(room=>room.id==='backstage/'+page)
     if(room)return [2,'',room.id]
   }
-  if(slug==='elevator'||slug==='balcony'||slug==='fireside')return [0,'',slug]
+  if(slug==='room-door'||slug==='elevator'||slug==='balcony'||slug==='fireside')return [0,'',slug]
   if (Object.hasOwn(legacy, slug)) return legacy[slug]
   const film = films.find(f => f.id === slug)
   if (film) return [indexOfFilm(film), film.id]

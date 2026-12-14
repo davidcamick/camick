@@ -24,8 +24,9 @@ function check({x,z}) {
 
 test('walk slides along walls, stops at corners and cannot tunnel through a prop', () => {
   const p = {x:0,z:3.65}
-  move(p,2,-25)
-  near(p.x,2)
+  // Slide along the solid west portion, clear of the bedroom doorway.
+  move(p,-2,-25)
+  near(p.x,-2)
   near(p.z,-2.65)
   move(p,0,-1)
   near(p.z,-2.65)

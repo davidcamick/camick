@@ -45,7 +45,7 @@ function build(renderer,camera,mobile,invalidate,materials,marks) {
   const venue=createVenue(scene,materials)
   for(const add of [createGallery,createUpper,createDecor])add(scene,materials,marks)
   const backstage=createBackstage(scene,materials,marks,invalidate)
-  bakeShadows(scene,renderer)
+  bakeShadows(scene,renderer,mobile)
   const post=optics(renderer,show.atmosphere)
   const reflect=varnish(renderer,scene,venue,post.half)
   const gi=wireRadiance(scene,show.pools)
@@ -60,6 +60,7 @@ function build(renderer,camera,mobile,invalidate,materials,marks) {
         post.resize(width,height)
       }
       Object.assign(state,s.clubControls)
+      state.prewarming=s.prewarming
       state.speed=s.speed
       state.zone=s.label
       state.crowdQuality=scale<.7?.64:mobile?.81:1
@@ -82,7 +83,7 @@ function build(renderer,camera,mobile,invalidate,materials,marks) {
       }else if(fx){
         effects[fx]();dj?.[fx]?.()
       }
-      lastX=s.pose.x
+      lastX=s.prewarming?undefined:s.pose.x
       show.update(t,dt,state)
       // Let the stage read through the opening while the camera is still
       // in the clear corridor. Actual smoke follows its own world volume.

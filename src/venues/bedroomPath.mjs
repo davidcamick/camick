@@ -44,8 +44,8 @@ function nearby({x,z,eye=1.56,yaw,pitch=0}){
 }
 
 function inside(x,z){
-  if(z>7.76||z<.43||Math.abs(x)>3.13)return false
-  if(z>5.99&&Math.abs(x)>.73)return false
+  if(z>8.09||z<.43||Math.abs(x)>3.13)return false
+  if(z>5.99&&Math.abs(x)>.68)return false
   if(x< -2.36&&z>2.29)return false // worktop and tower
   if((x+2.34)**2+(z-3.91)**2<.64**2)return false
   if(x< -2.36&&z<1.07)return false // window planter
@@ -87,4 +87,18 @@ const track=[
   [16.42,...end]
 ]
 const cuts=[['Bedroom door',0],['3D printer',2.87],['Editing desk',4.23],['Photo wall',7.51],['Lion',10.13],['Camera shelf',13.25],['Bedroom',16.42]]
-export const bedroom={track,cuts,arrival,inside,crossing:(x,z)=>Math.abs(x)<.73&&z>7.58,nearby,label}
+export const bedroom={track,cuts,arrival,inside,crossing:(x,z)=>Math.abs(x)<=.68&&z>=8,nearby,label}
+
+
+// The two sides of the pocket door have opposite local forward axes.
+// Do not open it from the listening room behind the same studio wall.
+export function doorOpening(zone,{x,z}){
+  if(!zone&&z>11.43)return 0
+  const across=Math.abs(x-(zone?0:1.65))
+  const d=Math.hypot(Math.max(0,across-.73)*1.85,z-(zone?8:11.19))
+  const k=Math.max(0,Math.min(1,(2.81-d)/2.03))
+  return k*k*(3-2*k)
+}
+export function throughDoor(p,fromRoom){
+  return {...p,x:1.65-p.x,z:19.19-p.z,yaw:p.yaw+(fromRoom?Math.PI:-Math.PI)}
+}

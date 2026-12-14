@@ -1,5 +1,5 @@
 import { serves, inCar, onFloor, rideFrame, lobby } from '../studio/elevator.mjs'
-import { houseArea, seesTelescope } from '../studio/house.mjs'
+import { homeViews, houseArea, seesTelescope } from '../studio/house.mjs'
 import { makePose, plan, move } from '../studio/motion.mjs'
 
 import { suiteTrack,suiteCuts,suiteInside,suiteCrossing,suiteLabel,suiteNearby } from './suitePath.mjs'
@@ -7,11 +7,12 @@ import { museumTrack,museumCuts,museumInside,museumCrossing,museumLabel,museumNe
 import { clubTrack, clubCuts, clubInside, clubCrossing, clubLabel, clubNearby } from '../dimes/backPath.mjs'
 
 import { lab } from './labPath.mjs'
-import { bedroom } from './bedroomPath.mjs'
+import { bedroom, throughDoor } from './bedroomPath.mjs'
 import { cathedral } from './cathedralPath.mjs'
 const suites = [lab, bedroom, cathedral]
 export function studioExit(i) {
   if(i<=3)return {x:6.67,z:gateZ(i),yaw:PI/2,pitch:0}
+  if(i===5)return {x:1.65,z:9.36,yaw:0,pitch:0}
   if(serves(i))return {x:lobby.x,z:8.45,yaw:0,pitch:0}
   const stand=makePose(i)
   return {...stand, yaw:stand.yaw-PI, pitch:0}
@@ -157,7 +158,57 @@ function liftFlight(start,zone,dest,portrait,fade,full=false) {
   }
 }
 
+function bedroomFlight(start,zone,portrait,fade,full=false){
+  const line=full?bedroom.track:bedroom.arrival
+  const enter={...sampleTrack(line,0),z:8}
+  const exit=zone&&depart(start,zone)
+  const departTime=zone?.38:0,pre=zone?(full?1.93:1.08):null
+  const boarding=zone?{x:1.65,z:6.26,yaw:PI,pitch:.056}:start
+  // Turn to face the closed door before moving close enough to trigger it.
+  // On phones the opening shot is already just three metres from the wall.
+  const door=homeViews['room-door']
+  const lineUp=!zone&&(abs(boarding.x-door.x)>.68||boarding.z<door.z||cos(boarding.yaw)>0)
+  const turn=lineUp?plan(boarding,5,portrait,null,door):null
+  const turnTime=turn?min(1.81,max(turn.duration,.575*Math.acos(-cos(boarding.yaw)))):0
+  const aligned={...boarding}
+  if(turn)turn(1,aligned)
+  const path=plan(aligned,5,portrait,null,throughDoor(enter,true))
+  const approach=pre??min(1.16,max(.25,path.lengthMetres*.48))
+  const crossingTime=departTime+turnTime+approach
+  const duration=crossingTime+(full?.4:.23)+line.at(-1)[0]
+  return {duration,browsing:!full,seam:departTime||null,crossingTime,
+    sample(time,s){
+      const t=clamp(time,0,duration)
+      s.progress=t/duration
+      s.cut=fade*(1-smooth(min(1,t/.2)))
+      s.shotTime=null
+      if(t<departTime){s.zone=zone;s.pose=exit(t/departTime);return}
+      if(t<turnTime){
+        s.zone=0
+        s.pose={}
+        turn(t/turnTime,s.pose)
+        return
+      }
+      if(t<crossingTime){
+        s.zone=0
+        // Keep a little forward momentum through the threshold.
+        const u=clamp((t-departTime-turnTime)/approach,0,1),p={}
+        const easeOut=min(1,Math.sqrt(2.24*approach/(3*max(.01,path.lengthMetres))))
+        path(u+easeOut*((1-u)-Math.sqrt(1-u)),p)
+        p.eye=(aligned.eye??1.56)*(1-smooth(u))+enter.eye*smooth(u)
+        s.pose=p
+      }else{
+        s.zone=5
+        const position=t-(duration-line.at(-1)[0])
+        s.shotTime=bedroom.track.at(-1)[0]-(duration-t)
+        s.pose=position<0?{...enter,z:8+(line[0][2]-8)*(t-crossingTime)/(full?.4:.23)}:sampleTrack(line,position)
+      }
+    }
+  }
+}
+
 export function browse(start,zone,dest,portrait,fade=0){
+  if(dest===5)return bedroomFlight(start,zone,portrait,fade)
   if(serves(dest))return liftFlight(start,zone,dest,portrait,fade)
   const track=dest===3&&portrait?portraitAisle:arrivals[dest]
   const outgoingZone=zone!==0
@@ -219,6 +270,7 @@ export function reverseFlight(trip,elapsed){
 // Approach a real doorway first. The short black interval is the only place
 // where the coordinate system changes between the studio and each venue.
 export function guide(start,zone,dest,portrait,replay=false){
+  if(dest===5)return bedroomFlight(start,zone,portrait,0,true)
   if(serves(dest))return liftFlight(start,zone,dest,portrait,0,true)
   const visiting=isVenue(dest)
   const approach=!zone&&!replay?plan(start,dest,portrait):null
@@ -296,6 +348,7 @@ export function nearby(zone,pose,tall=false){
     if(aim(-a*nx-b*nz,(x+4.06)*nx+(z-.07)*nz,(x+4.06)*nz-(z-.07)*nx,a*nz-b*nx,1.15,2.27,tall ? .54 : .72,tall ? 2.9 : 2.41))return 7
     if(aim(b,-4.04-z,x,a,2.85))return 6
     if(aim(-b,z+10.19,x,a,1.55,2.42))return 4
+    if(aim(b,11.19-z,x-1.65,a,.98,3.6,0,3))return 15
     if(aim(b,10.9-z,x+2,a,2.16))return 5
     for(const i of [1,2,3]){
       if(aim(a,7.95-x,z-gateZ(i),b,1.44,1.7))return i+10
@@ -311,6 +364,7 @@ export function crossing(zone,p){
   if(zone===2)return clubCrossing(p.x,p.z)?10:-1
   if(zone===1)return suiteCrossing(p.x,p.z)?10:-1
   if(zone===3)return museumCrossing(p.x,p.z)?10:-1
+  if(Math.abs(p.x-1.65)<.705&&p.z>=11.19&&p.z<11.44)return 15
   if(p.x<7.53)return -1
   return abs(p.z+6.9)<1.29?11:abs(p.z)<1.29?12:abs(p.z-6.9)<1.29?13:-1
 }

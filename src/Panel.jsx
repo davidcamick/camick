@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, MessageCircle, MountainSnow, Disc3, ChevronsUpDown } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, MessageCircle, MountainSnow, Disc3, ChevronsUpDown, DoorOpen } from 'lucide-react'
 import { asset } from './data/asset'
 import { chapters, films, reel, projects, padded, email, instagram, resume } from './data/catalog.mjs'
 import { keepsakes } from './venues/bedroomPath.mjs'
@@ -53,6 +53,7 @@ function Menu({j}) {
       {j.graphics==='ready'&&!j.scrollOnly&&<div className="house-links">
         <button onClick={()=>j.visit('balcony')}><MountainSnow size={17}/>Mountain balcony</button>
         <button onClick={()=>j.visit('elevator')}><ChevronsUpDown size={17}/>Elevator</button>
+        <button onClick={()=>j.visit('room-door')}><DoorOpen size={17}/>David’s room</button>
         <button onClick={()=>j.visit('fireside')}><Disc3 size={17}/>Listening room</button>
       </div>}
       {j.index===2&&j.graphics==='ready'&&<div className="house-links">

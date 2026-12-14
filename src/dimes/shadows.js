@@ -3,13 +3,14 @@ import * as T from 'three'
 // The pool lamps, sweep lights and crowd move independently of this mask.
 // The cast shadows of the timber frame, stairs, rails, booths and dressing
 // are computed once under the fixed house key and reused by both cameras.
-export function bakeShadows(scene,renderer) {
+export function bakeShadows(scene,renderer,mobile=false) {
   const lamp=scene.children.find(o=>o.isDirectionalLight)
   lamp.position.set(5,23,-8)
   lamp.castShadow=true
   Object.assign(lamp.shadow.camera,{near:.5,far:54,left:-18,right:18,top:25,bottom:-25})
   lamp.shadow.camera.updateProjectionMatrix()
-  lamp.shadow.mapSize.set(2048,2048)
+  const size=mobile?1024:2048
+  lamp.shadow.mapSize.set(size,size)
   lamp.shadow.bias=-.00018
   lamp.shadow.normalBias=.034
   lamp.shadow.radius=2.4

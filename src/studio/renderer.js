@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { endpoint, shot } from '../venues/routes.mjs'
+import { doorOpening } from '../venues/bedroomPath.mjs'
+import { createThreshold } from './threshold.js'
 import { previewDeck } from '../world/filmScreen.js'
 import { gameState } from '../venues/drive.mjs'
 import { createFootball, createMuseum, disposeScene } from '../venues/scenes.js'
@@ -20,13 +23,18 @@ import { lighting } from './light.js'
 import { flightLens } from './flightLens.js'
 import { optics } from './optics.js'
 
-export function createWorld(canvas,onReady,failed,invalidate){
+const nextFrame=()=>new Promise(done=>requestAnimationFrame(done))
+
+export async function createWorld(canvas,onReady,failed,invalidate,progress){
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false})
   const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
   const type=hdr?T.HalfFloatType:T.UnsignedByteType
   const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
   const camera=new T.PerspectiveCamera(60,1,.042,480)
-  const scene=new T.Scene(), outside=horizon(mobile), studio=room(invalidate)
+  const scene=new T.Scene(), outside=horizon(mobile)
+  progress(15)
+  await nextFrame()
+  const studio=room(invalidate)
   function withCar(space,i){
     if(!floors[i])return space
     const {x,z,angle}=floors[i]
@@ -55,10 +63,13 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const cube=new T.WebGLCubeRenderTarget(mobile?64:128,{type})
   const probe=new T.CubeCamera(.05,480,cube)
   probe.position.set(0,1.7,.7)
-  let solved=false,first=true
+  let solved=false,first=true,notifyLight,threshold
+  const illumination=new Promise(resolve=>{notifyLight=resolve})
   const light=lighting(scene,studio,mobile,{reflected:{value:rt.texture},reflectedVP:{value:reflectedVP}},()=>{
-    solved=true;invalidate()
+    solved=true;notifyLight();invalidate()
   })
+  progress(19)
+  await nextFrame()
   // The exterior and den have their own irradiance beyond the studio grid.
   const balcony=terrace(),den=fireside()
   scene.add(balcony,den)
@@ -86,43 +97,109 @@ export function createWorld(canvas,onReady,failed,invalidate){
     createMuseum,createLab,createBedroom,createCathedral]
   let dead=false
   const media=primeMedia()
-  async function warmUp(progress){
-    if(!mobile)return
-    const assets=media.load()
-    const nextFrame=()=>new Promise(done=>requestAnimationFrame(done))
-    // Prepare every area before the first swipe. Compile materials with the
-    // correct scene lights, but defer large framebuffer and shadow allocations
-    // until that area is actually drawn. Reclaim visited rooms on departure.
+  async function waitForGPU(){
+    // A render call only queues the upload. Poll a fence between frames so
+    // the progress indicator stays live during the last shadow / HDR passes.
+    const gl=renderer.getContext()
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+    if(!fence)return nextFrame()
+    gl.flush()
+    try{
+      while(!dead&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)await nextFrame()
+    }finally{if(!dead)gl.deleteSync(fence)}
+  }
+  async function warmUp(){
+    // First paint must include the solved bounce volume, sun shadow and
+    // prefiltered HDR probe. The white layer remains up for all rehearsal draws.
+    let mediaFraction=0,geometry=0
+    const report=()=>progress(22+14*mediaFraction+60*geometry)
+    const assets=media.load(fraction=>{mediaFraction=fraction;report()})
     prepareClub()
-    for(const i of [1,3,4,5,6,2]){
-      await nextFrame()
+    const order=[1,3,4,5,6,2]
+    const ready={speed:0,side:0,walking:false,followGame:false,prewarming:true,reduced:true,venueTime:0,clubControls:{gentle:true},
+      zone:0,pose:endpoint(0,innerWidth/innerHeight<.84),sunrise:1}
+    await nextFrame()
+    if(dead)return
+    resize()
+    // Submit the compilation jobs without waiting between scenes. WebGL
+    // implementations with parallel shader compilation can overlap the work.
+    const prepared=new Map()
+    renderer.setRenderTarget(rt)
+    try{prepared.set(0,renderer.compileAsync(scene,camera))}
+    finally{renderer.setRenderTarget(null)}
+    for(const [n,i] of order.entries()){
+      if(i===2)await preparation
       if(dead)return
-      if(i===2){
-        await preparation
-        if(dead||clubFailure)break
-      }
-      progress(32+staged.size*9,['','Building the stands','Tuning the stage','Hanging the films','Powering the lab','Setting up the room','Lighting the nave'][i])
-      await nextFrame()
-      if(dead)return
+      if(i===2&&clubFailure)break
       const space=withCar(build[i](mobile,invalidate),i)
       staged.set(i,space)
-      // Passes outside the scene (the club console, reflections and bloom)
-      // share the same context but are resized only for the active venue.
-      await renderer.compileAsync(space.scene,camera)
+      if(i===5)threshold=createThreshold(renderer,scene,space.scene,den,type,mobile)
+      renderer.setRenderTarget(rt)
+      try{prepared.set(i,renderer.compileAsync(space.scene,camera))}
+      finally{renderer.setRenderTarget(null)}
+      geometry=(n+1)*.075
+      report()
+      await nextFrame()
     }
-    progress(87,'Preparing previews')
-    await assets
-    canvas.dataset.staged=String(staged.size)
+    await Promise.all([illumination,prepared.get(0)])
+    if(dead)return
     renderer.shadowMap.needsUpdate=true
+    renderWorld(ready,1/60)
+    geometry=.5
+    report()
+    await nextFrame()
+    if(dead)return
+    // Include the side glazing and lounge with the final HDR environment.
+    renderWorld({...ready,pose:{x:-2.4,z:2.75,yaw:Math.PI/2,pitch:0}},1/60)
+    await nextFrame()
+    if(dead)return
+    if(threshold)renderWorld({...ready,pose:{x:1.65,z:10,yaw:Math.PI,pitch:0}},1/60)
+    // The studio and each hall compile different video programs because
+    // their lights, shadows and fog differ. Warm each variant once.
+    function warmScreens(){
+      renderer.setRenderTarget(rt)
+      try{return previews.warmVideo(renderer,camera,venue?.scene||scene)}
+      finally{renderer.setRenderTarget(null)}
+    }
+    const screens=[warmScreens()]
+    geometry=.54
+    report()
+    await nextFrame()
+    if(dead)return
+    // The first view of each chapter used to pay for buffer uploads,
+    // reflection targets and post processing. Draw with the actual materials
+    // and cameras here. Include both the corridor and field sightlines.
+    const views=[[1,0],[1,8.1],[1],[2],[2,0],[3],[4],[5],[6]]
+    for(const [n,[i,seconds]] of views.entries()){
+      if(!staged.has(i))continue
+      await prepared.get(i)
+      if(dead)return
+      const pose=seconds==null?endpoint(i):shot(i,seconds)
+      renderWorld({...ready,pose,zone:i,label:i===2?'Backstage':''},1/60)
+      if(i!==views[n+1]?.[0])screens.push(warmScreens())
+      geometry=.55+.4*(n+1)/views.length
+      report()
+      await nextFrame()
+      if(dead)return
+    }
+    await Promise.all([assets,...screens])
+    if(dead)return
+    // The room's second draw uses the prefiltered environment for the
+    // mirror pass as well. Prime the transition lens on this hidden frame.
+    renderWorld(ready,1/60)
+    const trip={seam:.2}
+    flight.draw({tour:trip,elapsed:.1})
+    flight.draw({tour:trip,elapsed:.21})
+    flight.draw({tour:null})
+    geometry=1
+    report()
+    await waitForGPU()
+    canvas.dataset.staged=String(staged.size)
+    canvas.dataset.primed='ready'
   }
   function disposeVenue(space){
     space.dispose?.()
     disposeScene(space.scene)
-  }
-  function leaveVenue(){
-    previews.dispose()
-    if(venue)disposeVenue(venue)
-    venue=null
   }
   const flight=flightLens(renderer,camera)
   const film=optics(renderer,camera,light,type,mobile)
@@ -155,21 +232,18 @@ export function createWorld(canvas,onReady,failed,invalidate){
   function frame(s,dt){
     renderWorld(s,dt)
     flight.draw(s)
+    if(first){first=false;onReady()}
   }
   function renderWorld(s,dt){
     if(zone!==s.zone){
-      leaveVenue()
+      const throughBedroom=(zone===0&&s.zone===5)||(zone===5&&s.zone===0)
       zone=s.zone
-      if(zone){
-        venue=staged.get(zone)||withCar(build[zone](mobile,invalidate),zone)
-        staged.delete(zone)
-        if(zone===2)renderer.shadowMap.needsUpdate=true
-      }
+      venue=staged.get(zone)
+      if(zone===2&&s.prewarming)renderer.shadowMap.needsUpdate=true
       previews.watch(venue?.scene||studio.inside)
       targets=null
-      if(scale!==1){scale=1;width=0}
       fast=slow=zoom=0
-      fieldOfView=null
+      if(!throughBedroom)fieldOfView=null
       s.clubEffects=venue?.effects
       camera.far=zone===2?75:480
       canvas.dataset.people=venue?.people||0
@@ -210,7 +284,10 @@ export function createWorld(canvas,onReady,failed,invalidate){
       const centred=1-T.MathUtils.smoothstep(Math.abs(x),.05,1.9)
       camera.rotation.x-=.315*centred*T.MathUtils.smoothstep(-z,13.85,14.64)
     }
-    const wide=Math.max(zone||s.liftFrame?67:0,tourFov(camera.aspect))+(s.walking?5:0)+Math.max(0,weight-1)*7
+    const gap=zone===0||zone===5?doorOpening(zone,s.pose):0
+    const studioFov=tourFov(camera.aspect)
+    const wide=studioFov+Math.max(0,67-studioFov)*(zone||s.liftFrame?1:gap)
+      +(s.walking?5:0)+Math.max(0,weight-1)*7
     // Push up to the glass and track an actual position on the field.
     // Damp the move with the lens. A narrow phone needs a wider vertical
     // angle to hold a route and its coverage in the same frame.
@@ -247,6 +324,11 @@ export function createWorld(canvas,onReady,failed,invalidate){
     camera.fov=fieldOfView
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
+    if(threshold&&(zone===0||zone===5)){
+      if(!zone&&gap>0)staged.get(5).update(clock,s.reduced)
+      threshold.update(zone,camera,gap)
+      canvas.dataset.bedroomDoor=gap.toFixed(3)
+    }
     previews.update(camera,!!s.page||s.reduced||s.followGame)
     canvas.dataset.previews=String(previews.count)
     canvas.dataset.lens=s.telescope?'telescope':s.followGame?'field':'wide'
@@ -259,10 +341,9 @@ export function createWorld(canvas,onReady,failed,invalidate){
       // Let the original show perform its own light transport, screen-space
       // reflections, fog integration and tone mapping exactly once.
       venue.draw(s,dt,scale)
-      if(first){first=false;onReady()}
       return
     }
-    if(venue && light.sun.shadow.map && !first){renderVenue();return}
+    if(venue){renderVenue();return}
     // Keep the sign out of the establishing shot. Its glass is physically
     // anchored over the lounge table and visible on approach from either side.
     const fade=T.MathUtils.smoothstep(5.87-Math.hypot(x+4.06,z-.07),0,1.03)
@@ -282,7 +363,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     // full render when the studio slab lies entirely outside the lens.
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     air.motes.visible=false
-    if(first||!scene.environment||frustum.intersectsBox(polishedFloor)){
+    if(!scene.environment||frustum.intersectsBox(polishedFloor)){
       mirror.matrix.copy(invertY).multiply(camera.matrixWorld).multiply(invertY)
       mirror.projectionMatrix.copy(camera.projectionMatrix)
       mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
@@ -305,9 +386,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
       canvas.dataset.gi='ready'
     }
     air.update(clock,canvas.height)
-    if(venue)renderVenue()
-    else film.render(scene,clock)
-    if(first){first=false;onReady()}
+    film.render(scene,clock)
   }
   // Match the lens pass before tracing the pointer. Only test the screens,
   // never the tens of thousands of instanced people behind them.
@@ -331,13 +410,15 @@ export function createWorld(canvas,onReady,failed,invalidate){
   }
   return {frame,pick,prepareClub,warmUp,dispose(){
     dead=true
+    notifyLight()
     media.dispose()
+    previews.dispose()
+    threshold?.dispose()
     for(const space of staged.values())disposeVenue(space)
     staged.clear()
     canvas.removeEventListener('webglcontextlost',lose)
-    previews.dispose();air.dispose();light.dispose()
+    air.dispose();light.dispose()
     disposeScene(scene)
-    leaveVenue()
     rt.dispose();cube.dispose();film.dispose();flight.dispose();renderer.dispose()
   }}
 }

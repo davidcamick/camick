@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // Each venue owns a different world origin. Carry the outgoing light and
-// motion over the join without keeping two full scenes resident. This is a
+// motion over the join without a second live render. This is a
 // GPU copy of the live framebuffer, after the venue's own tone mapping.
 export function flightLens(renderer,camera){
   let owner,frame
@@ -47,7 +47,10 @@ export function flightLens(renderer,camera){
     const trip=s.tour
     const t=trip?.seam!=null?s.elapsed-trip.seam:Infinity
     if(s.reduced||t<-.22||t>=.28){
-      if(frame)release()
+      // Keep a single allocation ready for the next crossing. The owner
+      // guard prevents a previous scene from appearing on a skipped seam.
+      owner=null
+      if(frame&&(frame.image.width!==renderer.domElement.width||frame.image.height!==renderer.domElement.height))release()
       return
     }
     if(t<0){

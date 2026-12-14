@@ -85,6 +85,20 @@ export function previewDeck(mobile){
     faces=[]
     root.traverse(obj=>{if(obj.userData.display?.film)faces.push(obj)})
   }
+  // Three uses a separate sRGB shader for video. Compile the actual screen
+  // material in this room's lighting without starting a decoder per film.
+  function warmVideo(renderer,camera,scene){
+    const screen=faces.find(f=>f.userData.display.film.preview)
+    if(!screen||navigator.connection?.saveData)return
+    const video=new T.VideoTexture(document.createElement('video'))
+    video.colorSpace=T.SRGBColorSpace
+    show(screen,video)
+    try{return renderer.compileAsync(screen,camera,scene)}
+    finally{
+      show(screen,screen.userData.display.still)
+      video.dispose()
+    }
+  }
   function start(film){
     const video=document.createElement('video')
     video.muted=video.defaultMuted=video.loop=video.playsInline=true
@@ -135,5 +149,5 @@ export function previewDeck(mobile){
       show(f,feed.views.get(ratio))
     }
   }
-  return {watch,update,dispose:stop,get count(){return active.size}}
+  return {watch,warmVideo,update,dispose:stop,get count(){return active.size}}
 }

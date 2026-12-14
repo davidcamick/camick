@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>David Camick — Videographer, Developer &amp; Student</title>
   <meta name="club-music" content="club.mp3">
-  <meta name="theme-color" content="#141311">
+  <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="On the road with Alabama Football, behind the stage at Two Dimes and building apps in Tuscaloosa. Explore David Camick’s films, projects and story.">
   <meta property="og:type" content="website">
@@ -16,74 +16,44 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <style>
-    /* Render before the application bundle, including on a cold phone. */
+    html,body {margin:0;background:white}
     #first-light {
-      --ink:#fff8ed; --sun:#ffb869; --level:.01;
-      position:fixed; inset:0; z-index:100; overflow:hidden; display:grid; place-items:center;
-      color:var(--ink); background:radial-gradient(ellipse at 50% 36%,#292829,#17191e 48%,#0c0e12 88%);
-      font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+      color-scheme:light; color:#080808; background:#fff; position:fixed; inset:0; z-index:100;
+      display:grid; place-items:center; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
     }
-    #first-light .exposure {width:min(74vw,70vh,360px); text-align:center; position:relative}
-    #first-light .skyline {
-      position:relative; height:min(20vw,21vh,101px); margin:0 -50%; clip-path:inset(-100% 0 0);
-      background:radial-gradient(ellipse at 50% 112%,#ff9e4890,transparent 67%);
-    }
-    #first-light .skyline:before {
-      content:""; display:block; position:absolute; inset:auto 0 0;
-      margin:auto; width:12%; aspect-ratio:1; border-radius:50%;
-      background:linear-gradient(#fffef0,#ffd18d 45%,#ff7137); box-shadow:0 0 12px #ffba5e,0 0 64px 18px #ff7739c2;
-      transform:translateY(calc(97% - 63% * var(--level)));
-    }
-    #first-light .skyline:after {
-      content:""; position:absolute; inset:auto 0 0; height:1px;
-      background:linear-gradient(90deg,transparent,#ffb27088 35%,#fffbe6, #ffb27088 65%,transparent);
-    }
-    #first-light svg {position:absolute; left:50%; bottom:0; width:50%; height:100%; transform:translateX(-50%)}
+    #first-light .exposure {width:min(224px,74vw);text-align:center}
     #first-light strong {
-      display:block; margin:.36em 0 .72em; padding-right:.07em; font-size:min(14vw,14vh,76px);
-      line-height:1; font-weight:800; letter-spacing:-.075em;
+      display:block; font-weight:800; font-size:clamp(34px,9.6vw,44px); line-height:1;
+      letter-spacing:-.075em; padding-right:.06em; margin-bottom:25px;
     }
-    #first-light .scale {position:relative; height:2px; overflow:hidden; background:#fff2}
+    #first-light .scale {height:2px;overflow:hidden;background:#e8e8e8;border-radius:2px}
     #first-light .scale i {
-      display:block; height:100%; transform-origin:left; transform:scaleX(var(--level));
-      background:linear-gradient(90deg,#d57844,var(--sun) 80%,#fff2c9)
+      display:block; height:100%; background:#080808; transform-origin:left;
+      transform:scaleX(0); will-change:transform;
     }
-    #first-light .scale:after {
-      content:""; position:absolute; inset:0;
-      background:linear-gradient(90deg,transparent 24%,#fff7d760 50%,transparent 76%);
-      animation:meter-sweep 1.8s ease-in-out infinite;
-    }
-    @keyframes meter-sweep {from{transform:translateX(-82%)}to{transform:translateX(82%)}}
     #first-light .readout {
-      display:flex; justify-content:space-between; gap:8px; margin-top:13px;
-      font:500 clamp(9px,2.45vw,11px)/1.3 SFMono-Regular,Consolas,"Liberation Mono",monospace;
-      text-transform:uppercase; letter-spacing:.105em; color:#e7dcd1; text-align:left;
+      display:flex; align-items:center; justify-content:space-between; margin-top:10px;
+      font-size:12px; line-height:1.3; font-weight:450; letter-spacing:-.025em; color:#333;
     }
-    #first-light b {color:var(--sun); font-weight:500}
-    #first-light.complete {opacity:0; transition:opacity .64s .09s ease; pointer-events:none}
-    #first-light.complete .exposure {transform:translateY(-6px); transition:transform .62s ease-out}
-    @media (prefers-reduced-motion:reduce) {
-      #first-light .scale:after {animation:none}
-      #first-light .skyline:before {transform:translateY(45%)}
+    #first-light b {
+      font:500 11px/14px SFMono-Regular,Consolas,monospace;color:#080808;
+      font-variant-numeric:tabular-nums;text-align:right;overflow:hidden;height:14px;width:4ch;
     }
+    #first-light b span {display:block;height:100%;white-space:pre;will-change:transform}
+    #first-light.complete {opacity:0;transition:opacity .78s .15s cubic-bezier(.45,0,.2,1)}
+    @media (prefers-reduced-motion:reduce) {#first-light.complete {transition:none}}
   </style>
   <template id="first-light-template">
-    <div id="first-light" role="progressbar" aria-label="Loading David Camick’s portfolio" aria-valuenow="1">
+    <div id="first-light" role="progressbar" aria-label="Loading David Camick’s portfolio" aria-valuenow="0">
       <div class="exposure">
-        <div class="skyline" aria-hidden="true">
-          <svg viewBox="0 0 360 100" fill="none" stroke="#ffdec4" stroke-width="1.5">
-            <path d="M90 100a90 90 0 0 1 180 0" opacity=".57" stroke-dasharray="1 6.07"/>
-            <path d="M180 2v15m-49 0 6 10m86 0 6-10m-134 34 10 6m150 0 10-6" opacity=".85"/>
-          </svg>
-        </div>
-        <strong>CAMICK</strong>
+        <strong>Camick</strong>
         <div class="scale"><i></i></div>
-        <div class="readout"><span>Loading portfolio</span><b>1%</b></div>
+        <div class="readout"><span>Getting your experience ready</span><b aria-hidden="true"><span>0%</span></b></div>
       </div>
     </div>
   </template>
 </head>
-<body style="margin:0;background:#141311">
+<body>
   <script>document.body.prepend(document.getElementById('first-light-template').content)</script>
   <div id="root"></div>
   <noscript><h1>David Camick</h1><p>Videographer, developer and student in Tuscaloosa, Alabama.</p><a href="https://drive.google.com/file/d/1W6gNDy5tgLfgEZT6KZJ6igLquwW3gAHJ/view">Cover reel</a> · <a href="/assets/other assets/David Camick - Resume 2026 (Video).pdf">Résumé</a> · <a href="mailto:david@camick.org">Contact</a></noscript>

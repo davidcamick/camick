@@ -9,14 +9,16 @@ export function primeMedia(){
   const controller=new AbortController()
   const { signal }=controller
   const owned=new Map()
-  async function load(){
-    if(window.__camickFiles)return
+  async function load(progress=()=>{}){
+    if(window.__camickFiles){progress(1);return}
     const paths=new Set([...aboutPhotos.map(p=>p.src), ...films.map(f=>f.poster)])
     if(!navigator.connection?.saveData){
       for(const f of films)if(f.preview)paths.add(f.preview)
       paths.add('/assets/dimes/club.mp3')
     }
     const queue=[...paths].filter(p=>p.startsWith('/'))
+    const total=queue.length
+    let completed=0
     // Optional artwork must never strand a visitor behind the opening titles.
     const limit=setTimeout(()=>controller.abort(),14500)
     async function worker(){
@@ -33,10 +35,11 @@ export function primeMedia(){
             cachedMedia.set(path,url)
           }
         }catch{/* Use the normal URL on demand if prefetch was interrupted. */}
+        finally{progress(++completed/total)}
       }
     }
     try{await Promise.all(Array.from({length:5},worker))}
-    finally{clearTimeout(limit)}
+    finally{clearTimeout(limit);progress(1)}
   }
   return {load,dispose(){
     controller.abort()
