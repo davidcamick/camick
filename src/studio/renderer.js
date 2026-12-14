@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { createVenue, disposeScene } from '../venues/scenes.js'
 import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
 import { room } from './room.js'
@@ -12,7 +13,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const type=hdr?T.HalfFloatType:T.UnsignedByteType
   const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
   const camera=new T.PerspectiveCamera(60,1,.042,480)
-  const scene=new T.Scene(), outside=horizon(), studio=room(invalidate)
+  const scene=new T.Scene(), outside=horizon(mobile), studio=room(invalidate)
   scene.add(outside,studio.inside)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
@@ -32,6 +33,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
   })
   const air=dust(light,mobile)
   scene.add(air.motes)
+  let venue,zone=0
   const film=optics(renderer,camera,light,type,mobile)
   canvas.dataset.hdr=hdr?'float16':'standard'
   const lose=event=>{event.preventDefault();failed()}
@@ -48,7 +50,14 @@ export function createWorld(canvas,onReady,failed,invalidate){
     rt.setSize(Math.max(2,Math.floor(w*.49)),Math.max(2,Math.floor(h*.49)))
   }
   function frame(s,dt){
-    if(dt>.038&&s.walking)slow++;else slow=Math.max(0,slow-1)
+    if(zone!==s.zone){
+      if(venue)disposeScene(venue.scene)
+      zone=s.zone
+      venue=zone?createVenue(zone,mobile,invalidate):null
+      canvas.dataset.people=venue?.people||0
+      priorYaw=null
+    }
+    if(dt>.038&&(s.walking||s.tour))slow++;else slow=Math.max(0,slow-1)
     if(slow>=22&&scale>.7){scale*=.82;width=0;slow=0}
     if(width!==canvas.clientWidth||height!==canvas.clientHeight)resize()
     const {x,z,pitch,yaw}=s.pose
@@ -65,14 +74,20 @@ export function createWorld(canvas,onReady,failed,invalidate){
     const breath=.006*Math.sin(clock*1.5)
     const foot=weight*(.031*Math.sin(2*phase-.55)-.006*Math.cos(4*phase))
     const bounce=weight*(.005*Math.sin(2*phase)+.002*Math.sin(4*phase+.31))
-    camera.position.set(x+sway*Math.cos(yaw),1.56+breath+foot,z-sway*Math.sin(yaw))
+    camera.position.set(x+sway*Math.cos(yaw),(s.pose.eye??1.56)+breath+foot,z-sway*Math.sin(yaw))
     camera.rotation.set(pitch+breath*.29+bounce,yaw+.004*weight*Math.cos(phase)+.0025*Math.sin(.95*clock),
-      bank+.009*weight*Math.sin(phase+.55)+.0014*Math.sin(clock*1.25),'YXZ')
-    const desired=tourFov(camera.aspect)+(s.walking?5:0)+Math.max(0,weight-1)*7
+      (s.pose.roll||0)+bank+.009*weight*Math.sin(phase+.55)+.0014*Math.sin(clock*1.25),'YXZ')
+    const desired=Math.max(zone?69:0,tourFov(camera.aspect))+(s.walking?5:0)+Math.max(0,weight-1)*7
     fieldOfView=fieldOfView==null||s.reduced?desired:fieldOfView+(desired-fieldOfView)*follow
     camera.fov=fieldOfView
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
+    if(venue && light.sun.shadow.map){
+      venue.update(s.venueTime,s.reduced,camera)
+      film.render(venue.scene,clock,zone)
+      return
+    }
+    outside.userData.update(clock,s.reduced,camera)
     // Reflect the full pose, including roll, about the floor plane. Flip local
     // Y once more to restore handedness and project with the resulting matrix.
     mirror.matrix.copy(invertY).multiply(camera.matrixWorld).multiply(invertY)
@@ -95,22 +110,17 @@ export function createWorld(canvas,onReady,failed,invalidate){
       canvas.dataset.gi='ready'
     }
     air.update(clock,canvas.height)
-    film.render(scene,clock)
+    if(venue){
+      venue.update(s.venueTime,s.reduced,camera)
+      film.render(venue.scene,clock,zone)
+    }else film.render(scene,clock)
     if(first){first=false;onReady()}
   }
   return {frame,dispose(){
     canvas.removeEventListener('webglcontextlost',lose)
-    air.dispose();light.dispose();outside.userData.dispose()
-    const resources=new Set()
-    scene.traverse(o=>{
-      if(!o.isMesh)return
-      resources.add(o.geometry)
-      for(const mat of [o.material].flat()){
-        resources.add(mat)
-        for(const value of Object.values(mat))if(value?.isTexture)resources.add(value)
-      }
-    })
-    for(const resource of resources)resource.dispose()
+    air.dispose();light.dispose()
+    disposeScene(scene)
+    if(venue)disposeScene(venue.scene)
     rt.dispose();cube.dispose();film.dispose();renderer.dispose()
   }}
 }

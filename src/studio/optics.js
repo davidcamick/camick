@@ -24,7 +24,7 @@ uniform sampler2D picture, glow;
 uniform highp sampler2D depthMap;
 uniform highp sampler2DShadow sunDepth;
 uniform mat4 invProj, world, toShadow;
-uniform float time, exposure;
+uniform float time, exposure, venue, veil;
 uniform vec2 px;
 uniform vec3 sunward, eye;
 float hash(vec2 p){
@@ -105,9 +105,16 @@ void main(){
   vec2 fringe=p*r*.0035;
   vec3 scene=vec3(texture(picture,uv+fringe).r,texture(picture,uv).g,texture(picture,uv-fringe).b);
   scene=antiAlias(uv,scene);
-  vec3 mist=scatter(delta,n);
+  vec3 mist=vec3(0.);
+  if (venue<.5)mist=scatter(delta,n)*1.16;
+  else if(venue<1.5){
+    // Dust in the tunnel gives way to the wider atmospheric veil in the bowl.
+    float sunAngle=max(0.,dot(normalize(delta),sunward));
+    mist=(vec3(.065,.038,.052)+vec3(.152,.078,.028)*pow(sunAngle,6.))*
+      (1.-exp(-length(v)*.008))*veil;
+  }else mist=vec3(.044,.018,.072)*(1.-exp(-length(v)*.028));
   vec3 bloom=halation(uv,1.)*.07+halation(uv,3.)*.104+halation(uv,5.)*.14;
-  vec3 col=scene*cavity(v,uv,n)*exp(-min(length(v),16.)*.016)+mist+bloom;
+  vec3 col=scene*cavity(v,uv,n)*exp(-min(length(v),16.)*.016)+mist+bloom*(venue>1.5?1.47:1.18);
   // Warm highlights with a cooler toe. Fitted ACES curve on linear radiance.
   col*=exposure*(1.-.98*r);
   col+=vec3(.001,.003,.006)*exp(-col*5.);
@@ -130,7 +137,7 @@ export function optics(renderer,camera,light,type,mobile){
   const val=value=>({value})
   const u={
     picture:val(image.texture),px:val(new T.Vector2()),depthMap:val(image.depthTexture),glow:val(glow.texture),
-    sunDepth:val(null),toShadow:val(sun.shadow.matrix),exposure:val(1.045),invProj:val(camera.projectionMatrixInverse),
+    sunDepth:val(null),toShadow:val(sun.shadow.matrix),exposure:val(1.045),venue:val(0),veil:val(0),invProj:val(camera.projectionMatrixInverse),
     eye:val(camera.position),world:val(camera.matrixWorld),sunward:val(dir),time:val(0)
   }
   const pass=(fragmentShader,uniforms)=>new T.ShaderMaterial({
@@ -144,7 +151,10 @@ export function optics(renderer,camera,light,type,mobile){
       glow.setSize(Math.max(2,w>>2),Math.max(2,h>>2))
       u.px.value.set(1/w,1/h)
     },
-    render(scene,t){
+    render(scene,t,zone=0){
+      u.venue.value=zone
+      u.veil.value=zone===1?T.MathUtils.clamp((85-camera.position.z)/16,0,1):0
+      u.exposure.value=zone===2?1.12:zone===1?.97:1.045
       renderer.setRenderTarget(image)
       renderer.render(scene,camera)
       u.sunDepth.value=sun.shadow.map.depthTexture

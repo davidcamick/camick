@@ -28,7 +28,12 @@ try {
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
-      await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
+      const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:69})
+      if(process.env.CI && (mobile?['football','live','gallery']:['home','football','look','entrance','walk','tunnel','locker','live','dj','gallery','faith']).includes(label)){
+        console.log('::group::Proof '+name+' '+label)
+        for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
+        console.log('::endgroup::')
+      }
       console.log(name,label,layout)
 
     }
@@ -40,6 +45,7 @@ try {
     if(mobile){
       await button('Explore').tap()
       await p.locator('[data-stick]').waitFor()
+      assert.equal(await p.locator('.finder button').count(),0)
       await button('Exit walk').tap()
     }else{
       const pose=async()=> (await canvas.getAttribute('data-pose')).split(',').map(Number)
@@ -61,31 +67,39 @@ try {
     else await p.mouse.wheel(0,600)
     await button('View 4 films').waitFor()
 
+    await p.locator('canvas[data-zone="1"]').waitFor()
+    assert.ok(Number(await canvas.getAttribute('data-people'))>40000)
     await snap('football')
-    if(!mobile) {
-      await p.keyboard.press('ArrowDown')
-      await button('View 7 films').waitFor()
-      await snap('live')
-      await p.keyboard.press('ArrowUp')
+    if(!mobile){
+      for(const [location,key] of [['Walk of Champions','walk'],['Team entrance','entrance'],['Locker room','locker'],['Tunnel','tunnel']]){
+        await button('Go to '+location).click()
+        await snap(key)
+      }
     }
     await button('View 4 films').click()
-    assert.equal(await p.locator('dialog .card').count(),4)
+    await p.locator('dialog .showcase[data-film="bama-cinematic"]').waitFor()
+    assert.equal(await p.locator('dialog .film-picker button').count(),4)
     await snap('gallery')
-    await p.locator('dialog .card').first().click()
+    await button('Next film').click()
+    await p.locator('dialog .showcase[data-film="uga-bama-wake-up"]').waitFor()
+    await p.keyboard.press('ArrowLeft')
+    await p.locator('dialog .showcase[data-film="bama-cinematic"] .showcase-play').click()
     await p.locator('iframe[src*="1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe"]').waitFor()
     await button('Close').click()
-    if(mobile){
-      await button('Walk').tap()
-      await p.locator('[data-stick]').waitFor()
-      await button('Exit walk').tap()
-    }else{
-      await p.keyboard.down('w')
-      await button('Exit walk').waitFor()
-      await p.keyboard.up('w')
-      await p.keyboard.press('Escape')
-      await p.mouse.wheel(0,600)
-      await button('View 7 films').waitFor()
+    await p.keyboard.press('ArrowDown')
+    await button('View 7 films').waitFor()
+    await p.locator('canvas[data-zone="2"]').waitFor()
+    assert.ok(Number(await canvas.getAttribute('data-people'))>4100)
+    await snap('live')
+    if(!mobile){
+      await button('Go to DJ booth').click()
+      await snap('dj')
+      await button('Go to Backstage').click()
+      await snap('hall')
     }
+    await button('View 7 films').click()
+    assert.equal(await p.locator('dialog .film-picker button').count(),7)
+    await button('Close').click()
     await button('Menu').click()
     await p.locator('dialog .index-row').nth(4).click()
     if(!mobile)await snap('lab')
@@ -93,11 +107,16 @@ try {
     await p.getByText('Feed Bama',{exact:true}).waitFor()
     await button('Close').click()
     await p.goto(origin+'/#camp/gallery')
-    await p.locator('dialog .camp-head').waitFor()
-    assert.equal(await p.locator('dialog .card').count(),3)
+    await p.locator('dialog .bio').waitFor()
+    assert.equal(await p.locator('dialog .showcase').count(),0)
+    await button('Close').click()
+    if(!mobile)await snap('story')
+    await p.goto(origin+'/#faith/gallery')
+    await p.locator('dialog .showcase[data-film="covecrest-5"]').waitFor()
+    assert.equal(await p.locator('dialog .film-picker button').count(),3)
     await button('Close').click()
     if(!mobile){
-      await snap('story')
+      await snap('faith')
       // Isolate pointer capture from the compositor screenshot pass.
       await p.keyboard.press('Home')
       await p.waitForFunction(()=>document.querySelector('canvas').dataset.pose.startsWith('0.750,4.000,'))

@@ -8,7 +8,7 @@ import { chapters, films, indexOfFilm, resume, reel } from '../src/data/catalog.
 import { address, route } from '../src/world/route.mjs'
 
 test('filmography and providers',()=>{
-  assert.deepEqual(chapters.map(c=>c.films.length),[0,4,7,3,0,3])
+  assert.deepEqual(chapters.map(c=>c.films.length),[0,4,7,3,0,0,3])
   assert.equal(films.length,18)
   assert.equal(new Set(films.map(f=>f.href)).size,18)
   for(const f of films) {

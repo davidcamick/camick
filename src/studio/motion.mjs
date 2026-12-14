@@ -6,7 +6,8 @@ const stops = [
   [3.68, .52, -PI/2+.12, .057],
   [3.43, 6.9, -PI/2, .046],
   [0, -6.65, 0],
-  [-2, 6.65, PI]
+  [-2, 6.65, PI],
+  [0, -7.67, PI, .064]
 ]
 
 // Keep the complete physical heading and print visible on narrower screens.
@@ -16,7 +17,8 @@ const portraitStops = [
   [-.46, 1.86, -PI/2+.216, .02],
   [-.22, 6.9, -PI/2, .02],
   [0, -5.02, 0],
-  [-2, 4.55, PI]
+  [-2, 4.55, PI],
+  [0, -8.24, PI, .06]
 ]
 export function makePose(index, portrait = false) {
   const [x, z, yaw, pitch = 0] = (portrait ? portraitStops : stops)[index]

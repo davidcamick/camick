@@ -1,7 +1,8 @@
 import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Gamepad2, Play, X } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft } from 'lucide-react'
 import { chapters, padded } from './data/catalog.mjs'
+import { cuts } from './venues/routes.mjs'
 import { max } from './world/route.mjs'
 import { useJourney } from './useJourney'
 import Panel from './Panel'
@@ -36,6 +37,10 @@ function Waypoints({index,go}) {
 }
 function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
+  const venue=index===1||index===2
+  const sceneTitle=j.spot||chapter.name
+  const prompt=j.focus===10?'Return to studio':j.focus===11?'Walk of Champions':j.focus===12?'Go backstage':
+    index===0?'Cover reel + résumé':venue?'View '+chapter.films.length+' films':chapter.name
   return <>
     <header className="topbar">
       <button className="brand" onClick={()=>go(0)} aria-label="David Camick, home">
@@ -54,26 +59,35 @@ function Controls({journey:j}) {
       <strong>{index?chapter.title:'CAMICK'}</strong>
       <span className="mono">{j.graphics==='loading'?'Lighting the studio':'Videographer / Developer / Student'}</span>
     </div>}
-    {walking?<div className="finder">
+    {walking&&j.zone!==0&&<button className="return mono" onClick={j.backToStudio}><ArrowLeft size={14}/>{j.locked?'B · ':''}Studio</button>}
+    {walking?<div className={'finder'+(j.focus>=0?' engaged':'')}>
       <i/>
-      {j.focus>=0&&<button onClick={j.activate} className="mono"><kbd>E</kbd>{index?chapter.name:'Cover reel + résumé'} <ArrowUpRight size={14}/></button>}
+      {j.focus>=0&&<button onClick={j.activate} className="mono"><kbd>E</kbd>{prompt} <ArrowUpRight size={14}/></button>}
     </div>:<>
-    {index>0 && <div className="chapter-name mono" aria-live="polite">{padded(index)} &nbsp; / &nbsp; {chapter.name}</div>}
+    {index>0 && <div className="chapter-name mono" aria-live="polite" key={sceneTitle}>{padded(index)} &nbsp; / &nbsp; {sceneTitle}</div>}
+    {venue&&j.graphics==='ready'&&<nav className="scene-cuts" aria-label="Tour stops">
+      {cuts[index].map(([title,seconds])=><button key={title} onClick={()=>j.seek(seconds)} aria-label={'Go to '+title} title={title}
+        aria-current={j.spot.toLowerCase().includes(title.toLowerCase())||(title==='Field'&&j.spot.includes('Bryant'))?'step':undefined}><span>{title}</span></button>)}
+    </nav>}
+    {venue&&j.touring&&<div className="tour-meter"><i/></div>}
     <div className="actions" key={'actions'+index}>
       {!index?<><button className="pill primary" onClick={()=>open('reel')}><Play size={16} fill="currentColor" strokeWidth={1.8}/>Cover reel + résumé</button>
         <button className="pill secondary" disabled={j.graphics==="loading"} onClick={()=>j.graphics==="fallback"?open("menu"):mode(true,true)}>Explore <Footprints size={17}/></button></>:
         <><button className="round" aria-label="Previous location" onClick={()=>go(index-1)}><ChevronLeft size={20}/></button>
-        <button className="pill primary" onClick={()=>open('gallery')}>{index===4?'View projects':index===5?'My story & Life Teen':'View '+chapter.films.length+' films'} <ArrowUpRight size={18}/></button>
+        <button className="pill primary" onClick={()=>open('gallery')}>{index===4?'View projects':index===5?'About me':index===6?'Life Teen films':'View '+chapter.films.length+' films'} <ArrowUpRight size={18}/></button>
         <button className="round" aria-label={index===max?'Back to start':'Next location'} onClick={()=>go(index===max?0:index+1)}>{index===max?<ArrowUp size={18}/>:<ChevronRight size={20}/>}</button></>}
     </div>
     <Waypoints index={index} go={go}/></>}
+    {!walking&&venue&&j.graphics==='ready'&& <button onClick={j.touring?j.finish:j.replay} className="replay mono">
+      {j.touring?<><SkipForward size={14}/>Skip tour</>:<><RotateCcw size={14}/>Replay tour</>}
+    </button>}
     <footer className="bottom">
       {walking?<><Stick s={j.state}/><span className="move-hint mono">WASD move &nbsp; / &nbsp; {j.locked?"Mouse":"Drag"} look &nbsp; / &nbsp; Shift run &nbsp; / &nbsp; Esc exit</span></>:<Location/>}
       {!walking && <button className="scroll-tip mono" onClick={()=>go(index===max?0:index+1)}>
         {index===max?<ArrowUp size={15}/>:<i className="mouse"/>}
         <span>{index===max?'Back to start':<><span className="scroll-word">Scroll</span><span className="swipe-word">Swipe</span> to tour</>}</span>
       </button>}
-      {j.graphics!=='fallback'&& <button className="walk-toggle mono" aria-label={walking?"Exit walk":"Walk"} aria-pressed={walking} onClick={()=>walking?go(index):mode(true,true)}>
+      {j.graphics!=='fallback'&& <button className="walk-toggle mono" aria-label={walking?"Exit walk":"Walk"} aria-pressed={walking} onClick={()=>walking?j.leaveWalk():mode(true,true)}>
         {walking?<><X size={16}/>Exit walk</>:<><span className="keys" aria-hidden="true">{[...'WASD'].map(k=><kbd key={k}>{k}</kbd>)}</span><Gamepad2 className="gamepad" size={21}/><span>Walk</span></>}
       </button>}
       {j.graphics==='fallback'&&<button className="walk-toggle mono" onClick={()=>open('menu')}>All work <ArrowUpRight size={15}/></button>}

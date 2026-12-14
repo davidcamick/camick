@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cabinSites, village, streetlights, snowfall } from './weather.js'
 
 // All positions are in the same metre scale as the room. The ridge crests are
 // compressed in depth to keep the last one within the camera's precision range.
@@ -95,6 +96,10 @@ const hillside = functions + `
     float broad = field(xy*.21);
     vec3 color = vTint*(.32+.62*broad+.77*canopy);
     color += max(0.,canopy-.57)*vec3(.078,.052,.017);
+    float bank = (1.-smoothstep(13.,38.,length(vWorld.xz))) * .64;
+    float patch = smoothstep(.53,.81,canopy*.72+broad*.44);
+    vec3 snow = vec3(.38,.46,.59)+vTint.r*vec3(2.7,1.6,.61);
+    color = mix(color,snow,clamp(bank+.31*patch,0.,1.));
     gl_FragColor=vec4(scatter(color),1.);
 ` + end
 
@@ -106,8 +111,54 @@ const needles = functions + `
     float detail=field(29.*xy);
     if(vTint.r>0.0 && clumps*.57+detail*.43<.28) discard;
     vec3 color = abs(vTint)*(.43+clumps*.68+detail*.41);
+    // Spindrift clings to the exposed, brighter ends of the boughs.
+    float cover=smoothstep(.48,.72,.32*field(xy*1.4)+.38*clumps+.30*detail);
+    cover*=smoothstep(.007,.022,vTint.r);
+    color=mix(color,vec3(.41,.49,.63)*(.51+detail),cover*.82);
     gl_FragColor=vec4(scatter(color),1.);
 ` + end
+
+const timber = functions + `
+  void main(){
+    vec3 color=vTint;
+    float rough=field(vWorld.xz*7.+vWorld.y*11.);
+    if(vTint.r<1.)color*=.91+.19*rough;
+    // Keep the buildings a little clearer than the tree line behind them.
+    gl_FragColor=vec4(mix(color,scatter(color),.75),1.);
+` + end
+
+// A thin layer of accumulation just above the two existing concrete decks.
+// MeshStandardMaterial lets the real window frame cast shadows onto the snow.
+function snowbank(){
+  const positions=[],indices=[];
+  function patch(x0,z0,x1,z1,west){
+    const start=positions.length/3
+    const cols=west?15:84,rows=west?130:16
+    for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+      const x=x0+(x1-x0)*j/cols,z=z0+(z1-z0)*i/rows
+      const wind=sin(.76*x+z*.74)*.42+cos(z*1.31-x*.15)*.4+sin(x*2.52+z*3.12)*.18
+      const drift=(west?1-j/cols:1-i/rows)
+      const seam=min(1,min(i,rows-i,j,cols-j)*.82)
+      const level=-.077+seam*(.018+drift*.051+wind*.013+sin(x*14.56+z*14.1)*.003)
+      positions.push(x,level,z)
+      if(i<rows && j<cols){
+        const n=start+i*(cols+1)+j
+        indices.push(n,n+cols+1,n+1,n+1,n+cols+1,n+cols+2)
+      }
+    }
+  }
+  patch(-10.9,-13,-8.12,13,true)
+  patch(-8,-14.1,8,-11.10,false)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  const mat=new T.MeshStandardMaterial({color:0xdde6f2,roughness:.86,emissive:0x8196b4,emissiveIntensity:.34})
+  const bank=new T.Mesh(geo,mat)
+  bank.name='Wind-scoured balcony'
+  bank.receiveShadow=true
+  return bank
+}
 
 // [radius, elevation, amplitude, phase] of the successive valleys and crests.
 const ranges = [
@@ -163,7 +214,7 @@ function mountains() {
   return mesh
 }
 
-function forest(){
+function forest(sites){
   const rand=sequence(35742)
   const coords=[],colors=[],idx=[]
   function point(x,y,z,v){
@@ -173,6 +224,7 @@ function forest(){
   }
   function pine(a,band,t,h,detail) {
     const [x,y,z]=slope(a,band,t)
+    if(band<4&&sites.some(site=>(site.x-x)**2+(site.z-z)**2<32))return
     const sideways=abs(.433*x+.902*z)
     const ceiling=.8+.21*max(0,Math.hypot(x,z)-14)+min(3.6,max(0,sideways-16))
     h=min(h,ceiling-y)
@@ -231,7 +283,7 @@ function forest(){
   return mesh
 }
 
-export function horizon(){
+export function horizon(mobile=false){
   const outside=new T.Group()
   outside.name='Appalachian valley'
   const rand=sequence(4521)
@@ -254,7 +306,24 @@ export function horizon(){
   dome.setAttribute('tint',new T.BufferAttribute(new Float32Array(dome.attributes.position.count*3),3))
   layer('Evening sky',dome,sky,true)
   layer('Ridges',mountains(),hillside)
-  layer('Forest',forest(),needles)
-  outside.userData.dispose=()=>lattice.dispose()
+  const sites=cabinSites(slope)
+  const buildings=village(slope,sites,sequence(7781))
+  const lights=streetlights(buildings.lights)
+  const snow=snowfall(sequence(7105),mobile)
+  layer('Forest',forest(sites),needles)
+  layer('Timber chalets and valley city',buildings.mesh,timber)
+  outside.add(snowbank(),lights,snow)
+  outside.userData.update=(time,reduced,camera)=>{
+    for(const o of [lights,snow]){
+      if(!reduced)o.material.uniforms.time.value=time
+    }
+  }
+  outside.userData.dispose=()=>{
+    lattice.dispose()
+    for(const o of [lights,snow]){
+      o.geometry.dispose()
+      o.material.dispose()
+    }
+  }
   return outside
 }

@@ -82,7 +82,26 @@ export function room(invalidate){
 
   box(slab,0,-.12,0,16,.24,22,[.22,.2,.17])
   box(walls,0,5.62,0,16.65,.44,22.6,cast)
-  box(walls,8.19,2.7,0,.38,5.4,22,cast)
+  // Two open bays lead from the studio to independent, full-scale sets.
+  proxy(8.19,2.7,0,.38,5.4,22,cast)
+  const bays=[[-11,-8.36],[-5.44,-1.46],[1.46,11]]
+  for(const [a,b] of bays)box(walls,8.19,2.7,(a+b)/2,.38,5.4,b-a)
+  for(const z of [-6.9,0]) {
+    box(walls,8.19,4.12,z,.38,2.56,2.92)
+    const glow=new T.MeshBasicMaterial({color:z?new T.Color(6,.13,.18):new T.Color(.56,1.23,5)})
+    box(shadow,11.64,1.41,z,.12,2.92,3.1)
+    for(const side of [-1,1]){
+      box(shadow,9.8,1.41,z+side*1.45,3.7,2.87,.1)
+      box(shadow,9.8,1.41+side*1.474,z,3.72,.1,2.88)
+      for(let i=0;i<6;i++){
+        box(aluminum,8+i*.67,1.41,z+side*1.364,.145,2.81,.085)
+        box(glow,7.924+i*.67,1.41,z+side*1.363,.014,2.79,.027)
+        box(glow,9+i*.33,2.79,z+side*.81,.045,.05,1.22)
+      }
+      box(glow,9.07,.013,z+side*1.23,4.94,.014,.02)
+    }
+    box(glow,7.924,2.812,z,.014,.032,2.78)
+  }
   box(walls,0,2.7,11.19,16.5,5.4,.38,cast)
   box(walls,0,2.7,-11.19,4.9,5.4,.38,cast)
   box(walls,-9.45,-.22,0,2.9,.28,26,cast)
@@ -109,16 +128,17 @@ export function room(invalidate){
   for(let i=0;i<7;i++)box(aluminum,-8.18,4+i*.19,0,.45,.026,22)
   for(let z=-10.5;z<=11;z+=2.75)box(aluminum,-8.34,4.6,z,.036,1.47,.035)
   for(let z=-9;z<=9;z+=2.25){
+    if(Math.abs(z)<1.47||Math.abs(z+6.9)<1.47)continue
     box(shadow,7.998,2.7,z,.004,5.4,.009)
     for(const dz of [-.91,.91])for(let k=0;k<4;k++)for(const dy of [.18,1.17])
       form(7.997,k*1.35+dy,z+dz,-Math.PI/2)
   }
   for(let k=1;k<4;k++){
-    box(tie,7.998,k*1.35,0,.004,.008,22)
+    for(const [a,b] of bays)box(tie,7.998,k*1.35,(a+b)/2,.004,.008,b-a)
     box(tie,0,k*1.35,10.998,16,.008,.004)
   }
   for(let x=-8;x<=8;x+=2)box(tie,x,2.7,10.998,.008,5.4,.004)
-  for(const z of [-6.9,0,6.9])box(aluminum,7.97,.055,z,.075,.11,6.89)
+  for(const [a,b] of bays)box(aluminum,7.97,.055,(a+b)/2,.075,.11,b-a)
   // Walnut door leaf with narrow vertical reveals and a brushed pull.
   for(let i=0;i<44;i++)box(cedar[(i*i+1)%5],3.12+.11*i,2.69,10.91,.102,5.38,.18,oak)
   box(shadow,5.52,1.61,10.8,1.35,3.22,.08)
