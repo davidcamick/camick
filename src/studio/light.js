@@ -15,7 +15,7 @@ export function lighting(scene,{inside,boxes,slab},mobile,reflection,ready){
   const shadow=sun.shadow
   const size=mobile?2048:4096
   shadow.mapSize.set(size,size)
-  Object.assign(shadow.camera,{near:9,far:51,left:-14,right:14,top:8,bottom:-8})
+  Object.assign(shadow.camera,{near:7,far:54,left:-18.6,right:21.4,top:9,bottom:-8})
   shadow.camera.updateProjectionMatrix()
   shadow.bias=-.00012;shadow.normalBias=.012;shadow.radius=2.25
   scene.add(sun,sun.target)

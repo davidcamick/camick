@@ -1,3 +1,4 @@
+import { houseWalls, scope } from './house.mjs'
 // XZ coordinates in metres. Positive Y rotation turns from -Z toward -X.
 const { PI, min, max, hypot, sqrt } = Math
 const stops = [
@@ -37,6 +38,7 @@ export function tourFov(aspect) {
 
 const radius = .30
 const boxes = [
+  ...houseWalls,
   [-3.75, 3.75, -4, -3.4],   // divider
   [-3.45, 3.45, -3.4, -2.95], // bench
   [-6.02, -4.88, -1.32, 1.42], // sofa
@@ -44,6 +46,7 @@ const boxes = [
   [-1.6, 1.6, -10.79, -8.7] // workstation
 ]
 const circles = [
+  scope,
   [-5.85, -3.65, .44], // planter
   [3.25, -.52, .6], // tripod
   [4, -.8, .35] // case
@@ -70,8 +73,8 @@ function sweep({x, z}, dx, dz, margin = 0) {
     record(t, (u+t*dx)/size, (v+t*dz)/size)
   }
 
-  if (dx) record(((dx > 0 ? 8-r : r-8) - x)/dx, -Math.sign(dx), 0)
-  if (dz) record(((dz > 0 ? 11-r : r-11) - z)/dz, 0, -Math.sign(dz))
+  if (dx) record(((dx > 0 ? 8-r : r-11.73) - x)/dx, -Math.sign(dx), 0)
+  if (dz) record(((dz > 0 ? 18.35-r : r-14) - z)/dz, 0, -Math.sign(dz))
   for (const [x0,x1,z0,z1] of boxes) {
     if (dx) {
       const t = ((dx > 0 ? x0-r : x1+r) - x)/dx
@@ -117,7 +120,15 @@ const lanes = [
   [-7.1,-4.92], [-7.1,-2.16], [-5.8,-5.02], [-5.8,-2.18],
   [-6.9,2.24], [-4.4,2.24], [-2.68,1.74], [-2.68,-1.54],
   [1.85,-1.84], [1.85,.72], [3.66,.96], [5.22,.28], [5.22,-1.96],
-  [-2.53,-7.88], [2.53,-7.88]
+  [-2.53,-7.88], [2.53,-7.88],
+  // Two independent routes around the glass corner, then both sides
+  // of the hearth lounge's furniture. Also used on exit from a free walk.
+  [-6.76,2.75],[-8.91,2.75],[-10.15,5.5],[-10.16,10.11],
+  [-9.21,-5.13],[-9.21,-7.49],[-9.55,-12.41],[-5.21,-12.42],[-5.21,-9.55],
+  [5.52,9.66],[5.52,12.14],[5.52,16.6],
+  [1.27,11.85],[1.27,15.97],[3.19,16.56],[3.66,12.27],
+  // Align with the narrow diagonal between the hearth and speaker.
+  [6.89,17.01],[7.37,17.39],[7.48,17.76],[3.06,18.05]
 ].map(([x,z]) => ({x,z}))
 
 function route(start, end) {
@@ -184,8 +195,8 @@ function dolly(path) {
   return points
 }
 
-export function plan(pose, index, portrait = false, doorway = null) {
-  const start = {...pose}, end = doorway || makePose(index, portrait)
+export function plan(pose, index, portrait = false, doorway = null, destination = null) {
+  const start = {...pose}, end = destination || doorway || makePose(index, portrait)
   // Get square to the entrance while the whole illuminated frame is still
   // visible. Round this corner in the same pass as the rest of the route.
   const lead = doorway && distance(start,end)>3.5 && {x:5.14,z:end.z}

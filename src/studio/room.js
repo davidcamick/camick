@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
+import { entrances } from './entrances.js'
+import { doors } from './house.mjs'
 import { concrete } from './materials.js'
 import { cameraRig } from './camera.js'
 import { tree } from './tree.js'
@@ -102,15 +104,26 @@ export function room(invalidate){
     }
     box(glow,7.924,2.812,z,.014,.032,2.78)
   }
-  box(walls,0,2.7,11.19,16.5,5.4,.38,cast)
+  const [west,north,den]=doors
+  const left=den.x-den.width/2, right=den.x+den.width/2
+  // A real opening through the concrete, with a walnut pocket on either side.
+  for(const [a,b] of [[-8.25,left],[right,8.25]])box(walls,(a+b)/2,2.7,11.19,b-a,5.4,.38,cast)
+  box(walls,den.x,(5.4+den.height)/2,11.19,den.width,5.4-den.height,.38,cast)
+  box(walls,den.x,-.16,11.19,den.width,.31,.39)
+  box(aluminum,den.x,-.016,11.19,den.width,.03,.396)
   box(walls,0,2.7,-11.19,4.9,5.4,.38,cast)
-  box(walls,-9.45,-.22,0,2.9,.28,26,cast)
-  box(walls,0,-.22,-12.55,16,.28,3.1,cast)
+  proxy(-9.89,-.17,-1.595,3.78,.3,24.91,cast)
+  proxy(-.1,-.17,-12.525,15.8,.3,3.05,cast)
   for(const side of [-1,1]){
     box(walls,7.88*side,2.7,-10.93,.34,5.4,.4,cast)
-    box(aluminum,side*5.22,.09,-11,5.6,.18,.22)
+    if(side===1)box(aluminum,5.22,.09,-11,5.6,.18,.22)
+    else for(const [a,b] of [[-8,north.x-north.width/2],[north.x+north.width/2,-2.45]])
+      box(aluminum,(a+b)/2,.09,-11,b-a,.18,.22)
     box(aluminum,side*5.22,3.94,-11,5.6,.09,.18)
-    for(let i=0;i<5;i++)box(aluminum,side*(2.5+i*1.355),2.7,-11,.062,5.4,.18,iron)
+    for(let i=0;i<5;i++){
+      const cropped=side===-1&&i===2
+      box(aluminum,side*(2.5+i*1.355),cropped?4.67:2.7,-11,.062,cropped?1.46:5.4,.18,iron)
+    }
   }
   // West curtain wall. Deep piers, fine gaskets and a recessed clerestory.
   for(let i=0;i<=16;i++){
@@ -119,12 +132,16 @@ export function room(invalidate){
       box(walls,-7.98,2.7,z,.52,5.4,.38,cast)
       box(walls,0,5.17,z,16,.46,.38,cast)
       for(let k=0;k<5;k++)form(-7.718,.55+k*1.06,z,Math.PI/2)
+    }else if(z===west.z){
+      box(aluminum,-8.02,4.61,z,.17,1.58,.055,iron)
     }else{
       box(aluminum,-8.02,2.7,z,.17,5.4,.055,iron)
       box(shadow,-8.09,2.7,z,.09,5.39,.084)
     }
   }
-  for(const y of [.09,3.83,5.3])box(aluminum,-8.01,y,0,.24,y===.09?.18:.09,22,iron)
+  for(const y of [3.83,5.3])box(aluminum,-8.01,y,0,.24,.09,22,iron)
+  for(const [a,b] of [[-11,west.z-west.width/2],[west.z+west.width/2,11]])
+    box(aluminum,-8.01,.09,(a+b)/2,.24,.18,b-a,iron)
   for(let i=0;i<7;i++)box(aluminum,-8.18,4+i*.19,0,.45,.026,22)
   for(let z=-10.5;z<=11;z+=2.75)box(aluminum,-8.34,4.6,z,.036,1.47,.035)
   for(let z=-9;z<=9;z+=2.25){
@@ -135,16 +152,16 @@ export function room(invalidate){
   }
   for(let k=1;k<4;k++){
     for(const [a,b] of bays)box(tie,7.998,k*1.35,(a+b)/2,.004,.008,b-a)
-    box(tie,0,k*1.35,10.998,16,.008,.004)
+    box(tie,-2.48,k*1.35,10.998,11.04,.008,.004)
   }
-  for(let x=-8;x<=8;x+=2)box(tie,x,2.7,10.998,.008,5.4,.004)
+  for(let x=-8;x<3;x+=2)box(tie,x,2.7,10.998,.008,5.4,.004)
   for(const [a,b] of bays)box(aluminum,7.97,.055,(a+b)/2,.075,.11,b-a)
-  // Walnut door leaf with narrow vertical reveals and a brushed pull.
-  for(let i=0;i<44;i++)box(cedar[(i*i+1)%5],3.12+.11*i,2.69,10.91,.102,5.38,.18,oak)
-  box(shadow,5.52,1.61,10.8,1.35,3.22,.08)
-  box(cedar[2],5.52,1.59,10.74,1.31,3.18,.08)
-  box(aluminum,5.08,1.32,10.61,.032,1.14,.045)
-  for(const y of [.85,1.79])box(aluminum,5.08,y,10.665,.032,.038,.12)
+  // Recess the moving panels behind the fixed cedar cladding.
+  for(let i=0;i<44;i++){
+    const x=3.12+.11*i
+    const low=x>left-.05&&x<right+.05?den.height:0
+    box(cedar[(i*i+1)%5],x,(5.39+low)/2,10.918,.102,5.39-low,.076,oak)
+  }
 
   // Floating cast-in-place monolith with independent front panels.
   box(shadow,0,2.13,-3.72,7.48,4.22,.51)
@@ -204,5 +221,7 @@ export function room(invalidate){
       o.material.shadowSide=T.DoubleSide
     }
   })
-  return {inside,boxes,floor,slab}
+  const doorsGroup=entrances()
+  inside.add(doorsGroup)
+  return {inside,boxes,floor,slab,update:doorsGroup.userData.update}
 }

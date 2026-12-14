@@ -39,10 +39,24 @@ vec3 positionAt(vec2 uv){
 vec3 scatter(vec3 delta,float noise){
   float dist=min(length(delta),26.);
   vec3 rd=normalize(delta);
-  // Terminate at the studio envelope. Never accumulate haze in the landscape.
-  vec3 wall=(vec3(8.,2.7,11.)-sign(rd)*(eye-vec3(0.,2.7,0.)))/max(abs(rd),vec3(.00001));
-  dist=min(dist,min(wall.x,min(wall.y,wall.z)));
-  vec3 a=(toShadow*vec4(eye,1.)).xyz;
+  // Intersect the ray with the indoor volume, including its entry face.
+  // Looking out over the railing has zero indoor air along the ray. Looking
+  // back through the doorway still reveals the sun shafts inside.
+  vec3 inv=mix(vec3(-1.),vec3(1.),step(vec3(0.),rd))/max(abs(rd),vec3(.00001));
+  vec3 lo=(vec3(-8.,0.,-11.)-eye)*inv;
+  vec3 hi=(vec3(8.,5.4,11.)-eye)*inv;
+  vec3 nearT=min(lo,hi),farT=max(lo,hi);
+  float enter=max(0.,max(nearT.x,max(nearT.y,nearT.z)));
+  dist=max(0.,min(dist,min(farT.x,min(farT.y,farT.z)))-enter);
+  vec3 denLo=(vec3(.65,0.,11.)-eye)*inv;
+  vec3 denHi=(vec3(8.,3.6,18.35)-eye)*inv;
+  nearT=min(denLo,denHi);farT=max(denLo,denHi);
+  float start=max(0.,max(nearT.x,max(nearT.y,nearT.z)));
+  float den=max(0.,min(length(delta),min(farT.x,min(farT.y,farT.z)))-start);
+  if(den>0.)enter=min(enter,start);
+  dist+=den;
+  if(dist<=0.)return vec3(0.);
+  vec3 a=(toShadow*vec4(eye+rd*enter,1.)).xyz;
   vec3 b=(toShadow*vec4(rd*dist,0.)).xyz/float(STEPS);
   float energy=0.;
   for(int i=0;i<STEPS;i++){
@@ -210,7 +224,8 @@ export function optics(renderer,camera,light,type,mobile){
     },
     render(scene,t,zone=0){
       u.venue.value=zone
-      u.exposure.value=zone===2?1.12:zone===1?.97:1.045
+      const outdoor=T.MathUtils.smoothstep(Math.max(-8-camera.position.x,-11-camera.position.z),-.4,1.25)
+      u.exposure.value=zone===2?1.12:zone===1?.97:zone===0?1.045-.32*outdoor:1.045
       renderer.setRenderTarget(image)
       renderer.render(scene,camera)
       u.sunDepth.value=sun.shadow.map.depthTexture

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, Phone } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, Phone, MountainSnow, Disc3 } from 'lucide-react'
 import { asset } from './data/asset'
 import { chapters, films, reel, projects, padded, email, instagram, resume } from './data/catalog.mjs'
 import ArtistCredits from './ArtistCredits'
@@ -36,6 +36,10 @@ function Menu({j}) {
             {works.length?'Films':'Read'}<ArrowRight size={14}/>
           </button>}
         </div>)}
+      {j.graphics==='ready'&&<div className="house-links">
+        <button onClick={()=>j.visit('balcony')}><MountainSnow size={17}/>Mountain balcony</button>
+        <button onClick={()=>j.visit('fireside')}><Disc3 size={17}/>Listening room</button>
+      </div>}
       <div className="quick">
         <button onClick={()=>j.open('reel')}>Cover reel + résumé <Play size={14} fill="currentColor"/></button>
         <button onClick={()=>j.open('contact')}>Contact <ArrowUpRight size={18}/></button>

@@ -94,13 +94,15 @@ const hillside = functions + `
     vec2 xy = vWorld.xz + vWorld.y*vec2(.6,.29);
     float canopy = turbulence(xy*.83);
     float broad = field(xy*.21);
-    vec3 color = vTint*(.32+.62*broad+.77*canopy);
+    // The ridge vertices carry direct light and baked ambient occlusion.
+    vec3 tint=vec3(.018,.028,.034)+vec3(.088,.064,.014)*vTint.r;
+    vec3 color = tint*(.32+.62*broad+.77*canopy);
     color += max(0.,canopy-.57)*vec3(.078,.052,.017);
     float bank = (1.-smoothstep(13.,38.,length(vWorld.xz))) * .64;
     float snowPatch = smoothstep(.53,.81,canopy*.72+broad*.44);
-    vec3 snow = vec3(.38,.46,.59)+vTint.r*vec3(2.7,1.6,.61);
+    vec3 snow = vec3(.38,.46,.59)+tint.r*vec3(2.7,1.6,.61);
     color = mix(color,snow,clamp(bank+.31*snowPatch,0.,1.));
-    gl_FragColor=vec4(scatter(color),1.);
+    gl_FragColor=vec4(scatter(color*vTint.g),1.);
 ` + end
 
 const needles = functions + `
@@ -122,58 +124,42 @@ const timber = functions + `
   void main(){
     vec3 color=vTint;
     float rough=field(vWorld.xz*7.+vWorld.y*11.);
-    if(vTint.r<1.)color*=.91+.19*rough;
+    // Grain follows the siding. Nearest gables show a warm gradient
+    // through the glass and cool pin reflections near the eaves.
+    if(vTint.r>1.){
+      float sky=field(vWorld.xz*1.38+vWorld.y*.13);
+      color*=.59+.45*sky+.17*rough;
+      color+=vec3(.035,.096,.17)*sky;
+    }else if(vTint.r>vTint.b*1.3){
+      float grain=field(vec2(vWorld.x+vWorld.z,vWorld.y*63.));
+      color*=.65+.38*grain+.26*rough;
+    }else color*=.91+.19*rough;
     // Keep the buildings a little clearer than the tree line behind them.
     gl_FragColor=vec4(mix(color,scatter(color),.75),1.);
 ` + end
 
-// A thin layer of accumulation just above the two existing concrete decks.
-// MeshStandardMaterial lets the real window frame cast shadows onto the snow.
-function snowbank(){
-  const positions=[],indices=[];
-  function patch(x0,z0,x1,z1,west){
-    const start=positions.length/3
-    const cols=west?15:84,rows=west?130:16
-    for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
-      const x=x0+(x1-x0)*j/cols,z=z0+(z1-z0)*i/rows
-      const wind=sin(.76*x+z*.74)*.42+cos(z*1.31-x*.15)*.4+sin(x*2.52+z*3.12)*.18
-      const drift=(west?1-j/cols:1-i/rows)
-      const seam=min(1,min(i,rows-i,j,cols-j)*.82)
-      const level=-.077+seam*(.018+drift*.051+wind*.013+sin(x*14.56+z*14.1)*.003)
-      positions.push(x,level,z)
-      if(i<rows && j<cols){
-        const n=start+i*(cols+1)+j
-        indices.push(n,n+cols+1,n+1,n+1,n+cols+1,n+cols+2)
-      }
-    }
-  }
-  patch(-10.9,-13,-8.12,13,true)
-  patch(-8,-14.1,8,-11.10,false)
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  const mat=new T.MeshStandardMaterial({color:0xdde6f2,roughness:.86,emissive:0x8196b4,emissiveIntensity:.34})
-  const bank=new T.Mesh(geo,mat)
-  bank.name='Wind-scoured balcony'
-  bank.receiveShadow=true
-  return bank
-}
-
 // [radius, elevation, amplitude, phase] of the successive valleys and crests.
 const ranges = [
-  [0,-.19,0,0], [18,-3.45,.7,2], [31,-9,3,4], [43,-6,4,22],
+  [0,-.145,0,0], [18,-3.45,.7,2], [31,-9,3,4], [43,-6,4,22],
   [63,-16,4,8], [83,-5,6,1], [109,-21,4,15], [130,2,7,11],
   [153,-19,6,61], [180,8.2,10,34], [215,-12,5,91], [242,16,13,68],
   [271,-6,6,12], [296,24,11,6], [312,-3,2,16], [344,32,12,85],
   [381,-7,2,7]
 ]
+// Bury the inner edge just under the L-shaped terrace and studio slab.
+// The southwest notch between the lounge and terrace used to be open sky.
+function apron(a) {
+  const x=sin(a),z=cos(a)
+  return min((x<0?11.68:7.7)/max(.01,abs(x)),(z<0?13.95:10.76)/max(.01,abs(z)))
+}
 function spine(a,ridge) {
   const [r,h,spread,phase] = ranges[ridge]
-  if(!ridge) return [min(10.95/max(.01,abs(sin(a))),13.95/max(.01,abs(cos(a)))),h]
+  if(!ridge)return [apron(a),h]
   const valley = cos(a*3+phase)*.63 + sin(a*8-phase)*.48 + sin(a*15+phase*4)*.24
   const folds = sin(a*27-phase*2)*.13+sin(a*54+phase)*.064+cos(a*113+phase)*.03
-  return [r+min(6,r*.06)*sin(a*4+phase),h+spread*(valley+folds)]
+  const radius=r+min(6,r*.06)*sin(a*4+phase)
+  // The northwest corner projects farther than the old first ring.
+  return [ridge===1?max(radius,apron(a)+3.8):radius,h+spread*(valley+folds)]
 }
 
 // Interpolate between ridges. Reuse the same height function for every
@@ -185,20 +171,22 @@ function slope(a,band,t) {
   const x=sin(a)*r,z=cos(a)*r
   const b=t*t*(3-2*t)
   const y=h0+(h1-h0)*(.68*b+.32*t)+t*(1-t)*(sin(x*.53+z*.1)+cos(z*.41-x*.09))*min(4,band+.2)
-  return [x,y,z]
+  // Wind-eroded snow and rock along the steep drop at the balustrade.
+  const ledge=band===0?t*(1-t)*(.34*sin(x*2.1+z*1.9)+.16*cos(z*4.4-x*.63)):0
+  return [x,y+ledge,z]
 }
 
-function mountains() {
+function mountains(shadows) {
   const verts=[], indices=[], colors=[]
   const steps=512
-  const rings=(ranges.length-1)*4
+  const near=20,rings=(ranges.length-2)*4+near
   for(let i=0;i<=rings;i++){
-    const band=min(floor(i/4),ranges.length-2)
+    const u=i<near?i/near:1+(i-near)/4,band=min(floor(u),ranges.length-2)
     for(let k=0;k<steps;k++) {
-      verts.push(...slope(tau*k/steps,band,i/4-band))
+      verts.push(...slope(tau*k/steps,band,u-band))
       if(i===rings)continue
       const a=i*steps+k,b=i*steps+(k+1)%steps
-      indices.push(a,b,a+steps,b,b+steps,a+steps)
+      indices.push(a,a+steps,b,b,a+steps,b+steps)
     }
   }
   const mesh=new T.BufferGeometry()
@@ -208,13 +196,24 @@ function mountains() {
   const n=mesh.attributes.normal
   for(let i=0;i<n.count;i++){
     const f=max(.0,n.getX(i)*sun.x+n.getY(i)*sun.y+n.getZ(i)*sun.z)
-    colors.push(.018+.088*f,.028+.064*f,.034+.014*f)
+    // Bake snow occlusion under the ledge and nearby saplings at vertex
+    // density. No extra texture fetches, shadows or draw calls in motion.
+    let ao=1
+    if(i<steps*(near+2)){
+      ao=.38+.62*min(1,floor(i/steps)*.28)
+      const x=verts[i*3],z=verts[i*3+2]
+      for(const [cx,cz,radiusSquared] of shadows){
+        const dx=x-cx,dz=z-cz,d2=dx*dx+dz*dz
+        if(d2<radiusSquared)ao*=.32+.68*d2/radiusSquared
+      }
+    }
+    colors.push(f,ao,0)
   }
   mesh.setAttribute('tint',new T.Float32BufferAttribute(colors,3))
   return mesh
 }
 
-function forest(sites){
+function forest(sites,shadows){
   const rand=sequence(35742)
   const coords=[],colors=[],idx=[]
   function point(x,y,z,v){
@@ -230,6 +229,12 @@ function forest(sites){
     h=min(h,ceiling-y)
     if(h<.45)return
     const width=h*(.108+.145*rand()), sx=(rand()-.5)*h*.09, sz=(rand()-.5)*h*.09
+    const clearance=width*1.27+.5
+    if(band<=1){
+      const overlaps=(l,r,b,f)=>x>l-clearance&&x<r+clearance&&z>b-clearance&&z<f+clearance
+      if(overlaps(-11.78,8,-14.05,11.38)||overlaps(.65,8,11.38,18.35))return
+      if(!band)shadows.push([x,z,(width+.63)**2])
+    }
     const top=point(x+sx,y+h,z+sz,1.13)
     if(detail) {
       // Close trees have individually angled boughs and tapered trunks.
@@ -276,6 +281,9 @@ function forest(sites){
       pine(angular,crest-1,.72+rand()*.28,h,false)
     }
   }
+  // Short firs just below the rail give the view scale and near parallax
+  // without covering the sun or the lit chalets farther down the slope.
+  for(let i=0;i<46;i++)pine(-.08-rand()*3.42,0,.3+.68*rand(),1.3+2.3*rand(),true)
   const mesh=new T.BufferGeometry()
   mesh.setAttribute('position',new T.Float32BufferAttribute(coords,3))
   mesh.setAttribute('tint',new T.Float32BufferAttribute(colors,3))
@@ -305,14 +313,15 @@ export function horizon(mobile=false){
   const dome=new T.SphereGeometry(406,32,20)
   dome.setAttribute('tint',new T.BufferAttribute(new Float32Array(dome.attributes.position.count*3),3))
   layer('Evening sky',dome,sky,true)
-  layer('Ridges',mountains(),hillside)
-  const sites=cabinSites(slope)
+  const sites=cabinSites(slope),shadows=[]
+  const trees=forest(sites,shadows)
+  layer('Ridges',mountains(shadows),hillside)
   const buildings=village(slope,sites,sequence(7781))
   const lights=streetlights(buildings.lights)
   const snow=snowfall(sequence(7105),mobile)
-  layer('Forest',forest(sites),needles)
+  layer('Forest',trees,needles)
   layer('Timber chalets and valley city',buildings.mesh,timber)
-  outside.add(snowbank(),lights,snow)
+  outside.add(lights,snow)
   outside.userData.update=(time,reduced,camera)=>{
     for(const o of [lights,snow]){
       if(!reduced)o.material.uniforms.time.value=time

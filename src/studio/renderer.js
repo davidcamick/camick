@@ -5,6 +5,8 @@ import { createFootball, createMuseum, disposeScene } from '../venues/scenes.js'
 import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
 import { social } from './social.js'
+import { terrace } from './terrace.js'
+import { fireside } from './fireside.js'
 import { room } from './room.js'
 import { horizon } from './horizon.js'
 import { lighting } from './light.js'
@@ -38,6 +40,9 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const light=lighting(scene,studio,mobile,{reflected:{value:rt.texture},reflectedVP:{value:reflectedVP}},()=>{
     solved=true;invalidate()
   })
+  // The exterior and den have their own irradiance beyond the studio grid.
+  const balcony=terrace(),den=fireside()
+  scene.add(balcony,den)
   const air=dust(light,mobile)
   scene.add(air.motes)
   let venue,zone=0,clubBuilder,preparation,clubFailure
@@ -187,6 +192,11 @@ export function createWorld(canvas,onReady,failed,invalidate){
     const fade=T.MathUtils.smoothstep(5.87-Math.hypot(x+4.06,z-.07),0,1.03)
     profile.visible=fade>.001
     if(profile.visible)profile.userData.update(clock,s.reduced,fade)
+    studio.update(x,z)
+    // The den is hidden behind solid concrete from most studio positions.
+    // Include it during the static sun pass and reflection capture.
+    den.visible=!scene.environment||z>7.9||x< -7.4
+    if(den.visible)den.userData.update(clock,s.reduced,camera)
     outside.userData.update(clock,s.reduced,camera)
     // Reflect the full pose, including roll, about the floor plane. Flip local
     // Y once more to restore handedness and project with the resulting matrix.

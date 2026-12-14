@@ -1,3 +1,4 @@
+import { houseArea } from '../studio/house.mjs'
 import { makePose, plan, move } from '../studio/motion.mjs'
 
 import { suiteTrack,suiteCuts,suiteInside,suiteCrossing,suiteLabel,suiteNearby } from './suitePath.mjs'
@@ -195,7 +196,7 @@ export function locationLabel(zone,z,x=0){
   if(zone===1)return suiteLabel(x,z)
   if(zone===3)return museumLabel(x,z)
   if(zone===2)return clubLabel(x,z)
-  return ''
+  return houseArea(x,z)
 }
 
 function inside(zone,x,z){
@@ -223,6 +224,7 @@ export function nearby(zone,{x,z,yaw,pitch},tall=false){
     return t<=reach&&abs(along+rate*t)<radius&&y>=low&&y<=high
   }
   if(!zone){
+    if(houseArea(x,z))return -1
     if(aim(-b,z+3.39,x,a,3.62))return 0
     const nx=sin(1.4),nz=cos(1.4)
     if(aim(-a*nx-b*nz,(x+4.06)*nx+(z-.07)*nz,(x+4.06)*nz-(z-.07)*nx,a*nz-b*nx,1.15,2.27,tall ? .54 : .72,tall ? 2.9 : 2.41))return 7

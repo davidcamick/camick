@@ -84,7 +84,7 @@ function Controls({journey:j}) {
         View {films.find(f=>f.id===film).title}
       </button>)}
     </section>}
-    {walking&&j.zone!==0&&<button className="return mono" onClick={j.backToStudio}><ArrowLeft size={14}/>{j.locked?'B · ':''}Studio</button>}
+    {walking&&(j.zone!==0||j.spot)&&<button className="return mono" onClick={j.backToStudio}><ArrowLeft size={14}/>{j.locked?'B · ':''}Studio</button>}
     {walking?<div className={'finder'+(j.focus>=0?' engaged':'')}>
       <i/>
       {j.focus>=0&&<button onClick={j.activate} className="mono"><kbd>E</kbd>{prompt} <ArrowUpRight size={14}/></button>}

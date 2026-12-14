@@ -31,7 +31,7 @@ try {
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
-      if(process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
+      if(['balcony','fireside'].includes(label) || process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -104,6 +104,17 @@ try {
       return locations
     }
     await snap('home')
+    // Both detours are optional and must return to the same landing shot.
+    for(const [room,id] of [['Mountain balcony','balcony'],['Listening room','fireside']]){
+      await button('Menu').click()
+      await button(room).click()
+      await button('Exit walk').waitFor()
+      await p.locator('canvas[data-location="'+room+'"]').waitFor()
+      await snap(id)
+      await button('Studio').click()
+      await button('Explore').waitFor()
+      await p.locator('canvas[data-location=""]').waitFor()
+    }
     await button('Instagram profile').click()
     await p.locator('.actions a[href*="instagram.com/davidcamick"]').waitFor()
     await snap('social')

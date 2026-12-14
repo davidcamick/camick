@@ -6,7 +6,7 @@ const radians = angle => angle*Math.PI/180
 // have stone foundations that extend below the downhill side of the ridge.
 export function cabinSites(slope) {
   return [
-    [-46,1,.35,.93],[-89,1,.24,1.05],[-144,1,.37,1.07],[-207,1,.25,1.04],
+    [-46,1,.52,.93],[-89,1,.24,1.05],[-144,1,.55,1.07],[-207,1,.42,1.04],
     [-31,2,.79,.91],[-65,2,.93,1.11],[-107,2,.86,1.12],[-122,2,.97,.93],
     [-162,2,.94,1.12],[-187,2,.95,1.13],[-220,2,.86,1.05],[-234,2,.96,.89]
   ].map(([angle,band,fraction,scale])=>{
@@ -200,13 +200,14 @@ export function snowfall(random,mobile){
   const points=[],motion=[]
   const count=mobile?9900:18100
   for(let i=0;i<count;i++){
-    // A small, dense area near the glazing fades into deeper, finer flurries.
-    // Displace tangentially to the glass so a gust never enters the studio.
-    const west=i<count*.57
-    const across=west?random()*51-27:random()*37-9
-    const depth=random()**1.46*23+.57
-    points.push(west?-8-depth:across,random()*16-3,west?across:-11-depth)
-    motion.push(.62+random()*.97,random()*6.283,.007+random()**3*.023,west?1:0)
+    // Fill the sheltered notch outside the fireside room as well. Gusts
+    // displace particles tangentially, staying clear of each glass facade.
+    const nook=i>=count*.93, west=i<count*.54
+    const across=nook?12.75+random()*12:west?random()*51-27:random()*37-9
+    const depth=random()**1.46*(nook?8:23)+.57
+    const x=nook ? .65-depth : west ? -8-depth : across
+    points.push(x,random()*16-3,west||nook?across:-11-depth)
+    motion.push(.62+random()*.97,random()*6.283,.007+random()**3*.023,west||nook?1:0)
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))

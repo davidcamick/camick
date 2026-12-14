@@ -2,15 +2,18 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { makePose, move, plan, isPortrait, tourFov } from '../src/studio/motion.mjs'
+import { doors, homeViews, houseArea, houseWalls, opening, scope } from '../src/studio/house.mjs'
 
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, `${a} != ${b}`)
 
 // Check camera positions by measuring clearances directly, independently
 // of the sweep used by the controller.
 function check({x,z}) {
-  const space = [8-Math.abs(x), 11-Math.abs(z), Math.hypot(x+5.85,z+3.65)-.44,
+  const space = [8-x, x+11.73, z+14, 18.35-z, Math.hypot(x-scope[0],z-scope[1])-scope[2],
+    Math.hypot(x+5.85,z+3.65)-.44,
     Math.hypot(x-3.25,z+.52)-.60, Math.hypot(x-4,z+.8)-.35]
   for (const [x0,x1,z0,z1] of [
+    ...houseWalls,
     [-3.75,3.75,-4,-3.4], [-3.45,3.45,-3.4,-2.95], [-6.02,-4.88,-1.32,1.42],
     [-4.34,-3.56,-.64,.88], [-1.6,1.6,-10.79,-8.7]
   ]) {
@@ -35,14 +38,62 @@ test('walk slides along walls, stops at corners and cannot tunnel through a prop
   near(tripod.z,.38)
 })
 
-function checkRoute(start,index,portrait) {
+test('both glass doors and the listening room open from either side and close after passing', () => {
+  for (const [i,door] of doors.entries()) {
+    const dx=Math.sin(door.angle), dz=Math.cos(door.angle)
+    const p={x:door.x+dx*2.5,z:door.z+dz*2.5}
+    const outside=i===2?'Listening room':'Mountain balcony'
+    for (const sign of [-1,1]) {
+      near(opening(door,p.x,p.z),0)
+      for (let j=1;j<=50;j++) {
+        move(p,dx*sign*.1,dz*sign*.1)
+        check(p)
+        const slide=opening(door,p.x,p.z)
+        if (j===10||j===40) assert.ok(slide>.1&&slide<.9)
+        if (j>=19&&j<=31) near(slide,1)
+      }
+      near(p.x,door.x+dx*sign*2.5)
+      near(p.z,door.z+dz*sign*2.5)
+      near(opening(door,p.x,p.z),0)
+      assert.equal(houseArea(p.x,p.z),sign===-1?outside:'')
+    }
+  }
+})
+
+test('the terrace wraps from the studio lounge to the north window with continuous railing',()=>{
+  const p={x:-6,z:2.75}
+  for(const [x,z] of [[-9.25,2.75],[-9.25,-12.2],[-5.21,-12.2],[-5.21,-8.4]]){
+    move(p,x-p.x,z-p.z)
+    near(p.x,x)
+    near(p.z,z)
+    check(p)
+  }
+  // A single oversized step must stop at the nearest surface.
+  for (const [x,z,dx,dz,endX,endZ] of [
+    [-6,2.75,-50,0,-11.43,2.75],[-5.21,-8.4,0,-50,-5.21,-13.7],
+    [-10,9,0,50,-10,10.51],[2,-12.2,50,0,7.45,-12.2],
+    [-6,5,-50,0,-7.7,5],[3,-8.4,0,-50,3,-10.7],[4,9,0,50,4,10.7],
+    [-10.64,0,0,-50,-10.64,-5.33],[-10,8,50,0,-9.4,8],
+    [5.52,9,0,50,5.52,17.14],[5.52,14,-50,0,4.89,14],
+    [5.52,14,50,0,7.02,14],[1.2,13,50,0,1.67,13],[1.2,16,0,50,1.2,16.14]
+  ]){
+    const q={x,z}
+    move(q,dx,dz)
+    near(q.x,endX)
+    near(q.z,endZ)
+    check(q)
+  }
+})
+
+function checkRoute(start,index,portrait,destination=null) {
   const p = {...start}
-  const guide = plan(p,index,portrait)
-  const end = makePose(index,portrait)
+  const guide = plan(p,index,portrait,null,destination)
+  const end = destination || makePose(index,portrait)
   assert.ok(guide.duration > 0 && guide.duration <= 3.6)
-  for (let i = 0; i <= 180; i++) {
+  const samples = Math.max(180,Math.ceil(guide.lengthMetres*6))
+  for (let i = 0; i <= samples; i++) {
     const {x,z,yaw} = p
-    guide(i/180,p)
+    guide(i/samples,p)
     check(p)
     assert.ok(Math.hypot(x-p.x,z-p.z) < .28)
     assert.ok(Math.abs(yaw-p.yaw) < .03)
@@ -61,6 +112,21 @@ test('every pair of stops connects continuously on desktop and portrait', () => 
   for (const portrait of [false,true]) {
     for (let i = 0; i < 8; i++) {
       for (let j = 0; j < 8; j++) checkRoute(makePose(i,portrait),j,portrait)
+    }
+  }
+})
+
+test('the guide can enter both new spaces and escape even the tight corners around the hearth',()=>{
+  for (const portrait of [false,true]){
+    for (const view of Object.values(homeViews)) {
+      checkRoute(makePose(0,portrait),0,portrait,view)
+      for (let i=0;i<8;i++) checkRoute(view,i,portrait)
+    }
+    for(const [x,z] of [[-11.43,10.51],[-11.43,-13.7],[7.45,-13.7],[7.7,18.05],[2.876,18.05],[.95,11.68]]){
+      const start={x,z,yaw:Math.PI,pitch:0}
+      checkRoute(start,0,portrait)
+      checkRoute(start,0,portrait,homeViews.balcony)
+      checkRoute(start,0,portrait,homeViews.fireside)
     }
   }
 })

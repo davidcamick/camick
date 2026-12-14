@@ -1,4 +1,5 @@
 import { createAudio } from '../dimes/audio.js'
+import { doors, opening } from '../studio/house.mjs'
 import { cycle, driveTime, gameState, plays, touchdown } from '../venues/drive.mjs'
 
 // Shared tones let the old and new spaces ring together during a transition.
@@ -14,6 +15,7 @@ const rooms = [
 ]
 
 const tau = 2 * Math.PI
+const [westDoor,northDoor,denDoor]=doors
 const hz = note => 440 * 2 ** ((note - 69) / 12)
 
 // Render sparse accents once. No JS sequencer needs to keep time during a scroll.
@@ -237,6 +239,61 @@ function stadiumSamples({energy,fps,cues,touchdown,duration},ease,tau) {
   return {rate, l, r}
 }
 
+// Bake these only on first approach. The two beds run on the audio clock,
+// including when the camera is stationary with reduced motion enabled.
+function houseBed(ctx,master,fire) {
+  const rate=12000, frames=rate*(fire?17:13)
+  const clip=ctx.createBuffer(fire?1:2,frames,rate)
+  for(let channel=0;channel<clip.numberOfChannels;channel++){
+    const samples=clip.getChannelData(channel)
+    let body=0,air=0
+    for(let i=0;i<frames;i++){
+      const p=tau*i/frames, white=Math.random()*2-1
+      body+=.074*(white-body)
+      air+=.34*(white-air)
+      const gust=.74+.27*Math.sin(3*p)+.14*Math.cos(7*p+channel)+.08*Math.sin(13*p)
+      samples[i]=gust*(fire ? .12*body+.021*air : .33*body+.037*air)
+    }
+    if(fire){
+      // Short clusters of pops with different pitch, brightness and decay.
+      for(let k=0;k<83;k++){
+        const start=Math.floor(Math.random()*frames)
+        const volume=.027+.16*Math.random()**3, pitch=450+Math.random()*1750
+        const decay=60+Math.random()*190
+        for(let j=0;j<rate*.095;j++){
+          const t=j/rate
+          const pop=.49*Math.sin(tau*t*pitch)+Math.random()-.5
+          samples[(start+j)%frames]+=pop*volume*Math.exp(-t*decay)*Math.min(1,j*.38)
+        }
+      }
+    }
+    for(let i=0;i<90;i++){
+      samples[i]*=i/90
+      samples[frames-1-i]*=i/90
+    }
+  }
+  const source=ctx.createBufferSource(),pan=ctx.createStereoPanner(),level=ctx.createGain()
+  source.buffer=clip
+  source.loop=true
+  level.gain.value=0
+  source.connect(pan).connect(level).connect(master)
+  source.start()
+  let amplitude=0,bearing=0
+  return {
+    mix(gain,side){
+      if(gain!==amplitude){
+        level.gain.setTargetAtTime(gain,ctx.currentTime,.14)
+        amplitude=gain
+      }
+      if(gain && Math.abs(bearing-side)>.01){
+        pan.pan.setTargetAtTime(side,ctx.currentTime,.075)
+        bearing=side
+      }
+    },
+    dispose(){source.stop();source.disconnect();pan.disconnect();level.disconnect()}
+  }
+}
+
 export function createSound() {
   const Audio = window.AudioContext || window.webkitAudioContext
   if (!Audio) return {
@@ -250,6 +307,7 @@ export function createSound() {
   studio.connect(master)
   const loops = new Map()
   let stadiumBed, booth=null, muted=false, currentZone=0
+  let wind,fire,deck=0,den=0
   function prepareDJ(){
     if(!booth&&!closed)booth=createAudio(ctx,master)
     return booth
@@ -333,10 +391,27 @@ export function createSound() {
   function update(zone,z,t,reduced,pose={x:0,z,yaw:0},dt=0,clubControls={}) {
     if(closed||paused)return
     const time=Number.isFinite(t)?Math.max(0,t):0
-    if(zone!==currentZone){
-      if(zone!==2)booth?.suspend()
-      studio.gain.setTargetAtTime(zone===2?0:zone===1?.19:1,ctx.currentTime,.23)
+    // Only the three open doorways leak sound into the studio. Mix by
+    // position, independently of which portfolio exhibit was last selected.
+    const {x,yaw:heading=0}=pose
+    const depth=Math.max(westDoor.x-x,northDoor.z-z)
+    const outside=zone?0:Math.max(ease(0,1,depth),
+      ease(-.75,.95,depth)*Math.max(opening(westDoor,x,z),opening(northDoor,x,z)))
+    const insideDen=zone?0:ease(-.7,1.25,z-denDoor.z)*Math.max(ease(0,.5,z-denDoor.z),opening(denDoor,x,z))
+    if(zone!==currentZone&&zone!==2)booth?.suspend()
+    if(zone!==currentZone||outside!==deck||insideDen!==den){
+      deck=outside
+      den=insideDen
+      const bed=zone===2 ? 0 : zone===1 ? .19 : 1-.49*deck-.33*den
+      studio.gain.setTargetAtTime(bed,ctx.currentTime,.23)
       currentZone=zone
+    }
+    if(deck&&!wind)wind=houseBed(ctx,master,false)
+    if(den&&!fire)fire=houseBed(ctx,master,true)
+    if(wind)wind.mix(deck*(.84+.16*ease(0,2,westDoor.x-x)),-.23*Math.cos(heading))
+    if(fire){
+      const dx=5.25-x,dz=17.7-z,d=Math.max(1,Math.hypot(dx,dz))
+      fire.mix(den*(.26+.74/(1+.10*d*d)),.76*(dx*Math.cos(heading)-dz*Math.sin(heading))/d)
     }
     if(zone!==1){
       pending=null
@@ -383,10 +458,11 @@ export function createSound() {
     const tap = ctx.createBufferSource(), filter = ctx.createBiquadFilter()
     const level = ctx.createGain(), pan = ctx.createStereoPanner()
     tap.buffer = noise
-    filter.frequency.value = rooms[chapter][3] * (.82 + Math.random() * .36)
+    const surface=rooms[chapter][3]*(1-deck-den)+1750*deck+590*den
+    filter.frequency.value = surface * (.82 + Math.random() * .36)
     filter.frequency.exponentialRampToValueAtTime(125, now + .085)
     level.gain.value = 0
-    level.gain.linearRampToValueAtTime(.085 + .02 * speed, now + .008)
+    level.gain.linearRampToValueAtTime((.085+.02*speed)*(1-.18*deck-.35*den),now+.008)
     level.gain.exponentialRampToValueAtTime(.0001, now + .2)
     pan.pan.value = (foot *= -1) * .24
     tap.connect(filter).connect(level).connect(pan).connect(master)
@@ -416,6 +492,8 @@ export function createSound() {
     master.disconnect()
     releaseWorker()
     loops.clear()
+    wind?.dispose()
+    fire?.dispose()
     booth?.dispose()
     booth=stadiumBed=null
     if(active)active.source.stop()

@@ -9,6 +9,7 @@ const legacy = {
 }
 export function address(raw) {
   const [slug, page] = raw.replace(/^[/#]+/, '').split('/')
+  if(slug==='balcony'||slug==='fireside')return [0,'',slug]
   if (Object.hasOwn(legacy, slug)) return legacy[slug]
   const film = films.find(f => f.id === slug)
   if (film) return [indexOfFilm(film), film.id]

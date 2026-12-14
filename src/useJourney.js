@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { chapters, films, instagram, indexOfFilm } from './data/catalog.mjs'
 import { address, route, clamp, max } from './world/route.mjs'
-import { isPortrait } from './studio/motion.mjs'
+import { homeViews, houseArea } from './studio/house.mjs'
+import { isPortrait, plan } from './studio/motion.mjs'
 import { browse, reverseFlight, guide, endpoint, shot, gateZ, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
 import { scrollDrive } from './world/scrollDrive.mjs'
 import { createSound } from './world/sound'
 
 const current=()=>address(location.hash || location.pathname)
 const portrait=()=>isPortrait(innerWidth/innerHeight)
+const overlook=place=>({
+  ...homeViews[place],
+  ...(place==='fireside'&&portrait()?{yaw:Math.PI-.105}:{})
+})
 const moves=['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight']
 function stop(s){
   s.keys.clear()
@@ -39,9 +44,9 @@ function unlock(s){
 }
 
 export function useJourney(canvas){
-  const [[initial,overlay]]=useState(current)
+  const [[initial,overlay,annex]]=useState(current)
   const [index,setIndex]=useState(initial),[page,setPage]=useState(overlay)
-  const [walking,setWalking]=useState(false),[audio,setAudio]=useState(false)
+  const [walking,setWalking]=useState(!!annex),[audio,setAudio]=useState(false)
   const [locked,setLocked]=useState(false),[focus,setFocus]=useState(-1)
   const [touring,setTouring]=useState(false),[zone,setZone]=useState(isVenue(initial)?initial:0)
   const [following,setFollowing]=useState(false)
@@ -54,8 +59,8 @@ export function useJourney(canvas){
   if(!state.current)state.current={
     clubControls:{auto:true,gentle:matchMedia('(prefers-reduced-motion: reduce)').matches,volume:.65,
       lights:true,slammed:true,crowd:true,density:100,bloom:6,haze:8},
-    pose:endpoint(initial,portrait()),index:initial,zone,cut:0,progress:0,venueTime:0,stickX:0,stickY:0,speed:0,side:0,forward:0,
-    drive:scrollDrive(),keys:new Set(),followGame:false,walking:false,page:overlay,invalidate:true,focus:-1,
+    pose:annex?overlook(annex):endpoint(initial,portrait()),index:initial,zone,cut:0,progress:0,venueTime:0,stickX:0,stickY:0,speed:0,side:0,forward:0,
+    drive:scrollDrive(),keys:new Set(),followGame:false,walking:!!annex,page:overlay,invalidate:true,focus:-1,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches
   }
   const s=state.current
@@ -120,6 +125,30 @@ export function useJourney(canvas){
       setTouring(true)
     }
     change(dest,'',method)
+  }
+  // Optional studio destinations share zone zero. A menu visit glides through
+  // the real door, while a shared link starts at the view with walk enabled.
+  function visit(place,historyMove=false){
+    const end=overlook(place)
+    mode(false)
+    change(0,'',null)
+    if(!historyMove)history.pushState(null,'','#'+place)
+    if(historyMove||s.zone||s.reduced||!s.world){
+      land(0)
+      s.pose=end
+      mode(true)
+      return
+    }
+    const path=plan(s.pose,0,portrait(),null,end)
+    s.tour={duration:path.duration,browsing:true,place,
+      sample(t,state){
+        state.progress=Math.min(1,t/path.duration)
+        const p={}
+        path(state.progress,p)
+        state.pose=p
+      }}
+    s.elapsed=0
+    setTouring(true)
   }
   function showProfile(){
     mode(false)
@@ -209,13 +238,17 @@ export function useJourney(canvas){
     const preference=()=>{
       s.reduced=query.matches
       s.clubControls.gentle=s.reduced
-      if(s.reduced&&s.tour)land(s.social?7:s.index)
+      if(s.reduced&&s.tour){
+        if(s.tour.place)visit(s.tour.place,true)
+        else land(s.social?7:s.index)
+      }
       invalidate()
     }
     const onBlur=()=>{s.drive.reset();stop(s);drag=null;s.freeLook=false}
     const visibility=()=>{onBlur();s.sound?.setPaused(document.hidden||!!s.page);invalidate();last=performance.now()}
     const back=()=>{
-      const [i,p]=current()
+      const [i,p,place]=current()
+      if(place){visit(place,true);return}
       mode(false);land(i);change(i,p,null)
     }
     const resize=()=>{
@@ -286,7 +319,11 @@ export function useJourney(canvas){
         s.tour.sample(s.elapsed,s)
         if(zone===s.zone)s.flightSpeed=Math.hypot(s.pose.x-prev.x,s.pose.z-prev.z)/dt
         if(s.zone&&s.shotTime!=null)s.venueTime=s.shotTime
-        if(s.elapsed>=s.tour.duration){s.tour=null;setTouring(false)}
+        if(s.elapsed>=s.tour.duration){
+          const walkIn=s.tour.place
+          s.tour=null;setTouring(false)
+          if(walkIn)mode(true)
+        }
       }
       if(s.zone!==s.displayZone){s.displayZone=s.zone;setZone(s.zone)}
       const label=locationLabel(s.zone,s.pose.z,s.pose.x)
@@ -340,7 +377,9 @@ export function useJourney(canvas){
       else if(e.key==='End')go(max)
       else if(e.key==='Escape'&&s.walking)leaveWalk()
       else if(e.key==='Escape'&&s.social)go(0)
+      else if(e.key==='Escape'&&s.tour?.place)visit(s.tour.place,true)
       else if(e.key==='Escape'&&s.tour)land(s.index)
+      else if(e.code==='KeyB'&&!s.zone&&s.walking&&houseArea(s.pose.x,s.pose.z))go(0)
       else if(e.code==='KeyB'&&s.zone){if(s.walking)transfer(10);else go(0)}
       else if(e.code==='KeyE')activate()
       else if(e.code==='KeyM')open('menu')
@@ -436,5 +475,5 @@ export function useJourney(canvas){
       unlock(s);s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
     }
   },[])
-  return {replaying:!!s.tour?.full,focusedTitle,following,followGame,clubView,preparing,openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
+  return {visit,replaying:!!s.tour?.full,focusedTitle,following,followGame,clubView,preparing,openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking&&s.zone?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
 }
