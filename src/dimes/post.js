@@ -70,8 +70,15 @@ vec3 positionAt(vec2 uv){
  return vec3((uv*2.-1.)*viewScale,-1.)*d;
 }
 float contact(vec2 uv){
- vec3 p=positionAt(uv);
- vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+ // Use actual neighbouring camera rays. A distorted UV can otherwise hit
+ // the same texel twice and leave a checkerboard of undefined normals.
+ vec2 u=(floor(uv/invSize)+.5)*invSize;
+ vec3 p=positionAt(u);
+ vec2 x=vec2(invSize.x,0.), y=vec2(0.,invSize.y);
+ vec3 l=p-positionAt(u-x), r=positionAt(u+x)-p;
+ vec3 b=p-positionAt(u-y), t=positionAt(u+y)-p;
+ vec3 n=cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t);
+ n*=inversesqrt(max(dot(n,n),1.e-18));
  if(p.z< -27.)return 1.;
  float radius=clamp(.11-.024*p.z,.15,.6);
  vec2 footprint=min(vec2(.09),radius/(-2.*viewScale*p.z));
@@ -137,20 +144,47 @@ vec3 diffraction(vec2 uv) {
  }
  return rays;
 }
+// Resolve high-contrast filaments before the exposure curve. Infer an
+// edge direction from compressed luminance, then sample along its tangent.
+// A bounded detail boost keeps regular surface detail sharp without a
+// negative ring around the rig, scanner beams or overexposed screens.
+float flux(vec3 rgb) {
+  return sqrt(dot(min(vec3(8.),rgb),vec3(.25,.61,.14)));
+}
+vec3 resolveLights(vec2 uv,vec3 c) {
+  vec2 o=.76*invSize;
+  vec3 nw=texture2D(original,uv-o).rgb;
+  vec3 ne=texture2D(original,uv+vec2(o.x,-o.y)).rgb;
+  vec3 sw=texture2D(original,uv+vec2(-o.x,o.y)).rgb;
+  vec3 se=texture2D(original,uv+o).rgb;
+  vec4 v=vec4(flux(nw),flux(ne),flux(sw),flux(se));
+  float f=flux(c);
+  float lo=min(f,min(min(v.x,v.y),min(v.z,v.w)));
+  float hi=max(f,max(max(v.x,v.y),max(v.z,v.w)));
+  vec3 around=.25*(nw+ne+sw+se);
+  float contrast=hi-lo;
+  if(contrast<max(.075,.145*hi)) {
+    return max(vec3(0.),mix(c,around,-.48*sharpness));
+  }
+  vec2 axis=vec2(v.z+v.w-v.x-v.y,v.x+v.z-v.y-v.w);
+  float len2=dot(axis,axis);
+  vec2 d=axis*inversesqrt(max(.0001,len2))*invSize;
+  vec3 convolved=.5*(texture2D(original,uv+.89*d).rgb+texture2D(original,uv-.89*d).rgb);
+  float coh=smoothstep(.01,.18,len2);
+  float amount=coh*mix(.39,.73,smoothstep(.15,.61,contrast));
+  vec3 filtered=mix(c,convolved,amount);
+  return mix(filtered,around,(1.-coh)*.22);
+}
 void main(){
  vec2 c=2.*st-1.;
  float r2=dot(c,c);
  vec2 uv=.5+.5*c*(1.+(.064*r2-.128)*warp);
  // A brief shutter integration and line-readout skew during fast turns.
  uv.x+=shutter.x*c.y*.48;
- vec2 shift=(.00046+.00065*r2)*c*warp;
+ vec2 shift=(.00031+.00037*r2)*c*warp;
  vec3 center=texture2D(original,uv).rgb;
  vec3 raw=vec3(texture2D(original,uv+shift).r,center.g,texture2D(original,uv-shift).b);
- vec3 avg=.25*(texture2D(original,uv+invSize*vec2(.63,.63)).rgb+
-               texture2D(original,uv+invSize*vec2(-.63,.63)).rgb+
-               texture2D(original,uv+invSize*vec2(.63,-.63)).rgb+
-               texture2D(original,uv-invSize*vec2(.63,.63)).rgb);
- raw=max(vec3(0.),mix(raw,avg,.14-sharpness));
+ raw=resolveLights(uv,raw);
  if(useTrace>.5) raw+=texture2D(traced,uv).rgb;
  if(occlusion>.5) raw*=contact(uv);
  if(dot(shutter,shutter)>.00000001){
@@ -307,7 +341,10 @@ export function optics(renderer,atmosphere) {
     uniforms.clipping.value.set(camera3D.near, camera3D.far)
     const tracing = state.rayTracing && state.quality !== 1 && state.crowdQuality >= .72
     uniforms.useTrace.value = tracing ? 1 : 0
-    uniforms.bloom.value = (state.bloom ?? defaultBloom)*(1-.53*(state.outdoor??0))
+    // The transparent wings have small, direct practicals. Let full lens
+    // bloom rise continuously from the production desk to the stage.
+    const roomMix=1-T.MathUtils.smoothstep(camera3D.position.x,8.15,15.7)
+    uniforms.bloom.value = (state.bloom ?? defaultBloom)*(.38+.62*roomMix)*(1-.53*(state.outdoor??0))
     uniforms.detail.value = state.quality >= 3 ? 1 : 0
     if (tracing) {
       trace.render(camera3D,state,renderer,screen,camera,q,sceneColor.width,sceneColor.height)
@@ -340,7 +377,7 @@ export function optics(renderer,atmosphere) {
       const m = mips[i]
       vu.inputColor.value = source.texture
       vu.composite.value = i === 0 ? 1 : 0
-      vu.threshold.value = i ? 0 : 0.55
+      vu.threshold.value = i ? 0 : 1.12-.57*roomMix
       vu.px.value.set(1 / source.width, 1 / source.height)
       renderer.setRenderTarget(m)
       renderer.render(screen, camera)

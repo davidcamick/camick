@@ -1644,6 +1644,30 @@ export function roster(slammed = false) {
   fill(3.6,-11.55,2.2,20.12,21.63,.604,stageFacing,true)
   fill(3.6,-11.5,2.6,22.62,31.39,.735,stageFacing,true)
   fill(3.6,11.53,14.21,19.29,25.59,.707,right,true)
+  // Keep the service lane and the view over the decks clear even when
+  // the house is at capacity. Place those ticket holders into natural
+  // gaps on the floor and along the sides under the upper gallery. This
+  // happens once at load so guests never pop away as the lens approaches.
+  const lane=guests.filter(g=>g.y===1.25 && g.extra && g.x> -1.58 &&
+    (g.z< -13.39 || (g.x<3.78 && g.z< -12.96)))
+  function occupy(x,y,z,gap){
+    if(!lane.length || !available(x,y,z,gap))return
+    const g=lane.pop()
+    g.x=x; g.y=y; g.z=z
+    g.rot=stageFacing(x,z)+sin(g.phase)*.39
+    if(y===1.25){
+      g.rot+=PI
+      g.sl[0]=Math.min(g.sl[0],.49)
+      g.sr[0]=Math.min(g.sr[0],.49)
+    }
+    index(g)
+  }
+  for(let row=0;row<3;row++)for(const side of [-1,1])for(let i=0;i<7;i++)
+    occupy(side*(8.21+.533*i+.18*(row%2)),1.25,-16.16-row*.61,.497)
+  for(let row=0;row<101&&lane.length;row++)for(let col=0;col<128;col++){
+    const x=-9.44+.148*col+.04*(row%3)
+    occupy(x,0,16.71-row*.161,.429)
+  }
   return guests
 }
 

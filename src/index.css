@@ -165,3 +165,40 @@ kbd{display:grid;place-items:center;border:1px solid #fff8;border-radius:4px;fon
 
 .journey:has(.actions a) .stage{cursor:pointer}
 .club-pending{position:absolute;top:50%;left:50%;translate:-50% -50%;white-space:nowrap;pointer-events:none}
+
+/* Each overlay suspends movement, leaving the exact camera frame intact. */
+.presenting>:not(.stage,.grade,dialog){opacity:0;pointer-events:none;visibility:hidden}
+.game-view,.game-clock{
+  z-index:3;position:absolute;display:flex;align-items:center;justify-content:center;
+  left:var(--gutter);top:calc(var(--top) + 54px);height:41px;color:var(--paper);
+  border:1px solid #fff5;border-radius:30px;gap:8px;padding:0 16px;
+  background:#100e11a8;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)
+}
+.game-view:hover{background:#161417}
+.game-clock{
+  top:auto;bottom:11vh;left:50%;translate:-50% 0;border-radius:7px;gap:0;border:none;
+  padding:0;background:#12141ae6;overflow:hidden;font-variant-numeric:tabular-nums;
+  white-space:nowrap;box-shadow:0 5px 20px #0004;pointer-events:none
+}
+.game-clock span{height:100%;padding:0 15px;display:flex;align-items:center;gap:11px}
+.game-clock span:nth-child(1){background:#9d1839}
+.game-clock span:nth-child(2){background:#bb5006}
+.game-clock b{font:bold 20px Helvetica,sans-serif}
+.game-clock span:last-child{color:#ffca89;padding-left:3px}
+.broadcast :is(.replay,.waypoints,.scene-cuts,.chapter-name,.actions){visibility:hidden;pointer-events:none}
+.broadcast .game-view{left:50%;top:var(--top);translate:-50% 0}
+@media(max-width:835px){
+  .game-view{font-size:10px;height:36px;top:calc(var(--top) + 98px);padding:0 12px}
+  .broadcast .game-view{left:var(--gutter);top:calc(var(--top) + 54px);translate:none}
+  .game-clock{font-size:10px;height:36px;max-width:98vw;letter-spacing:.035em}
+  .game-clock span{padding:0 8px;gap:6px}
+  .game-clock b{font-size:17px}
+  .scene-cuts button{width:clamp(19px,5.8vw,36px)}
+}
+@media(max-height:530px){
+  .game-view{top:calc(var(--top) + 51px)}
+  .game-clock{bottom:14vh}
+  .broadcast .bottom{visibility:hidden}
+  .broadcast .game-view{top:var(--top);left:46%;translate:-50% 0}
+  .journey.chapter:not(.broadcast) .game-view{top:calc(var(--top) + 94px)}
+}

@@ -668,13 +668,13 @@ export function createAudio(ctx, destination) {
       if(first && param!==m.volume.gain)param.setValueAtTime(value,now)
       else param.setTargetAtTime(value,now,lag)
     }
-    // The two turns in the service hallway progressively reveal the PA.
+    // Open the PA as the listener rounds the vestibule and passes the jamb.
     // Filter reflections separately to avoid a bright reverb leak backstage.
     const ramp=(start,end)=>{
       const f=clamp((x-start)/(end-start))
       return f*f*(3-2*f)
     }
-    const near=ramp(47,13), door=ramp(17,9)
+    const near=ramp(32,13)*(.48+.52*ramp(-9,-14)), door=ramp(17,9)
     const dz=z+12.75, d=Math.hypot(x,dz,eye-2.8)
     const azimuth=Math.sin(yaw), cos=Math.cos(yaw)
     const facing=.82+.18*clamp((x*azimuth+dz*cos)/Math.max(d,1))

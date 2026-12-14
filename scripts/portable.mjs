@@ -6,7 +6,7 @@ import { extname } from 'node:path'
 import { films, resume } from '../src/data/catalog.mjs'
 
 const clubFiles=(await readdir('dist/assets/dimes')).filter(f=>/\.(webp|png|mp3)$/.test(f))
-const files=[...clubFiles.map(f=>'/assets/dimes/'+f),'/mark.svg','/assets/portfolio/hype-loop.mp4',resume,'/assets/clients/ALABAMA.jpg','/assets/other assets/hero-me.jpg',
+const files=[...clubFiles.map(f=>'/assets/dimes/'+f),'/mark.svg',...films.map(f=>f.preview).filter(Boolean),resume,'/assets/clients/ALABAMA.jpg','/assets/other assets/hero-me.jpg',
   ...films.filter(f=>f.poster.startsWith('/')).map(f=>f.poster)]
 const mime={'.mp4':'video/mp4','.png':'image/png','.mp3':'audio/mpeg','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.pdf':'application/pdf'}
 const data={}
@@ -20,8 +20,13 @@ const css=await readFile('dist/assets/'+cssName,'utf8')
 const script=outputFiles[0].text.replace(/<\/script/ig,'<\\/script')
 if(script.includes('./index.css')) throw new Error('Unexpected external CSS import in review build')
 const init=`window.__camickFiles={};
+function unpack(data){
+  const bytes=atob(data),out=new Uint8Array(bytes.length)
+  for(let i=0;i<bytes.length;i++)out[i]=bytes.charCodeAt(i)
+  return out
+}
 for(const [key,[type,body]] of Object.entries(${JSON.stringify(data)})){
-  window.__camickFiles[key]=URL.createObjectURL(new Blob([Uint8Array.from(atob(body),c=>c.charCodeAt(0))],{type}))
+  window.__camickFiles[key]=URL.createObjectURL(new Blob([unpack(body)],{type}))
 }`
 const head=(await readFile('index.html','utf8')).split('</head>')[0].replace(/<link [^>]+>/g,'')
 await writeFile(process.argv[2]||'dist/Camick-2027.html',

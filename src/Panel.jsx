@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, X, Instagram, Mail } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, Phone } from 'lucide-react'
 import { asset } from './data/asset'
 import { chapters, films, reel, projects, padded, email, instagram, resume } from './data/catalog.mjs'
 
@@ -9,7 +9,7 @@ function ContactLinks() {
   return <div className="contact-links">
     <a href={'mailto:'+email}><Mail size={17}/>{email}</a>
     <a href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>@davidcamick</a>
-    <a href="tel:+14047250528">(404) 725-0528</a>
+    <a href="tel:+14047250528"><Phone size={16}/>(404) 725-0528</a>
   </div>
 }
 
@@ -17,7 +17,7 @@ function Menu({j}) {
   const [preview,setPreview]=useState(j.index)
   const selected=chapters[preview]
   const jump=i=>{
-    j.go(i)
+    j.go(i,'pushState',false,true)
     j.open(i?'gallery':'reel')
   }
   return <div className="index-grid">
@@ -38,8 +38,7 @@ function Menu({j}) {
       </div>
     </div>
     <div className="menu-preview">
-      <img key={preview} src={asset(selected.films[0]?.poster || (preview?portrait:reel.poster))} alt=""
-        onError={e=>{e.currentTarget.hidden=true}}/>
+      <Preview key={preview} menu film={selected.films[0] || (preview?{poster:portrait}:reel)}/>
       <div><em className="mono">{selected.category}</em>
         <button onClick={()=>jump(preview)}>
           {preview?'Open '+selected.name:'Watch the reel'}<ArrowRight size={22}/>
@@ -50,20 +49,30 @@ function Menu({j}) {
 }
 
 function Software() {
+  const [active,setActive]=useState(0)
   return <div className="projects">{projects.map(([title,kind,body,url],i)=>{
-    const Wrapper=url?'a':'article'
-    return <Wrapper key={title} className="project" {...(url?{href:url,target:'_blank',rel:'noreferrer'}:{})}>
-      <span className="project-no mono">{padded(i+1)}</span>
-      <div><small className="mono">{kind}</small><h3>{title}{url&&<ArrowUpRight/>}</h3></div>
-      <p>{body}</p>
-    </Wrapper>
+    const open=active===i
+    return <article key={title} className="project">
+      <h3><button aria-expanded={open} aria-controls={'project-'+i} onClick={()=>setActive(open?-1:i)}>
+        <span className="project-no mono">{padded(i+1)}</span>
+        <span className="project-title">{title}</span>
+        <small className="mono">{kind}</small>
+        <ChevronDown size={18}/>
+      </button></h3>
+      <div id={'project-'+i} hidden={!open}>
+        <p>{body}</p>
+        {url&&<a className="film-link" href={url} target="_blank" rel="noreferrer">
+          {title==='Soar'?'App Store':'River Pitch results'} <ArrowUpRight size={16}/>
+        </a>}
+      </div>
+    </article>
   })}</div>
 }
 
 function Footer({j}) {
   const next=chapters[j.index+1]
   return <div className="gallery-tail">
-    <button onClick={()=>j.open('menu')}>All sections</button>
+    <button onClick={j.close}>Return to scene</button>
     <button onClick={()=>next?j.go(j.index+1):j.open('contact')}>{next?.name || 'Get in touch'}<ArrowRight size={20}/></button>
   </div>
 }
@@ -93,7 +102,7 @@ function ExternalLink({film}) {
 }
 
 function Embed({film}) {
-  return <iframe title={film.title} src={film.embed}
+  return <iframe allowFullScreen title={film.title} src={film.embed}
     allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin"/>
 }
 
@@ -111,26 +120,72 @@ function Reel() {
   </article>
 }
 
+// One silent decoder for the selected title. Keep the original still visible
+// until playback starts, including browsers that decline inline autoplay.
+function Preview({film,menu=false,paused=false,onPlaying}) {
+  const [posterError,setPosterError]=useState(false)
+  const [running,setRunning]=useState(false)
+  const [allow,setAllow]=useState(false)
+  const [hidden,setHidden]=useState(false)
+  const [failed,setFailed]=useState(false)
+  const video=useRef(null)
+  useEffect(()=>{
+    const motion=matchMedia('(prefers-reduced-motion: reduce)')
+    const compact=matchMedia('(max-width: 760px)')
+    const connection=navigator.connection
+    const update=()=>{
+      setHidden(document.hidden)
+      setAllow(!motion.matches&&!connection?.saveData&&!(menu&&compact.matches))
+    }
+    update()
+    document.addEventListener('visibilitychange',update)
+    for(const q of [motion,compact,connection])q?.addEventListener?.('change',update)
+    return ()=>{
+      document.removeEventListener('visibilitychange',update)
+      for(const q of [motion,compact,connection])q?.removeEventListener?.('change',update)
+    }
+  },[menu])
+  const motion=allow&&film.preview&&!failed
+  useEffect(()=>{
+    const node=video.current
+    if(!node)return
+    if(paused||hidden){node.pause();return}
+    let live=true
+    node.muted=true
+    node.play()?.catch(error=>{
+      if(live&&error.name!=='AbortError')setFailed(true)
+    })
+    return ()=>{live=false; node.pause()}
+  },[motion,paused,hidden])
+  useEffect(()=>{onPlaying?.(!!motion&&running)},[motion,running,onPlaying])
+  return <>
+    {posterError?<span className="poster-fallback mono">{film.provider==='YouTube'?'Life Teen · Camp Covecrest':film.kind}</span>:
+      <img src={asset(film.poster)} alt="" onError={()=>setPosterError(true)}/>}
+    {motion&&<video aria-hidden="true" ref={video} muted playsInline loop disablePictureInPicture
+      src={asset(film.preview)} onPlaying={()=>setRunning(true)} onError={()=>setFailed(true)}
+      className={running?'running':''}/>}
+  </>
+}
+
 function Poster({film,play}) {
+  const [paused,setPaused]=useState(false)
   const [motion,setMotion]=useState(false)
-  const [unavailable,setUnavailable]=useState(false)
-  const hover=()=>{
-    if(!window.__camickFiles&&film.preview&&!navigator.connection?.saveData&&
-      matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches)setMotion(true)
-  }
-  return <button className="showcase-play" aria-label={'Play '+film.title} onClick={play}
-      onMouseEnter={hover} onMouseLeave={()=>setMotion(false)}>
-    {unavailable?<span className="poster-fallback mono">{film.provider==='YouTube'?'Life Teen • Camp Covecrest':film.kind}</span>:
-      <img src={asset(film.poster)} alt="" onError={()=>setUnavailable(true)}/>}
-    {motion && <video muted playsInline autoPlay loop src={asset(film.preview)} poster={asset(film.poster)} onError={()=>setMotion(false)}/>}
-    <span className="play-icon"><Play size={23} fill="currentColor" strokeWidth={1}/></span>
-    {film.duration && <span className="film-duration mono">{film.duration}</span>}
-  </button>
+  return <>
+    <button className="showcase-play" aria-label={'Play '+film.title} onClick={play}>
+      <Preview film={film} paused={paused} onPlaying={setMotion}/>
+      <span className="play-icon"><Play size={22} fill="currentColor" strokeWidth={1}/></span>
+      {film.duration&&<span className="film-duration mono">{film.duration}</span>}
+    </button>
+    {motion&&<button className="loop-toggle mono" aria-label={paused?'Resume preview':'Pause preview'} onClick={()=>setPaused(!paused)}>
+      {paused?<Play size={12} fill="currentColor"/>:<Pause size={12} fill="currentColor"/>}Preview
+    </button>}
+  </>
 }
 
 function Showcase({j,playing}) {
   const {chapter:c}=j
   const list=c.films
+  const [details,setDetails]=useState(false)
   const active=list.findIndex(f=>f.id===playing?.id)
   const [selected,setSelected]=useState(()=>Math.max(0,active,list.findIndex(f=>f.id===j.selectedFilm)))
   const pos=active>=0?active:selected
@@ -139,13 +194,21 @@ function Showcase({j,playing}) {
   const step=to=>{
     const index=(to+list.length)%list.length
     if(index===pos)return
-    const panel=holder.current?.closest('dialog')
-    if(panel?.scrollTop>64)panel.scrollTop=0
+    const panel=holder.current?.closest('.panel-content')
+    if(panel)panel.scrollTop=0
+    setDetails(false)
     setSelected(index)
     if(playing)j.open(list[index].id)
   }
   // Keep the same selection when returning from a deep-linked player.
-  useEffect(()=>{if(active>=0)setSelected(active)},[active])
+  useEffect(()=>{
+    if(active>=0){setSelected(active);setDetails(false)}
+    const scroller=holder.current?.closest('.panel-content')
+    if(scroller)scroller.scrollTop=0
+  },[active])
+  useEffect(()=>{
+    if(details)holder.current?.querySelector('.collection')?.scrollIntoView({block:'nearest'})
+  },[details])
   function key(e){
     if(e.altKey||e.metaKey||e.ctrlKey||e.repeat)return
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
@@ -176,7 +239,14 @@ function Showcase({j,playing}) {
           <span className="eyebrow mono">{film.kind}</span>
           <h2>{film.title}</h2>
           <p>{film.note}</p>
+        </div>
+        <div className="film-links">
           <ExternalLink film={film}/>
+          {!playing&&<button className="context-link" aria-expanded={details} aria-controls="collection"
+            onClick={()=>setDetails(!details)}><Info size={15}/>About this series</button>}
+        </div>
+        <div id="collection" className="collection" hidden={!details||!!playing}>
+          <p>{c.intro}</p><p>{c.detail}</p>
         </div>
       </div>
       <nav className="film-nav" aria-label="Browse films">
@@ -188,22 +258,17 @@ function Showcase({j,playing}) {
         <button className="round" aria-label="Next film" onClick={()=>step(pos+1)}><ArrowRight size={20}/></button>
       </nav>
     </div>
-    <section className="collection">
-      <div><span className="eyebrow mono">{c.category}</span><h3>{c.title}</h3></div>
-      <div><p>{c.intro}</p><p>{c.detail}</p></div>
-    </section>
-    <Footer j={j}/>
   </article>
 }
 
 export default function Panel({journey:j}) {
-  const panel=useRef(null), close=useRef(null)
+  const panel=useRef(null), close=useRef(null), outside=useRef(false)
   const {page}=j
   const film=page==='reel'?reel:films.find(f=>f.id===page)
   const viewing=film && film!==reel
   const showcase=(page==='gallery' && j.chapter.films.length>0)||viewing
   const label=film?.title || (page==='gallery'?j.chapter.name:page==='menu'?'Portfolio index':'Contact David')
-  const section=showcase?'showcase-'+j.chapter.id:page
+  const section=showcase?'showcase-'+j.chapter.id:page==='gallery'?j.chapter.id:page
   useEffect(()=>{
     const el=panel.current
     el.showModal()
@@ -211,22 +276,29 @@ export default function Panel({journey:j}) {
   },[])
   useEffect(()=>{
     close.current?.focus({preventScroll:true})
-    panel.current.scrollTop=0
+    panel.current.querySelector('.panel-content').scrollTop=0
   },[section])
   useEffect(()=>{
     document.title=label+' — David Camick'
     return ()=>{document.title='David Camick — Videographer, Developer & Student'}
   },[label])
-  return <dialog className={'panel '+(showcase?'cinema':film?'film':'')} ref={panel}
+  const beyond=e=>{
+    if(e.target!==panel.current)return false
+    const b=panel.current.getBoundingClientRect()
+    return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom
+  }
+  const variant=showcase?(viewing?'cinema playing':'cinema'):film?'film':'pane-'+section
+  return <dialog className={'panel '+variant} ref={panel}
+    onPointerDown={e=>{outside.current=beyond(e)}} onClick={e=>{if(outside.current&&beyond(e))j.close()}}
     onCancel={e=>{e.preventDefault();j.close()}} aria-label={label}>
     <div className="panel-bar">
       <button className="mono" onClick={()=>viewing?j.open('gallery'):page!=='menu'?j.open('menu'):j.close()}>
         <ArrowLeft size={16}/>{viewing?'Films':page==='menu'?'Return':'All sections'}
       </button>
-      {showcase&&<span className="panel-chapter mono">{j.chapter.name}</span>}
+      {showcase&&<span className="panel-chapter mono"><i/>{j.chapter.name}</span>}
       <button ref={close} className="round" aria-label="Close" onClick={j.close}><X size={20}/></button>
     </div>
-    <div className="panel-content" key={section}>
+    <div className="panel-content" key={section} role="region" aria-label={label} tabIndex={0}>
       {page==='menu'?<Menu j={j}/>:page==='contact'?
         <div className="contact"><span className="eyebrow mono">David Camick &nbsp; / &nbsp; Tuscaloosa, AL</span>
           <h2>Get in touch</h2><ContactLinks/>

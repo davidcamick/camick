@@ -47,7 +47,7 @@ function build(renderer,camera,mobile,invalidate,materials,marks) {
   const backstage=createBackstage(scene,materials,marks,invalidate)
   bakeShadows(scene,renderer)
   const post=optics(renderer,show.atmosphere)
-  const reflect=varnish(renderer,scene,venue.oak,venue.lowerOak,post.half)
+  const reflect=varnish(renderer,scene,venue,post.half)
   const gi=wireRadiance(scene,show.pools)
   let width=0,height=0,lastX
   return {
@@ -67,7 +67,8 @@ function build(renderer,camera,mobile,invalidate,materials,marks) {
       state.sound=!!s.sound&&!s.muted
       state.flashes=state.sound&&!state.gentle&&!s.reduced
       const dj=s.sound?.dj
-      const t=s.reduced?s.venueTime:(dj?.time()??s.venueTime)
+      // Hold the reduced-motion stage on a coloured wash before the white-out.
+      const t=s.reduced?s.venueTime*.55:(dj?.time()??s.venueTime)
       state.time=t
       state.order=dj?.order||fallbackOrder
       state.cueOffset=dj?.cueOffset()??0
@@ -83,7 +84,10 @@ function build(renderer,camera,mobile,invalidate,materials,marks) {
       }
       lastX=s.pose.x
       show.update(t,dt,state)
-      scene.fog.density=state.lights?.012+.006*state.haze:.008
+      // Let the stage read through the opening while the camera is still
+      // in the clear corridor. Actual smoke follows its own world volume.
+      const wing=T.MathUtils.smoothstep(camera.position.x,9.5,21)
+      scene.fog.density=state.lights?(.012+.006*state.haze)*(1-.72*wing):.008
       if(!state.lights)scene.fog.color.setHex(0x534739)
       venue.update(state.lights)
       gi.update(t,dt,state)

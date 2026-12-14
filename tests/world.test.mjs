@@ -24,6 +24,49 @@ test('filmography and providers',()=>{
   assert.ok(reel.title.includes('2025'))
 })
 
+// The preview exports are small, unfragmented MP4s with 32-bit box sizes.
+// Inspect each track directly so CI can verify the shipped bytes without ffmpeg.
+function boxes(data) {
+  const result=[]
+  for(let offset=0;offset<data.length;){
+    const size=data.readUInt32BE(offset)
+    assert.ok(size>=8 && offset+size<=data.length,'invalid or truncated MP4 box')
+    result.push({type:data.toString('ascii',offset+4,offset+8),body:data.subarray(offset+8,offset+size)})
+    offset+=size
+  }
+  return result
+}
+
+test('the preview library has five-second, silent, fast-start H.264 loops',()=>{
+  const local=films.filter(f=>f.provider==='Google Drive'||f.id==='covecrest-10')
+  assert.equal(local.length,16)
+  for(const film of local){
+    const path='/assets/loops/'+film.id+'-loop.mp4'
+    const file=readFileSync('public'+path)
+    const root=boxes(file)
+    const moov=root.find(box=>box.type==='moov')
+    const mdat=root.find(box=>box.type==='mdat')
+    assert.ok(moov&&mdat&&root.indexOf(moov)<root.indexOf(mdat),path)
+    const tracks=boxes(moov.body).filter(box=>box.type==='trak')
+    assert.equal(tracks.length,1,'expected video only in '+path)
+    const child=(parent,type)=>{
+      const box=boxes(parent).find(b=>b.type===type)
+      assert.ok(box,'missing '+type+' in '+path)
+      return box.body
+    }
+    const media=child(tracks[0].body,'mdia')
+    assert.equal(child(media,'hdlr').toString('ascii',8,12),'vide',path)
+    const header=child(media,'mdhd')
+    assert.equal(header[0],0,'expected version 0 media header')
+    assert.equal(header.readUInt32BE(16)/header.readUInt32BE(12),5,path)
+    const samples=child(child(media,'minf'),'stbl')
+    assert.equal(child(samples,'stsz').readUInt32BE(8),120,path)
+    const avc=child(child(samples,'stsd').subarray(8),'avc1')
+    assert.deepEqual([avc.readUInt16BE(24),avc.readUInt16BE(26)],[768,432],path)
+    assert.equal(film.preview,path,film.id)
+  }
+})
+
 test('all locations resolve and old portfolio links still work',()=>{
   chapters.forEach((_,i)=>{
     assert.deepEqual(address('#'+route(i)),[i,''])

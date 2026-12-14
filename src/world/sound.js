@@ -1,10 +1,11 @@
 import { createAudio } from '../dimes/audio.js'
+import { cycle, driveTime, gameState, plays, touchdown } from '../venues/drive.mjs'
 
 // Shared tones let the old and new spaces ring together during a transition.
 // [MIDI voicing, air filter Hz, air level, footfall lowpass Hz]
 const rooms = [
   [[38, 45, 54, 64], 850, .09, 900],    // studio
-  [[38, 45, 50, 53], 520, .26, 1300],   // stadium tunnel
+  [[38, 45, 50, 53], 520, .16, 840],    // carpeted suite
   [[33, 40, 48, 55], 980, .16, 740],    // stage
   [[41, 48, 57, 64], 360, .08, 990],    // soundstage
   [[33, 45, 52, 59], 630, .07, 1480],   // lab
@@ -87,10 +88,27 @@ const ease = (a,b,x) => {
   const p = Math.max(0,Math.min(1,(x-a)/(b-a)))
   return p*p*(3-2*p)
 }
-function stadiumSamples(ease, tau) {
-  const rate = 19200
-  const duration = 16
-  const l = new Float32Array(rate*duration), r = new Float32Array(l.length)
+// Capture crowd energy from the very same drive that animates the stands.
+// The worker receives plain data, so it also runs inside the standalone file.
+function stadiumScore(){
+  const fps=24
+  const energy=Float32Array.from({length:cycle*fps+1},(_,i)=>gameState(i/fps).cheer)
+  const cues=plays.map(p=>({
+    ...p, startPan:-p.z/75, endPan:-gameState(p.end).focusZ/75
+  }))
+  return {energy,fps,cues,touchdown,duration:cycle}
+}
+
+function stadiumSamples({energy,fps,cues,touchdown,duration},ease,tau) {
+  const rate=19200, frames=duration*rate
+  // Keep a separate uninterrupted murmur after the main mix for the frozen
+  // reduced-motion view. Its spectators never react to a play off screen.
+  const period=frames/6
+  const l=new Float32Array(frames+period),r=new Float32Array(l.length)
+  function excitement(t){
+    const x=((t+duration-.125)%duration)*fps,j=Math.floor(x)
+    return energy[j]+(energy[j+1]-energy[j])*(x-j)
+  }
   let seed = 2791
   const rand = () => (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   const noise = () => rand()*2-1
@@ -98,63 +116,104 @@ function stadiumSamples(ease, tau) {
   function event(when, duration, pan, sample) {
     const left = Math.sqrt(1-pan), right = Math.sqrt(1+pan)
     const n = Math.round(duration*rate)
-    let j = Math.round(when*rate)%l.length
+    let j = Math.round(when*rate)%frames
     for(let i=0;i<n;i++){
       const value = sample(i/rate,i/n)
       l[j] += value*left
       r[j] += value*right
-      if(++j === l.length)j=0
+      if(++j === frames)j=0
     }
   }
 
-  // Independent resonant noise bands suggest many overlapping voices.
-  // Narrower, higher formants rise and fade at different points in each ear.
+  // Several partially correlated bands of stadium noise. Wrap a short
+  // overlap onto the start so the bed has no periodic silence or clicks.
+  const overlap=Math.round(.16*rate)
   for(const channel of [l,r]){
-    for(const frequency of [186,257,378,442,529,682,806,1104,1512,1920,2600]){
-      const q = .979 + rand()*.012
-      const a = 2*q*Math.cos(tau*frequency*(1+.037*noise())/rate)
-      const amplitude = Math.sqrt(1-q)*Math.sin(tau*frequency/rate)*
-        (frequency>1100?.014:.034)
-      const mod = tau*(3+Math.floor(rand()*8))/channel.length, phase=tau*rand()
+    for(const frequency of [114,172,228,305,373,488,625,837,1063,1382,1880,2550,3580]){
+      const q=.96+rand()*.033
+      const omega=tau*frequency*(1+.055*noise())/rate
+      const a=2*q*Math.cos(omega)
+      const amp=Math.sqrt(1-q)*Math.sin(omega)*(frequency>1300?.018:.031)
+      const mod=tau*(3+Math.floor(rand()*8))/period,phase=tau*rand()
       let x=0,y=0
-      for(let i=0;i<channel.length;i++){
-        const value = a*x-q*q*y+noise()
+      for(let i=0;i<period+overlap;i++){
+        const value=a*x-q*q*y+noise()
         y=x;x=value
-        const edge = Math.min(i/900,(channel.length-i)/900,1)
-        channel[i] += value*amplitude*(.68+.32*Math.sin(phase+mod*i))*edge
+        const edge=Math.min(1,i/overlap,(period+overlap-i)/overlap)
+        channel[frames+i%period]+=value*amp*(.75+.25*Math.sin(phase+mod*i))*Math.sqrt(edge)
       }
     }
   }
-  for(let k=0;k<164;k++){
-    const when = rand()*duration
-    const fundamental = 242+rand()*236
-    const len = .35+rand()*1.64
-    const strength =  .009*(.6+rand())
+  for(let i=0;i<frames;i++){
+    const t=i/rate
+    const swell=.45+1.59*excitement(t)
+    const a=l[frames+i%period],b=r[frames+i%period]
+    l[i]=(a+.26*b)*swell*(.92+.09*Math.cos(1.13*t))
+    r[i]=(b+.26*a)*swell*(.92+.09*Math.sin(1.38*t))
+  }
+
+  // Uneven applause, individual rising voices and a few nearby fans
+  // answering the far side. Applause follows each gain, not the snap.
+  for(let k=0;k<330;k++){
+    const when=rand()*duration
+    const fundamental=188+rand()*287
+    const len=.24+rand()*1.14
+    const strength=.021*(.21+excitement(when))*(.45+rand())
     let phase=0
-    event(when,len,noise()*.9,(t,f)=>{
-      phase+=tau/rate*fundamental*(1+.24*Math.sin(f*3.7)+.016*Math.sin(t*29))
-      const envelope = ease(0,.19,f)*(1-ease(.33,1,f))
-      return strength*envelope*(Math.sin(phase)+.43*Math.sin(2*phase)+.21*Math.sin(3*phase))
+    event(when,len,noise()*.93,(t,f)=>{
+      phase+=tau/rate*fundamental*(1+.25*Math.sin(f*3.7)+.016*Math.sin(t*29))
+      const envelope=ease(0,.19,f)*(1-ease(.33,1,f))
+      const voice=Math.sin(phase)
+      return strength*envelope*voice*(1+.8*Math.cos(phase)+.16*(3-4*voice*voice))
     })
   }
-  for(let k=0;k<950;k++){
-    const level= .026*rand()
+  for(let k=0;k<3800;k++){
+    const when=rand()*duration
+    const level=.094*rand()*(.09+excitement(when-.4))
     let last=0
-    event(rand()*duration,.07,noise(),(t,u)=>{
-      last=.61*last+.39*noise()
+    event(when,.058,noise(),(t,u)=>{
+      last=.42*last+.58*noise()
       return last*level*(1-u)**4
     })
   }
-  for(let i=0;i<8;i++){
-    const when=1.85*i+.1*rand()
-    for(const start of [when,when+.44]){
-      event(start,.49,noise()*.31,(t,u)=>.084*(1-u)**3*Math.sin(tau*t*(73-46*u)))
+  function impact(when,pan,level){
+    let low=0
+    event(when,.27,pan,(t,u)=>{
+      low+=.12*(noise()-low)
+      return level*(low+.54*Math.sin(tau*t*(127-65*u)))*(1-u)**5
+    })
+  }
+  function whistle(when,pan,level){
+    let phase=0
+    const pitch=2870+242*noise()
+    event(when,.39,pan,(t,u)=>{
+      phase+=tau/rate*pitch*(1-.13*u*u+.004*noise())
+      return level*ease(0,.022,t)*(1-ease(.56,1,u))*
+        (Math.sin(phase)+.48*Math.sin(phase*1.017)+.22*noise())
+    })
+  }
+  for(const p of cues){
+    // The field sits roughly 75 m away, so sound follows contact.
+    for(let j=0;j<5;j++)impact(p.snap+.39+.24*rand(),p.startPan+.07*noise(),.079)
+    if(p.end===touchdown)continue
+    impact(p.end+.205,p.endPan,.22)
+    whistle(p.end+.38,p.endPan,.047)
+    whistle(p.end+.53,p.endPan+.13,.023)
+  }
+  for(let j=0;j<11;j++)whistle(touchdown+.43+7.8*rand(),.93*noise(),.012+.024*rand())
+  // Low marching drums pick up only as Alabama celebrates.
+  for(let i=0;i<16;i++){
+    const when=touchdown+1.25+i*.518
+    for(const start of i%4===3?[when,when+.257]:[when]){
+      event(start,.59,.37,(t,u)=>.128*(1-u)**3*Math.sin(tau*t*(79-27*u)))
     }
   }
-  // A distant report followed by two softer returns from opposite decks.
-  for(const volley of [11.8,19.8])for(const offset of [0,.14,.47,1.4,1.6,2.8,3.1,4.7,4.9,5.8]){
-    const when=volley+offset+.27+rand()*.06
-    const pan=noise()*.58
+  // East roof shells burst 690 ms after launch, with a further ~0.5 s
+  // flight to the glass. Match the order and bearing in game.js.
+  for(const [offset,z] of [[0,-45],[.15,45],[.69,0],[1.38,-73],[1.63,74],
+    [2.87,-29],[3.16,31],[4.3,-58],[4.47,59],[4.81,0]]){
+    const when=touchdown+offset+.69+Math.hypot(166,z,46)/343
+    const pan=-z/142
     for(const delay of [0,.14,.32]){
       let bass=0,air=0
       event(when+delay,1.5,delay===.14?-pan:pan,(t,u)=>{
@@ -170,8 +229,8 @@ function stadiumSamples(ease, tau) {
   // transient peaks and leave space for quiet footfalls underneath.
   for(const data of [l,r]){
     const dry=new Float32Array(data)
-    for(let i=0;i<data.length;i++){
-      const tail=.19*dry[(i+data.length-1699)%data.length]+.098*dry[(i+data.length-3643)%data.length]
+    for(let i=0;i<frames;i++){
+      const tail=.19*dry[(i+frames-1699)%frames]+.098*dry[(i+frames-3643)%frames]
       data[i]=Math.tanh(dry[i]+tail)
     }
   }
@@ -202,7 +261,7 @@ export function createSound() {
     audio.resume()
     return audio
   }
-  let active = null, lastZ = Infinity, pending = null, worker = null, url = null
+  let active = null, pending = null, worker = null, url = null
   function releaseWorker() {
     worker?.terminate()
     if(url)URL.revokeObjectURL(url)
@@ -226,6 +285,7 @@ export function createSound() {
     if (closed || index === chapter || !rooms[index]) return
     chapter = index
     if(index===2)prepareDJ()
+    if(index===1)prepareStadium()
     if (!loops.has(index)) {
       const bus = ctx.createGain()
       bus.gain.value = 0
@@ -250,10 +310,11 @@ export function createSound() {
       voice.source.disconnect()
       voice.filter.disconnect()
       voice.gain.disconnect()
+      voice.pan.disconnect()
     }
   }
-  function startStadium(time) {
-    if(!stadiumBed)install(stadiumSamples(ease,tau))
+  function startStadium(time,reduced) {
+    if(!stadiumBed)install(stadiumSamples(stadiumScore(),ease,tau))
     const clip=stadiumBed
     const source=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain()
     source.buffer=clip
@@ -261,11 +322,13 @@ export function createSound() {
     filter.type='lowpass'
     filter.Q.value=-3
     gain.gain.value=0
-    source.connect(filter).connect(gain).connect(master)
+    const pan=ctx.createStereoPanner()
+    source.connect(filter).connect(pan).connect(gain).connect(master)
     const now=ctx.currentTime
-    source.start(now, Math.max(0,time)%clip.duration)
-    lastZ=Infinity
-    return {source,filter,gain,origin:now-time,started:now}
+    source.loopStart=reduced?cycle:0
+    source.loopEnd=reduced?clip.duration:cycle
+    source.start(now,reduced?cycle:driveTime(time))
+    return {source,filter,pan,gain,origin:now-time,started:now,reduced,z:Infinity,yaw:Infinity}
   }
   function update(zone,z,t,reduced,pose={x:0,z,yaw:0},dt=0,clubControls={}) {
     if(closed||paused)return
@@ -287,24 +350,28 @@ export function createSound() {
       return
     }
     if(worker&&!stadiumBed){
-      pending={z,time,reduced}
+      pending={z,time,reduced,pose}
       return
     }
     pending=null
-    // Re-align only on a scene reset or sizeable render stall. Reduced
-    // motion can freeze the visual clock while music continues normally.
+    // Re-align after a seek or sizeable render stall. A still scoreboard
+    // gets only the steady crowd loop, without whistles or touchdown cues.
     const drift=active?ctx.currentTime-active.origin-time:0
-    if(!active || (!reduced&&Math.abs(drift)>.125&&ctx.currentTime-active.started>1)){
+    if(!active || active.reduced!==reduced || (!reduced&&Math.abs(drift)>.125&&ctx.currentTime-active.started>.4)){
       fadeOut(active)
-      active=startStadium(time)
+      active=startStadium(time,reduced)
     }
-    if(Math.abs(z-lastZ)<.06)return
-    lastZ=z
+    const yaw=pose.yaw||0
+    if(Math.abs(z-active.z)<.04&&Math.abs(yaw-active.yaw)<.04)return
+    active.z=z
+    active.yaw=yaw
     const now=ctx.currentTime
-    const walk=ease(123,133,z), tunnel=1-ease(69,82,z), field=1-ease(61,68,z)
-    const cut=470+walk*1540+tunnel*1390+field*6900
-    const level=.24+.24*walk+.34*tunnel+.51*field
+    const doorway=1-ease(8.4,12.8,z),glass=1-ease(.6,8.6,z)
+    const facing=(1+Math.cos(yaw))*.5
+    const cut=(410+doorway*1680+glass*4440)*(.66+.34*facing)
+    const level=(.19+doorway*.55+glass*.62)*(.91+.09*facing)
     active.filter.frequency.setTargetAtTime(Math.min(cut,ctx.sampleRate*.45),now,.13)
+    active.pan.pan.setTargetAtTime(.26*Math.sin(yaw),now,.085)
     active.gain.gain.setTargetAtTime(level,now,.11)
   }
 
@@ -356,26 +423,29 @@ export function createSound() {
     ctx.close().catch(() => {})
   }
 
-  // Only paying the synthesis cost after sound is enabled keeps the initial
-  // frame clean. Passing dependencies explicitly also works in the inline build.
+  // Defer synthesis until the stadium is requested. Use the latest pose
+  // and playhead when the worker finishes, even on a direct mid-drive seek.
   function resumeMix(){
-    if(pending)update(1,pending.z,pending.time,pending.reduced)
+    if(pending)update(1,pending.z,pending.time,pending.reduced,pending.pose)
   }
-  try{
-    const body='const render='+stadiumSamples.toString()+
-      ';onmessage=()=>{const audio=render('+ease.toString()+','+tau+
-      ');postMessage(audio,[audio.l.buffer,audio.r.buffer])}'
-    url=URL.createObjectURL(new Blob([body],{type:'text/javascript'}))
-    worker=new Worker(url)
-    worker.onmessage=e=>{
-      if(closed)return
-      install(e.data)
-      releaseWorker()
-      resumeMix()
-    }
-    worker.onerror=e=>{e.preventDefault();releaseWorker();resumeMix()}
-    worker.postMessage(1)
-  }catch{releaseWorker()}
+  function prepareStadium(){
+    if(stadiumBed||worker)return
+    try{
+      const body='const render='+stadiumSamples.toString()+
+        ';onmessage=({data})=>{const audio=render(data,'+ease.toString()+','+tau+
+        ');postMessage(audio,[audio.l.buffer,audio.r.buffer])}'
+      url=URL.createObjectURL(new Blob([body],{type:'text/javascript'}))
+      worker=new Worker(url)
+      worker.onmessage=e=>{
+        if(closed)return
+        install(e.data)
+        releaseWorker()
+        resumeMix()
+      }
+      worker.onerror=e=>{e.preventDefault();releaseWorker();resumeMix()}
+      worker.postMessage(stadiumScore())
+    }catch{releaseWorker()}
+  }
   setChapter(0)
   setPaused(false)
   return { setChapter, step, update, setPaused, setMuted, dispose, enableDJ, get dj(){return booth} }

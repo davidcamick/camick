@@ -24,7 +24,7 @@ uniform sampler2D picture, glow;
 uniform highp sampler2D depthMap;
 uniform highp sampler2DShadow sunDepth;
 uniform mat4 invProj, world, toShadow;
-uniform float time, exposure, venue, veil;
+uniform float time, exposure, venue;
 uniform vec2 px;
 uniform vec3 sunward, eye;
 float hash(vec2 p){
@@ -52,6 +52,66 @@ vec3 scatter(vec3 delta,float noise){
   float theta=max(0.,dot(rd,sunward));
   float phase=.74+.55*theta+2.5*pow(theta,8.)+11.*pow(theta,125.);
   return vec3(.019,.0094,.0031)*(energy*dist/float(STEPS))*phase;
+}
+// The suite sits in the stadium's local coordinate system. Accumulate
+// single scattering through the folding panes up to the first opaque hit.
+// Outside, integrate the broad overlapping banks of the east light bridge
+// through a cooler, denser layer just above the grass.
+float clearPane(vec2 q) {
+  float x=abs(q.x);
+  return (1.-smoothstep(5.27,5.34,x))*smoothstep(.11,.18,q.y)*
+    (1.-smoothstep(3.05,3.12,q.y))*smoothstep(.023,.057,abs(x-2.68))*
+    (1.-(1.-smoothstep(1.04,1.10,x))*(1.-smoothstep(.123,.166,abs(q.y-2.58))));
+}
+vec3 suiteAir(vec3 delta,float jitter){
+  vec3 rd=normalize(delta);
+  float d=length(delta);
+  float exitAt=rd.z<-.0001?-eye.z/rd.z:1.e4;
+  float inside=min(18.,min(exitAt,d));
+  float scatterWeight=0.;
+  float amber=0.;
+  // Sample neighbouring rows of floodlights, so the mullion shadow
+  // softens with distance from the glass.
+  for(int i=0;i<STEPS;i++){
+    float u=(float(i)+jitter)/float(STEPS);
+    vec3 p=eye+rd*inside*u;
+    float x=abs(p.x);
+    vec2 hit=p.xy+vec2(.128*sin(float(i)*2.4),.154)*p.z;
+    float shaft=clearPane(hit)*exp(-.235*p.z);
+    scatterWeight+=shaft*(1.-smoothstep(8.8,9.35,p.z));
+    float strip=mix(4.86,1.76,smoothstep(8.89,9.44,p.z));
+    vec2 h=vec2(x-strip,p.y-2.92);
+    amber+=1./(1.+dot(h,h)*2.1);
+  }
+  float fwd=max(0.,-rd.z);
+  vec3 mist=(vec3(.007,.010,.014)*scatterWeight*(.37+pow(fwd,10.))+
+    vec3(.012,.006,.0022)*amber)*inside/float(STEPS);
+  float air=clamp(d-exitAt,0.,176.);
+  if(air>.01){
+    float L=clamp(air/160.,0.,1.);
+    vec3 mid=eye+rd*(exitAt+.54*air);
+    float density=1.+.21*cos(mid.x*.139+mid.z*.061+time*.17)*sin(mid.z*.12+time*.08);
+    float pitchFog=exp(-abs(mid.y+15.)*.049);
+    vec3 cold=vec3(.071,.089,.128);
+    mist+=cold*(1.-exp(-L*1.27))*density*(.44+.56*pitchFog);
+    // The closest section of the canopy projects to two adjacent lamps.
+    // Metric offsets give a stable penumbra across the entire zoom range.
+    if(rd.z<-.42){
+      float plane=(-160.16-eye.z)/rd.z;
+      vec2 bridge=eye.xy+rd.xy*plane;
+      float bay=clamp(floor(bridge.x/7.4375)+.5,-7.5,7.5);
+      vec2 r=vec2(bridge.x-7.4375*bay,bridge.y-26.8+.68*pow(abs(bay/16.),2.));
+      float allowance=1.-smoothstep(56.,76.,abs(bridge.x));
+      float column=1./(1.+pow(abs(r.x/2.15),2.));
+      float zone=smoothstep(105.,151.,air)*allowance;
+      float core=exp(-.20*dot(r*vec2(.57,1.),r*vec2(.57,1.)));
+      float halo=.33/(1.+.102*r.y*r.y)*(.51+.49*column);
+      float streak=.14*exp(-abs(r.y)*3.5);
+      float spill=.067*exp(-abs(r.y)*.079);
+      mist+=vec3(.76,.87,1.04)*(core*.6+halo+streak+spill)*zone;
+    }
+  }
+  return mist;
 }
 float cavity(vec3 p,vec2 uv,float noise) {
   if(p.z< -18.)return 1.;
@@ -108,13 +168,10 @@ void main(){
   vec3 mist=vec3(0.);
   if (venue<.5)mist=scatter(delta,n)*1.16;
   else if(venue<1.5){
-    // Dust in the tunnel gives way to the wider atmospheric veil in the bowl.
-    float sunAngle=max(0.,dot(normalize(delta),sunward));
-    mist=(vec3(.065,.038,.052)+vec3(.152,.078,.028)*pow(sunAngle,6.))*
-      (1.-exp(-length(v)*.008))*veil;
-  }else mist=vec3(.044,.018,.072)*(1.-exp(-length(v)*.028));
+    mist=suiteAir(delta,n);
+  }else mist=vec3(.041,.028,.019)*(1.-exp(-length(v)*.015));
   vec3 bloom=halation(uv,1.)*.07+halation(uv,3.)*.104+halation(uv,5.)*.14;
-  vec3 col=scene*cavity(v,uv,n)*exp(-min(length(v),16.)*.016)+mist+bloom*(venue>1.5?1.47:1.18);
+  vec3 col=scene*cavity(v,uv,n)*exp(-min(length(v),16.)*.016)+mist+bloom*(venue>1.5?1.13:(venue>.5?.88:1.18));
   // Warm highlights with a cooler toe. Fitted ACES curve on linear radiance.
   col*=exposure*(1.-.98*r);
   col+=vec3(.001,.003,.006)*exp(-col*5.);
@@ -123,7 +180,7 @@ void main(){
   col=clamp(col,0.,1.);
   col=mix(12.92*col,1.055*pow(col,vec3(1./2.4))-.055,step(vec3(.0031308),col));
   float grain=hash(gl_FragCoord.xy+floor(time*23.97)*vec2(13.,31.))-.5;
-  col+=grain*.037;
+  col+=grain*(venue>.5?.025:.037);
   gl_FragColor=vec4(col,1.);
 }`
 
@@ -137,7 +194,7 @@ export function optics(renderer,camera,light,type,mobile){
   const val=value=>({value})
   const u={
     picture:val(image.texture),px:val(new T.Vector2()),depthMap:val(image.depthTexture),glow:val(glow.texture),
-    sunDepth:val(null),toShadow:val(sun.shadow.matrix),exposure:val(1.045),venue:val(0),veil:val(0),invProj:val(camera.projectionMatrixInverse),
+    sunDepth:val(null),toShadow:val(sun.shadow.matrix),exposure:val(1.045),venue:val(0),invProj:val(camera.projectionMatrixInverse),
     eye:val(camera.position),world:val(camera.matrixWorld),sunward:val(dir),time:val(0)
   }
   const pass=(fragmentShader,uniforms)=>new T.ShaderMaterial({
@@ -153,7 +210,6 @@ export function optics(renderer,camera,light,type,mobile){
     },
     render(scene,t,zone=0){
       u.venue.value=zone
-      u.veil.value=zone===1?T.MathUtils.clamp((85-camera.position.z)/16,0,1):0
       u.exposure.value=zone===2?1.12:zone===1?.97:1.045
       renderer.setRenderTarget(image)
       renderer.render(scene,camera)

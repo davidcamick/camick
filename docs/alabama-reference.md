@@ -1,30 +1,55 @@
-# Alabama football game day at Bryant-Denny
+# A rivalry night from the 50
 
-Reference for the 2026 season, reviewed December 14, 2026. This covers the **home game-day suite under the north stands** at Saban Field. Photos of the Mal M. Moore practice facility show a different room.
+David’s football films hang inside an imagined west-side suite at Saban Field at Bryant-Denny Stadium. The tour comes down a championship hallway, crosses the lounge, turns toward the film wall and reaches the window. Visitors can stand at the glass and watch Alabama drive toward the south end zone.
 
-## Walk the route
+The 6:30 p.m. look is an art direction choice. The matchup, clock, plays, score and fireworks are fictional. The scene combines the light of an early evening kickoff with a fourth-quarter drive.
 
-1. **Approach from University Boulevard, facing south.** Team buses stop on the north side about two and a half hours before kickoff. The team walks through fans along the straight illuminated brick plaza, past inset granite championship tablets. The [plaza engineers](https://www.neel-schaffer.com/what-we-do/projects/walk-champions-bryant-denny-stadium/) specify a 34 ft (10.36 m) main walk and a 9 ft (2.74 m) companion path. [BamaCentral](https://www.si.com/college/alabama/football/daily-dose-of-crimson-tide-the-walk-of-champions-alabama-football) estimates 100 yards for the approach and identifies two bronze players, No. 18 on the left and No. 92 on the right. The five championship coaches line the [west side](https://en.wikipedia.org/wiki/Bryant%E2%80%93Denny_Stadium#North_end_zone_expansion), on the approaching visitor’s right. See also [UA game-day guidance](https://rolltide.com/sports/2020/2/19/football-a-z-index) and [UA’s 2026 updates](https://rolltide.com/news/2026/8/31/football-new-in-2026).
-2. **Continue under the north façade into the arrival tunnel.** [UA’s renovation brief, page 10](https://buildingbama.ua.edu/wp-content/uploads/2019/10/Bryant-Denny-Stadium-Renovations-and-Additions-A-Combined-04102020.pdf#page=10) describes removing the old Gate 1 stairs for this route. The [Crimson Tide Foundation](https://uactf.org/csi/BryantDenny.aspx) confirms the connection to the game-day room. The [installed video wall](https://www.daktronics.com/news/daktronics-provides-new-video-displays-for-alabama-s-denny-bryant-stadium) measures approximately 72 ft (21.95 m), tapering between 8 and 11 ft high (2.44–3.35 m), with 1.9 mm pixel pitch. Those measurements apply to the display. The entrance path and adjoining vestibules extend beyond it.
-3. **Follow the dark carpet through the glass doors.** In [Davis Architects’ built photograph](https://images.squarespace-cdn.com/content/v1/5a5d0da3268b96d1e6039d0a/1733345287812-3548LUE0SDGE815FRGL7/4335-07.jpg), the player footage is on the left. Reflective ribs repeat across the ceiling and down the right wall. Strips of light frame the path at intervals. The camera looks toward a white script A against black beyond the doors. The [design team](https://www.theathleticbrandingco.com/alabama-crimson-tide-football-tunnel) and [fabricator](https://www.fortyninedegrees.com/experiences/university-of-alabama/alabama-football-bryant-denny-stadium/) describe synchronized lighting, archival footage and sound. This is the **inbound** sequence. The path to the field has a separate visual identity.
-4. **Pause in the central team room, then explore the locker banks.** A dark panoramic photo wraps the walls. Above it a field of light trails surrounds a script A. [Armstrong](https://www.armstrong.com/content/dam/armstrongceilings/commercial/north-america/case-studies-and-white-papers/alabama-locker-room-case-study.pdf) specifies 194 metal panels. The letter uses 65 unique panels. Four repeating perforation patterns make up the rest. Diffuse LED boxes light the holes from behind. See the [designers’ account and photographs](https://www.athleticbusiness.com/facilities/locker-room/article/15293255/locker-rooms-becoming-the-hub-of-studentathlete-life), under Alabama. David’s stills show brighter wings with a lower white ceiling, linear fixtures, dark trim, a charcoal floor and rows returning around corners. White dividers curve over upper cubbies. A dark [strip below each shelf](https://tdalabamamag.com/?p=84427) shows the player’s name, number, position and home state. The crimson seat and back pads have narrow white separators echoing the [helmet stripe](https://patch.com/alabama/tuscaloosa/photos-ua-shows-improvements-bryant-denny-stadium). The [recruiting lounge sits upstairs](https://buildingbama.ua.edu/wp-content/uploads/2019/10/Bryant-Denny-Stadium-Renovations-and-Additions-A-Combined-04102020.pdf#page=10).
-5. **Leave through the field-side double doors.** Two views looking back toward the room align here. [UA’s Kevin Riley photograph, August 2024](https://rolltide.com/galleries/football/08-31-24-mfb-vs-wku/alabama-running-back-kevin-ril/9527/336962) shows a recessed red blockwork vestibule with dark double doors, two downlights, logo mat, side doors and a circular Crimson Tide seal on the wall above. White letters stack vertically down the jambs, ROLL on the left and TIDE on the right when facing the doors from outside. In the [installer’s reverse view](https://www.fortyninedegrees.com/assets/inc/timthumb.php?h=1080&src=%2Fcdn%2F5-18.webp&w=1920) a cross-passage separates those doors from the dark masonry arch and metal gate at the start of the field corridor. The two openings appear aligned.
-6. **Build to the runout.** Monochrome players cover white walls below a broad crimson fascia and a thin strip of light. Two tracks of white lights trace the black open ceiling like yard marks, four short bars between long ones. [UA’s Mercer photograph, November 2024](https://rolltide.com/galleries/football/11-16-24-mfb-vs-mercer/the-university-of-alabama-foot/9621/339925) looks out toward daylight and shows the illuminated, thick, two-line **BE A / CHAMPION** sign over the team, followed by a red tunnel extension. Save the full view of the bowl for the exit near the north goalpost. Looking south, Alabama’s west sideline is on the **right** and the visitors’ east sideline and press box are on the **left**.
-7. **Open up to Saban Field.** [UA’s stadium history](https://rolltide.com/sports/2016/6/10/facilities-bryant-denny-html) confirms a 100,077 capacity, multilevel suites, adjustable color lighting and a video board at each of four corners. [Daktronics](https://www.daktronics.com/news/daktronics-provides-new-video-displays-for-alabama-s-denny-bryant-stadium) specifies each screen at 67 × 30 ft (20.42 × 9.14 m). Use the [2026 stadium map](https://rolltide.com/documents/download/2026/6/10/2026__BDS_Map__Full_Detail__Updated_Draft_.pdf) for current section numbers, orientation and sideline assignments. The seating diagram labels the north end ALABAMA and the south end CRIMSON TIDE. Field paint, perimeter signage and screen content can vary by game.
+## Read the stadium from the window
 
-## Frame checks from David’s own footage
+The [2026 Alabama Athletics stadium plan](https://rolltide.com/documents/download/2026/6/10/2026__BDS_Map__Full_Detail__Updated_Draft_.pdf) and [simplified seating map](https://rolltide.com/documents/download/2026/1/6/2026_Alabama_Football_Saban_Field_at_Bryant-Denny_Stadium_Map__Without_Tiers_.pdf) establish orientation. Use [the 2026 numbering](https://rolltide.com/news/2026/8/31/football-new-in-2026) when comparing older photographs to the model.
 
-Review [the FSU preview](../public/assets/portfolio/fsu-static-preview.mp4) at these elapsed seconds.
+| From the west suite | What to look for | Lower sections | Upper sections |
+| --- | --- | --- | --- |
+| Left, north | ALABAMA end zone, flags and the opening behind the uprights | 114–121 | 818–829 |
+| Ahead, east | Tennessee sideline, press box and roof lights | 122–135 | 830–847 |
+| Right, south | CRIMSON TIDE end zone and the finish of the scoring play | 136–142 | 848–859 |
+| Below, west | Alabama sideline and home benches | 101–113 | 860 and 801–817 |
 
-| Seconds | What to match |
+The [university renovation brief, pp. 9–10](https://buildingbama.ua.edu/wp-content/uploads/2019/10/Bryant-Denny-Stadium-Renovations-and-Additions-A-Combined-04102020.pdf#page=9) places the Founders Club on the west at Level 7. The [Crimson Tide Foundation’s project account](https://uactf.org/csi/BryantDenny.aspx) confirms the move of the press box to the east side. The main orange crowd section follows the [visiting allotment in 122 and 123](https://www.rateyourseats.com/bryant-denny-stadium/seating/visitor-section). The distribution of orange in the upper decks is illustrative.
+
+## Suite and sightlines
+
+The [Founders Suites guide and photographs](https://uactf.org/premiumseating/FoundersSuites.aspx) describe a retractable window, covered seats, bar seating and lounge space for 30 guests. The [Association of Luxury Suite Directors project gallery](https://alsd.com/content/bryant-denny-stadium) and [interior photograph](https://alsd.com/sites/default/files/spotlight/2023-05/0014-Founders%20Suites.jpg) informed the wood paneling, leather, pale stone and warm metal fixtures.
+
+The [portfolio suite](../src/venues/suite.js) has six front chairs, a central aisle, two banquettes and four film displays. The camera needs a clear path to midfield. The hall, furniture arrangement, suspended score strip and film bays were designed for that path. The public seating plans do not establish dimensions for a particular private room.
+
+| Model measurement | Value |
 | --- | --- |
-| 2.7–4.7 | Team emerges behind the north uprights. Two big columns of crimson smoke with pale bases, brief orange flames, large crimson and white flags and individual letter standards. |
-| 5.7–6.2 | Upper-deck canopy, light fixtures on the leading edge, horizontal tiers of glass and shadowed suites. |
-| 10.9–11.6 | Corner video board with a narrow side graphic, ribbon boards, sunlit lower crowd, deep shadow over part of the turf. |
-| 13.35 | Midfield round script-A mark, SEC oval, white-striped crimson wall and local clock above the northeast opening. A block of white uniforms sits near sections 121 and 122. |
+| Lounge width × depth | 10.8 × 9.2 m |
+| Entry hall length | About 11 m |
+| Window centerline | At midfield, 74.2 m west of the field center |
+| Suite floor | 23 m above the turf |
+| [Guided camera](../src/venues/suitePath.mjs) at the final stop | About 3 m behind the glass, 1.76 m above the floor |
+| Downward angle to the midfield mark | About 18° |
 
-## Limits of the reconstruction
+The field uses metres with positive X pointing west, positive Z north and the origin on the 50. In suite coordinates the origin is on the floor at the glass, positive X points south and positive Z runs back toward the hall. Looking straight out, the offense travels from left to right. A useful clearance test places the eye 2.8 m behind the glass at a height of 1.76 m. From there, rays to all 16 east lighting banks and the game camera target sampled every 0.1 seconds clear the suite furnishings and mullions. Recheck the near sideline over the sill and the celebratory run through the right half of the glazing after changing the camera.
 
-The exterior, two distinct passageways and their sequence are documented. The published material reviewed does not establish a measured interior floor plan, exact locker count, room depths, doorway offsets, floor slopes or every turn between the team room and the recessed doors. Treat mirrored locker bays, sightline bends and their dimensions as estimates. A continuous tour also compresses the time between arrival and kickoff.
+## Stadium and lighting references
 
-David supplied [Michael Casagrande’s locker-room video](https://www.youtube.com/watch?v=bG6LtD5cwDI) and [Kyle Henderson’s tunnel walkthrough](https://www.youtube.com/watch?v=uCBiUI_RHKQ). Their titles and descriptions were available, but the video frames could not be inspected reliably. The spatial observations above use the supplied stills, the linked project and game photography, and David’s local clip.
+- **Bowl profile.** [Stadium Seating Charts, Bryant-Denny seat and sun data](https://stadiumseatingcharts.com/bryant-denny-stadium/data/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Their data derives from the USGS 3D Elevation Program flight of February 4, 2023. The [model](../src/venues/stadium.js) adapts approximate tier heights and row counts into adjoining sections. The lower rake rises to about 18 m. The four separate upper decks start at about 28–29 m and rise to 43–50 m. Overhung rows, corner returns, trusses and fascia depths are interpolated.
+- **Video displays.** [Daktronics’ installation record](https://www.daktronics.com/news/daktronics-provides-new-video-displays-for-alabama-s-denny-bryant-stadium) specifies four 67 × 30 ft corner panels, approximately 20.42 × 9.14 m each. The graphics, clocks and score ribbon in this scene use the simulated drive.
+- **Game-day detail.** In [David’s Florida State preview](../public/assets/portfolio/fsu-static-preview.mp4), pause at 11.32 seconds for the corner board, layered ribbons and suite glazing. At 13.24 seconds look for the northeast game clock, section portals, band, perimeter padding, SEC mark and sideline photographers. These daylight frames inform the structure and placements.
+- **Night exposure.** [The University of Alabama’s Tennessee game photograph](https://stories.ua.edu/visitors-guide/assets/D995XcBI8y/101919_mfb_stadium_vs-tennessee_jh2009-4096x2731.jpg) predates the 2020 renovation. Use it for the contrast of the lit field, darkened crowd and individual phone lights. The twilight sky, air density, reflection strength and glare are artistic estimates.
+
+## Replay checks
+
+Times are relative to the 42-second [drive](../src/venues/drive.mjs). The stadium boards, down marker, receivers, officials and [crowd](../src/venues/crowd.js) share the same clock.
+
+| Seconds | Action | Expected result |
+| --- | --- | --- |
+| 1.00–4.15 | Inside run from Alabama’s 22 | Six yards, second and four |
+| 9.20–13.06 | Quick slant from the 28 | Fourteen yards, first down at the 42 |
+| 19.15–26.40 | Deep post, release at 21.70 and catch at 24.28 | 58-yard touchdown, Alabama’s lead changes from 24–17 to 30–17 |
+| 26.40–42.00 | Celebration, fireworks and return to formation | Players reset for the next loop |
+
+The sequence compresses time between plays and omits the extra point. With reduced motion on, the default field view holds the slant catch at 12 seconds.

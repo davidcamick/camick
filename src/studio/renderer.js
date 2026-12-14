@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { createFootball, disposeScene } from '../venues/scenes.js'
+import { previewDeck } from '../world/filmScreen.js'
+import { gameState } from '../venues/drive.mjs'
+import { createFootball, createMuseum, disposeScene } from '../venues/scenes.js'
 import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
 import { social } from './social.js'
@@ -15,6 +17,8 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
   const camera=new T.PerspectiveCamera(60,1,.042,480)
   const scene=new T.Scene(), outside=horizon(mobile), studio=room(invalidate)
+  const previews=previewDeck(mobile)
+  previews.watch(studio.inside)
   let profile
   scene.add(outside,studio.inside)
   renderer.shadowMap.enabled=true
@@ -36,6 +40,14 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const air=dust(light,mobile)
   scene.add(air.motes)
   let venue,zone=0,clubBuilder,preparation,clubFailure
+  let targets
+  function cacheTargets(){
+    targets=[]
+    const root=venue?.scene||scene
+    root.traverse(o=>{
+      if(o.userData.film||o.userData.prints||o.userData.profile||o.material?.userData?.film)targets.push(o)
+    })
+  }
   function prepareClub(){
     if(!preparation){
       preparation=import('../dimes/club.js').then(m=>m.prepareClub()).then(build=>{clubBuilder=build},
@@ -45,6 +57,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     return !!clubBuilder
   }
   function leaveVenue(){
+    previews.dispose()
     venue?.dispose?.()
     if(venue)disposeScene(venue.scene)
     venue=null
@@ -54,7 +67,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const lose=event=>{event.preventDefault();failed()}
   canvas.addEventListener('webglcontextlost',lose)
   let width=0,height=0,clock=0,phase=0,weight=0,bank=0,turn=0,priorYaw
-  let scale=1,slow=0,fieldOfView
+  let scale=1,slow=0,fast=0,zoom=0,fieldOfView
   function resize(){
     width=canvas.clientWidth;height=canvas.clientHeight
     const dpr=Math.min(devicePixelRatio,Math.sqrt((mobile?1050000:2300000)/(width*height)))*scale
@@ -71,6 +84,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
       profile.position.set(-4.06,tall?1.72:1.56,.07)
       profile.rotation.y=1.4
       scene.add(profile)
+      targets=null
     }
     film.resize(w,h)
     rt.setSize(Math.max(2,Math.floor(w*.49)),Math.max(2,Math.floor(h*.49)))
@@ -81,13 +95,26 @@ export function createWorld(canvas,onReady,failed,invalidate){
       zone=s.zone
       if(zone===1)venue=createFootball(mobile,invalidate)
       if(zone===2)venue=clubBuilder(renderer,camera,mobile,invalidate)
+      if(zone===3)venue=createMuseum(mobile,invalidate)
+      previews.watch(venue?.scene||studio.inside)
+      targets=null
+      if(scale!==1){scale=1;width=0}
+      fast=slow=zoom=0
+      fieldOfView=null
       s.clubEffects=venue?.effects
       camera.far=zone===2?75:480
       canvas.dataset.people=venue?.people||0
       priorYaw=null
     }
-    if(dt>.038&&(s.walking||s.tour))slow++;else slow=Math.max(0,slow-1)
-    if(slow>=22&&scale>.7){scale*=.82;width=0;slow=0}
+    // Isolate performance history between worlds. A slow shader warm-up
+    // should never set the resolution for the rest of the visit.
+    if(!s.reduced&&!s.page){
+      const budget=(s.walking||s.tour) ? .031:.044
+      slow=dt>budget?slow+1:Math.max(0,slow-2)
+      fast=dt<((s.walking||s.tour) ? .022:.036)?fast+1:0
+      if(slow>28&&scale>.75){scale=Math.max(.75,scale-.125);width=slow=fast=0}
+      if(fast>90&&scale<1){scale=Math.min(1,scale+.125);width=slow=fast=0}
+    }
     if(width!==canvas.clientWidth||height!==canvas.clientHeight)resize()
     const {x,z,pitch,yaw}=s.pose
     const motion=s.reduced?0:1
@@ -106,11 +133,39 @@ export function createWorld(canvas,onReady,failed,invalidate){
     camera.position.set(x+sway*Math.cos(yaw),(s.pose.eye??(zone===2?2.81:1.56))+breath+foot,z-sway*Math.sin(yaw))
     camera.rotation.set(pitch+breath*.29+bounce,yaw+.004*weight*Math.cos(phase)+.0025*Math.sin(.95*clock),
       (s.pose.roll||0)+bank+.009*weight*Math.sin(phase+.55)+.0014*Math.sin(clock*1.25),'YXZ')
-    const desired=Math.max(zone?69:0,tourFov(camera.aspect))+(s.walking?5:0)+Math.max(0,weight-1)*7
+    const wide=Math.max(zone?67:0,tourFov(camera.aspect))+(s.walking?5:0)+Math.max(0,weight-1)*7
+    // Push up to the glass and track an actual position on the field.
+    // Damp the move with the lens. A narrow phone needs a wider vertical
+    // angle to hold a route and its coverage in the same frame.
+    const target=Number(zone===1&&s.followGame)
+    zoom=s.reduced?target:T.MathUtils.damp(zoom,target,5.4,dt)
+    let desired=wide
+    if(zone===1&&zoom>.001){
+      const {focusX,focusY,focusZ,tdAge}=gameState(s.venueTime)
+      const k=zoom*zoom*(3-2*zoom)
+      const lens=Math.min(39,Math.max(13,21/camera.aspect))+(tdAge>3?Math.min(11,(tdAge-3)*1.5):0)
+      desired=wide+(lens-wide)*k
+      camera.position.x*=1-k
+      camera.position.y+=(1.7-camera.position.y)*k
+      camera.position.z+=(.59-camera.position.z)*k
+      const x=-focusZ-camera.position.x,y=focusY-23-camera.position.y,z=74.2+camera.position.z-focusX
+      const yaw=Math.atan2(-x,z),pitch=Math.atan2(y,Math.hypot(x,z))
+      camera.rotation.y+=Math.atan2(Math.sin(yaw-camera.rotation.y),Math.cos(yaw-camera.rotation.y))*k
+      camera.rotation.x+=(pitch-camera.rotation.x)*k
+      camera.rotation.z*=1-k
+    }
     fieldOfView=fieldOfView==null||s.reduced?desired:fieldOfView+(desired-fieldOfView)*follow
     camera.fov=fieldOfView
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
+    previews.update(camera,!!s.page||s.reduced||s.followGame)
+    canvas.dataset.previews=String(previews.count)
+    canvas.dataset.lens=s.followGame?'field':'wide'
+    function renderVenue(){
+      venue.update(s.venueTime,s.reduced&&!s.followGame,camera)
+      if(zoom<.98)venue.reflect?.(renderer,camera)
+      film.render(venue.scene,clock,zone)
+    }
     if(zone===2){
       // Let the original show perform its own light transport, screen-space
       // reflections, fog integration and tone mapping exactly once.
@@ -118,11 +173,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
       if(first){first=false;onReady()}
       return
     }
-    if(venue && light.sun.shadow.map){
-      venue.update(s.venueTime,s.reduced,camera)
-      film.render(venue.scene,clock,zone)
-      return
-    }
+    if(venue && light.sun.shadow.map && !first){renderVenue();return}
     // Keep the sign out of the establishing shot. Its glass is physically
     // anchored over the lounge table and visible on approach from either side.
     const fade=T.MathUtils.smoothstep(5.87-Math.hypot(x+4.06,z-.07),0,1.03)
@@ -151,28 +202,25 @@ export function createWorld(canvas,onReady,failed,invalidate){
       canvas.dataset.gi='ready'
     }
     air.update(clock,canvas.height)
-    if(venue){
-      venue.update(s.venueTime,s.reduced,camera)
-      film.render(venue.scene,clock,zone)
-    }else film.render(scene,clock)
+    if(venue)renderVenue()
+    else film.render(scene,clock)
     if(first){first=false;onReady()}
   }
   // Match the lens pass before tracing the pointer. Only test the screens,
   // never the tens of thousands of instanced people behind them.
   function pick(clientX,clientY,guided=false){
-    const targets=[]
-    const active=venue?.scene||scene
-    active.traverseVisible(o=>{
-      if(o.userData.film||o.userData.prints||o.userData.profile||o.material?.userData?.film)targets.push(o)
-    })
+    if(!targets)cacheTargets()
     const bounds=canvas.getBoundingClientRect()
     const p=new T.Vector2(clientX==null?0:(clientX-bounds.left)/bounds.width-.5,
       clientY==null?0:.5-(clientY-bounds.top)/bounds.height)
     p.multiplyScalar(2*(zone===2 ? .872+.256*p.lengthSq() : .944+.132*p.lengthSq()))
     const ray=new T.Raycaster()
-    ray.far=guided?10:2.5
+    ray.far=guided?11:2.55
     ray.setFromCamera(p,camera)
-    const hit=ray.intersectObjects(targets,false)[0]
+    const hit=ray.intersectObjects(targets,false).find(({object})=>{
+      for(let o=object;o;o=o.parent)if(!o.visible)return false
+      return true
+    })
     if(!hit)return null
     const {object,faceIndex}=hit
     const meta=object.userData
@@ -180,7 +228,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
   }
   return {frame,pick,prepareClub,dispose(){
     canvas.removeEventListener('webglcontextlost',lose)
-    air.dispose();light.dispose()
+    previews.dispose();air.dispose();light.dispose()
     disposeScene(scene)
     leaveVenue()
     rt.dispose();cube.dispose();film.dispose();renderer.dispose()

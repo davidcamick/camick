@@ -1,17 +1,18 @@
 # CAMICK · 2027
 
-David Camick’s portfolio is a first-person studio, stadium, and music venue built with React, Vite, and Three.js. The redesign branch runs checks only. The production branch, Pages source, and domain settings stay separate during review.
+David Camick’s portfolio is a first-person studio, stadium suite, music venue and cinema gallery built with React, Vite, and Three.js. The redesign branch runs checks only. The production branch, Pages source, and domain settings stay separate during review.
 
 ## Run
 
 Use Node 22 or later. Run `npm ci`, then `npm run dev`. For production, use `npm run build` and serve `dist/` from the root of the domain. The build retains the custom domain and writes entry points for the old contact, event, reel, résumé, and bio links.
 
-`npm run portable` also builds `dist/Camick-2027.html`. Open it in a WebGL2 browser to review the portfolio without a server. It includes the code, poster frames, portrait, résumé, tunnel loop, club textures, and club mix. Gallery hover clips are omitted. Films stream from their original hosts, which may require a hosted origin. Each player also has a direct link.
+`npm run portable` also builds `dist/Camick-2027.html`. Open it in a WebGL2 browser to review the portfolio without a server. It includes the code, poster frames, portrait, résumé, 16 five-second previews, club textures and the club mix. Films stream from their original hosts, which may require a hosted origin. Each player also has a direct link.
 
 ## Explore
 
 - Select **Explore** for mouse look. Use WASD to walk relative to the camera and Shift to run. If mouse capture is unavailable, drag the view. Escape returns to the tour. On phones, drag the joystick and swipe elsewhere to look around.
-- Walk through either neon doorway on the right. The crimson one leads from the Walk of Champions into Alabama’s home locker room, the players’ tunnel, and Bryant-Denny Stadium. The other leads backstage, past the DJ booth and onto the stage. Walk back through the entrance or press B to return to the studio.
+- Walk into any of the three illuminated doors on the right. Crimson leads to a midfield suite at Bryant-Denny. Blue goes straight from backstage to the Two Dimes DJ booth. Amber leads to a museum of original films. Walk back through the entrance or press B to return to the studio.
+- At the suite window select **Watch game** for a tighter, ball-tracking lens. **Back to suite** or Escape returns to the room. The three-play simulation repeats every 42 seconds. Switch sound on for the crowd and touchdown celebration.
 - Approach a display and face it until the action appears. Press E or tap the prompt to open the work. Film screens open on the corresponding selection. Use the arrow keys, buttons, or a horizontal swipe to browse one film at a time. The Life Teen films have a separate Faith & service exhibit behind the main sign.
 - Select the Instagram icon to frame the glass display by the lounge. The portrait, public bio, highlights and rounded follower count are a local snapshot in `src/data/catalog.mjs` and `src/studio/social.js`. The three tiles use stills from the portfolio and open the films. The handle links to David’s current Instagram profile.
 - Scroll, swipe vertically in guided mode, use arrow keys, or pick a chapter from the menu. The bars under the replay button jump to individual locations. Replay restarts the venue tour. Skip goes to its last shot. WASD or Walk lets you take control anywhere on the route.
@@ -19,6 +20,8 @@ Use Node 22 or later. Run `npm ci`, then `npm run dev`. For production, use `npm
 - Deep links include `/#football/gallery`, `/#live`, `/#lab/gallery`, `/#faith/gallery`, and `/#fsu-static`.
 
 ## Portfolio
+
+The short previews are silent H.264 clips at 768 × 432. They play on visible screens and in the viewer. Reduced motion and data saving keep the posters static. Covecrest weeks 5 and 6 use thumbnails only. Viewing a project or film keeps the camera in place, with a translucent viewer above it. Full films use the original providers.
 
 Update `src/data/catalog.mjs` to replace the 2025 reel with the 2027 edit when available. The résumé is the existing 2026 PDF. Posters and selected hover clips come from the earlier cinema branch. Players link to the supplied Drive and YouTube originals. Avoid committing source masters.
 
@@ -36,11 +39,15 @@ The renderer captures the lit room into a cube probe, renders the floor reflecti
 
 ### Saban Field at Bryant-Denny
 
-The [research notes](docs/alabama-reference.md) connect measurements, photographs and David’s sideline footage to the route. The stadium seating follows the [section map](https://rolltide.com/documents/download/2026/6/10/2026__BDS_Map__Full_Detail__Updated_Draft_.pdf) with profiles informed by [survey data](https://stadiumseatingcharts.com/bryant-denny-stadium/data/). The 34-foot plaza leads to the 72-foot inbound video wall and a central room with two dressing wings. The team leaves through the separate north tunnel. The path is continuous, though actual room depths, the 120 locker assignments and some architectural details are estimated. The animated play and fireworks repeat.
+The [research notes](docs/alabama-reference.md) connect measurements, photographs and David’s sideline footage to the route. The west suite looks across a night game toward the east press box. A suspended score strip and all four corner boards follow a fictional fourth-quarter Alabama drive against Tennessee. Seven officials and 22 players run an inside handoff, a quick slant and a 58-yard score. Reflected suite surfaces and depth-limited haze are computed in WebGL. Details and elevations are reference-based estimates.
+
+### Original films
+
+An amber-lit corridor connects the three film screens with glass display cases, camera equipment and production artifacts. Its floor reflects the gallery and the spotlights scatter through local pools of haze. The path, viewing positions and interactive displays share one layout in `museumPath.mjs`.
 
 ### Two Dimes
 
-The club uses David’s Two Dimes Bodycam backup-v9 build at commit `edece95eb2fccb6219a56f778d345fed909d4ef6`, adapted to Three.js r182 in `src/dimes`. The new route goes past seven film displays, through video production, and out of the east wing onto the original stage. The visitor can walk around the booth and stage. The pit and balconies are audience areas. The street, shop, and green rooms are outside this walkthrough. The show uses animated hands and decks, shuffled audio, projected lights, volumetric haze, bounced light, traced screen-space reflections, reflective wood, five levels of bloom, autoexposure, and a camera response specific to the club.
+The club uses David’s Two Dimes Bodycam backup-v9 build at commit `edece95eb2fccb6219a56f778d345fed909d4ef6`, adapted to Three.js r182 in `src/dimes`. The new route goes past seven film displays, past a recessed production console and through a single stage entrance onto the original stage. The visitor can walk around the booth and stage. The pit and balconies are audience areas. The street, shop, and green rooms are outside this walkthrough. The show uses animated hands and decks, shuffled audio, projected lights, volumetric haze, bounced light, traced screen-space reflections, reflective wood, five levels of bloom, autoexposure, and a camera response specific to the club.
 
 - Select **DJ booth** or press **J** to start the set. **N** advances the mix. Use the source tabs for the nine club edits, synthesized originals or music from the device. Local imports are decoded in the browser.
 - **P** opens Production. **Q** fires the smoke jets and **R** triggers confetti. **L** switches house lighting and **C** changes occupancy. The production tab includes crowd density, haze, bloom, visual programs and a deck view.

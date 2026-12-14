@@ -19,7 +19,7 @@ try {
     p.on('console',m=>{if(m.text().includes('Studio cannot render'))errors.push(m.text())})
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
     p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}else if(m.type()==='warning')console.log(m.text().slice(0,320))})
-    await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,body:'',contentType:'text/html'}))
+    await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},body:'',contentType:'text/html'}))
     await p.goto(origin)
     const button=text=>p.getByRole('button',{name:text,exact:true})
     const snap=async label=>{
@@ -30,7 +30,7 @@ try {
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
-      if(process.env.CAMICK_RENDER_LOGS === '1'){
+      if(process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','filmwall','zoom','live','hall','museum','slate','gallery'].includes(label)) || (name==='phone'&&['gallery','football'].includes(label))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -84,6 +84,12 @@ try {
     await p.locator('canvas[data-zone="1"]').waitFor()
     assert.ok(Number(await canvas.getAttribute('data-people'))>40000)
     await snap('football')
+    await button('Watch game').click()
+    await p.locator('canvas[data-lens="field"]').waitFor()
+    await p.locator('.game-clock').waitFor()
+    if(!mobile)await snap('zoom')
+    await button('Back to suite').click()
+    await p.locator('canvas[data-lens="wide"]').waitFor()
     if(!mobile){
       await button('Replay tour').click()
       await p.locator('canvas[data-tour=moving]').waitFor()
@@ -91,7 +97,7 @@ try {
       await p.locator('canvas[data-tour=still][data-zone="1"]').waitFor()
     }
     if(!mobile){
-      for(const [location,key] of [['Walk of Champions','walk'],['Hype tunnel','hype'],['Team entrance','entrance'],['Locker room','locker'],['Tunnel','tunnel']]){
+      for(const [location,key] of [['Suite entrance','hallway'],['Midfield suite','suite'],['Film wall','filmwall'],['Game view','midfield']]){
         await button('Go to '+location).click()
         await snap(key)
       }
@@ -100,6 +106,17 @@ try {
     await p.locator('dialog .showcase[data-film="bama-cinematic"]').waitFor()
     assert.equal(await p.locator('dialog .film-picker button').count(),4)
     await snap('gallery')
+    if(!mobile&&await p.evaluate(()=>!!document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'))){
+      await p.emulateMedia({reducedMotion:'no-preference'})
+      const clip=p.locator('dialog video')
+      await clip.waitFor()
+      await p.waitForFunction(()=>document.querySelector('dialog video')?.currentTime>0.04,null,{timeout:22000})
+      assert.deepEqual(await clip.evaluate(v=>[v.muted,v.loop,v.playsInline]),[true,true,true])
+      await button('Pause preview').click()
+      await p.waitForFunction(()=>document.querySelector('dialog video').paused)
+      await p.emulateMedia({reducedMotion:'reduce'})
+      console.log('Inline preview played muted and stopped on demand')
+    }
     await button('Next film').click()
     await p.locator('dialog .showcase[data-film="uga-bama-wake-up"]').waitFor()
     await p.keyboard.press('ArrowLeft')
@@ -138,6 +155,32 @@ try {
     await button('View 7 films').click()
     assert.equal(await p.locator('dialog .film-picker button').count(),7)
     await button('Close').click()
+    await p.keyboard.press('ArrowDown')
+    await button('View 3 films').waitFor()
+    await p.locator('canvas[data-zone="3"]').waitFor()
+    await snap('museum')
+    if(!mobile){
+      await p.emulateMedia({reducedMotion:'no-preference'})
+      await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.previews)>0)
+      await p.emulateMedia({reducedMotion:'reduce'})
+      await p.waitForFunction(()=>document.querySelector('canvas').dataset.previews==='0')
+    }
+    // Hit the actual in-world screen, check focus and pose restoration.
+    const atScreen=await canvas.getAttribute('data-pose')
+    if(mobile)await p.touchscreen.tap(195,422)
+    else await p.mouse.click(590,370)
+    await p.locator('dialog .showcase[data-film="dimes-baby"]').waitFor()
+    await button('Close').click()
+    assert.equal(await canvas.getAttribute('data-pose'),atScreen)
+    if(!mobile){
+      await button('Go to The slate').click()
+      await snap('slate')
+      await button('Go to Fall rush 2026').click()
+      await snap('rush')
+      await p.mouse.click(590,370)
+      await p.locator('dialog .showcase[data-film="byx-rush"]').waitFor()
+      await button('Close').click()
+    }
     await button('Menu').click()
     await p.locator('dialog .index-row').nth(4).click()
     if(!mobile)await snap('lab')

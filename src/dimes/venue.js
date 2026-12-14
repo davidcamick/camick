@@ -109,7 +109,7 @@ function buildWearMap() {
     for (const [x,z] of [[2.15,15.55],[9.48,16.7]]) shade(0,s*x,z,.61,.61,.94,.92)
     for (const {lo, hi, foot, top} of stairs)
       if (Math.sign(lo)===s) shade(0,(hi+lo)*.5,(top+foot)*.5,hi-lo,Math.abs(foot-top),.72,.72)
-    shade(0, s*5.13,-14.27,1.42,.92,.72,.85,true)
+    shade(0, s*5.13,-17.17,1.42,.92,.72,.85,true)
     shade(0, s*2.92,-18.54,3.73,.8,.72,.91,true)
     shade(0, s*1.67,-10.55,.68,.51,.36,.88,true)
     for (const x of [3.57,5.52]) shade(0, s*x,-10.98,.42,.46,.44,.88,true)
@@ -139,7 +139,9 @@ function floorFinish(material, wear) {
       .replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
         vec3 floorPos=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
-        vec4 patina=texture2D(venueWear,(floorPos.xz+vec2(12.,19.))/vec2(24.,37.));
+        vec2 wearUV=(floorPos.xz+vec2(12.,19.))/vec2(24.,37.);
+        vec4 patina=texture2D(venueWear,fract(wearUV));
+        if(floorPos.x>=12.)patina.r=1.;
         float film=smoothstep(.39,.81,patina.b);
         float scuffs=1.-patina.a;
         roughnessFactor=clamp(roughnessFactor*(1.31-.66*film)+scuffs*.35,.095,.94);
@@ -243,7 +245,7 @@ export function createVenue(scene, tex) {
   flat(sideOak,-12,pit.left,-6.8,pit.rear,0)
   flat(sideOak,pit.right,12,-6.8,pit.rear,0)
   slab(black,-12,12,-22,-10,1.245,2.43)
-  flat(platform,-12,12,-22,-10,1.25)
+  const stage=flat(platform,-12,12,-22,-10,1.25)
   box(iron,0,1.212,-10.01,24,.075,.095)
   slab(black,pit.left,pit.right,pit.front,pit.rear,pit.y-.003,.1)
   for(const x of [-4.94,4.94])box(iron,x,pit.y/2,-9.66,2.56,-pit.y,.68)
@@ -287,8 +289,9 @@ export function createVenue(scene, tex) {
   }
   slab(iron,7.5,12,-10,-6.8,-.008,1.15)
   flat(tex(0,1.5,1.2,0xc0aa9a,.5,.65),7.5,12,-10,-6.8,0)
-  const service=tex(2,8,6,0x978c80,.69,.58)
-  flat(service,12,32,-26,-6.8,1.25)
+  const service=floorFinish(tex(0,7.3,6.81,0xba8863,.54,.35),wear)
+  service.userData.polished=true
+  const wing=flat(service,12,32,-26,-6.8,1.25)
   slab(iron,12,32,-26,-6.8,4.8,.15)
   flat(tex(0,14.8,6.7,0xc7ae96,.6,.44),-12,31,17,37,0)
   flat(tex(0,6.2,5.1,0xc7ae96,.6,.44),12,31,4.6,17,0)
@@ -312,7 +315,7 @@ export function createVenue(scene, tex) {
   // Solid side wall between the main floor and the public restrooms.
   box(stone,-12.1,1.72,-.25,.2,3.44,43.5)
   box(stone,12.01,1.72,1.8,.15,3.44,30.4)
-  for(const [n,s] of [[-22,-19.5],[-17.3,-16.3]]) box(stone,12,1.72,(n+s)/2,.15,3.44,s-n)
+  box(stone,12,1.72,-19.15,.15,3.44,5.7)
   box(stone,15,1.65,-1.1,.15,3.3,11.4)
   box(stone,0,4.5,-22.09,24,9,.18)
   box(iron,0,8.15,17.08,24,1.7,.16)
@@ -475,5 +478,5 @@ export function createVenue(scene, tex) {
     rod(work,x,7.71,z,x,7.696,z,.231)
   }
   finish()
-  return { oak, lowerOak, update(enabled){work.color.setHex(0xffe6c6).multiplyScalar(enabled?.045:7.4)} }
+  return { oak, lowerOak, stage, wing, update(enabled){work.color.setHex(0xffe6c6).multiplyScalar(enabled?.045:7.4)} }
 }

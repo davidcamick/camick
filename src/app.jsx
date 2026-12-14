@@ -1,8 +1,9 @@
 import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, ScanLine, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
 import { chapters, padded, instagram, profile, films } from './data/catalog.mjs'
-import { cuts } from './venues/routes.mjs'
+import { gameState } from './venues/drive.mjs'
+import { cuts, isVenue } from './venues/routes.mjs'
 import { max } from './world/route.mjs'
 import { useJourney } from './useJourney'
 import Panel from './Panel'
@@ -36,12 +37,26 @@ function Waypoints({index,go}) {
       <span className="mono">{padded(i+1)} &nbsp; {name}</span><i/>
     </button>)}</nav>
 }
+function Broadcast({state}){
+  const [play,setPlay]=useState(()=>gameState(state.venueTime))
+  useEffect(()=>{
+    const id=setInterval(()=>{
+      const next=gameState(state.venueTime)
+      setPlay(last=>last.clock===next.clock&&last.down===next.down&&last.play===next.play?last:next)
+    },140)
+    return ()=>clearInterval(id)
+  },[state])
+  return <div className="game-clock mono" aria-label="Simulated game">
+    <span>ALA <b>{play.bama}</b></span><span>TEN <b>{play.tennessee}</b></span>
+    <span>Q4　{play.clock}</span><span>{play.down}</span>
+  </div>
+}
 function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
-  const venue=index===1||index===2
+  const venue=isVenue(index)
   const sceneTitle=j.spot||chapter.name
-  const prompt=j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Walk of Champions':j.focus===12?'Go backstage':
-    index===0?'Cover reel + résumé':venue?'View '+chapter.films.length+' films':chapter.name
+  const prompt=j.focus===8?'Watch game':j.focusedTitle|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
+    index===0?'Cover reel + résumé':venue?'View '+chapter.films.length+' films':chapter.name)
   return <>
     <header className="topbar">
       <button className="brand" onClick={()=>go(0)} aria-label="David Camick, home">
@@ -75,8 +90,14 @@ function Controls({journey:j}) {
     {index>0 && <div className="chapter-name mono" aria-live="polite" key={sceneTitle}>{padded(index)} &nbsp; / &nbsp; {sceneTitle}</div>}
     {venue&&j.graphics==='ready'&&<nav className="scene-cuts" aria-label="Tour stops">
       {cuts[index].map(([title,seconds])=><button key={title} onClick={()=>j.seek(seconds)} aria-label={'Go to '+title} title={title}
-        aria-current={(title==='Tunnel'?j.spot==='Players’ tunnel':j.spot.toLowerCase().includes(title.toLowerCase()))||(title==='Field'&&j.spot.includes('Bryant'))?'step':undefined}><span>{title}</span></button>)}
+        aria-current={title===j.spot||(title==='Game view'&&j.spot==='Saban Field')?'step':undefined}><span>{title}</span></button>)}
     </nav>}
+    {index===1&&j.zone===1&&!j.touring&&j.spot==='Saban Field'&&j.graphics==='ready'&&<>
+      {j.following&&<Broadcast state={j.state}/>}
+      <button className="game-view mono" aria-pressed={j.following} onClick={()=>j.followGame(!j.following)}>
+        {j.following?<><ArrowLeft size={15}/>Back to suite</>:<><ScanLine size={16}/>Watch game</>}
+      </button>
+    </>}
     {venue&&j.touring&&<div className="tour-meter"><i/></div>}
     <div className="actions" key={'actions'+index}>
       {j.social?<><button aria-label="Back to studio" className="round" onClick={()=>go(0)}><ArrowLeft size={18}/></button>
@@ -109,7 +130,7 @@ export default function App() {
   const canvas=useRef(null)
   const j=useJourney(canvas)
   const {index,page,graphics,walking}=j
-  return <main className={'journey '+graphics+(walking?' walking':'')+(index?' chapter':'')}>
+  return <main className={'journey '+graphics+(walking?' walking':'')+(index?' chapter':'')+(page?' presenting':'')+(j.following?' broadcast':'')}>
     <a className="skip" href="#menu" onClick={e=>{e.preventDefault();j.open('menu')}}>Skip to portfolio index</a>
     <canvas ref={canvas} aria-hidden="true" className="stage"/>
     <div className="grade"/>

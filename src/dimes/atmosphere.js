@@ -63,8 +63,21 @@ export function airPass(pass, target, atmosphere, common) {
       vec3 origin=viewToWorld[3].xyz;
       vec3 ray=normalize(mat3(viewToWorld)*dir);
       float reach=min(41.,length(dir)*distanceZ(st));
-      float stride=reach/float(samples);
-      float start=.06+.88*hash(gl_FragCoord.xy);
+      // The gallery air stays clear until the stage portal. Restrict the
+      // march to the actual veil, including the small return of smoke
+      // under the soffit. No samples are spent behind a screen or wall.
+      float nearAir=0.;
+      if(origin.x>17.){
+        if(origin.x+min(0.,ray.x)*reach>=17.){
+          gl_FragColor=vec4(0.,0.,0.,1.);
+          return;
+        }
+        nearAir=(17.-origin.x)/ray.x;
+      }
+      float stride=(reach-nearAir)/float(samples);
+      // Stratified interleaved-gradient offsets. Keep a lower jitter amplitude at
+      // low march counts to avoid large, sparkling patches in moving fog.
+      float start=.5+(samples<13?.39:.68)*(hash(gl_FragCoord.xy)-.5);
       float tr=1.;
       vec3 sum=vec3(0.);
       vec3 stage=vec3(0.,5.8,-12.)-origin;
@@ -72,11 +85,18 @@ export function airPass(pass, target, atmosphere, common) {
       float gust=sin(.29*time);
       for(int i=0;i<40;i++){
         if(i>=samples || tr<.014)break;
-        vec3 p=origin+ray*(stride*(float(i)+start));
-        if(abs(p.x)>12. || p.z< -15.58 || p.z>21.5 || p.y>8.7)continue;
+        vec3 p=origin+ray*(nearAir+stride*(float(i)+start));
+        if(p.x< -12. || p.x>=17. || p.z< -16.3 || p.z>21.5 || p.y>8.7)continue;
+        float bleed=1.-smoothstep(11.95,17.,p.x);
+        float aperture=1.-smoothstep(1.12,1.47,abs(p.z+14.85));
+        float wing=smoothstep(10.,12.,p.x);
+        float gate=mix(smoothstep(-15.9,-15.5,p.z),aperture*bleed,wing);
+        // Preserve haze in the rest of the room beside the main floor.
+        gate=mix(gate,1.-smoothstep(11.4,12.,p.x),smoothstep(-13.55,-13.4,p.z));
+        if(gate<.0001)continue;
         vec2 fog=clouds(p);
         float lifted=smoothstep(.07,4.,p.y)*(1.-smoothstep(6.9,9.,p.y));
-        float zone=(1.-smoothstep(12.,20.,p.z))*(1.-.71*smoothstep(7.,12.,abs(p.x)));
+        float zone=gate*(1.-smoothstep(12.,20.,p.z))*(1.-.71*smoothstep(7.,12.,abs(p.x)));
         // The four CO2 jets mushroom independently, then merge and drift
         // past the subwoofers. Residual vapour outlasts the particle burst.
         float plumes=0.;
@@ -135,6 +155,7 @@ export function airPass(pass, target, atmosphere, common) {
       vec2 coord=st*vec2(n)-.5;
       ivec2 base=ivec2(floor(coord));
       vec2 f=fract(coord);
+      f=mix(f,f*f*(3.-2.*f),.38);
       float here=distanceZ(st);
       float scale=max(.17,.051*here);
       float weight=0.;
@@ -145,7 +166,7 @@ export function airPass(pass, target, atmosphere, common) {
         vec4 sampleAir=texelFetch(scattered,cell,0);
         float dz=(here-z)/scale;
         vec2 spatial=1.-abs(vec2(i,j)-f);
-        float k=spatial.x*spatial.y/(1.+dz*dz);
+        float k=spatial.x*spatial.y/(1.+min(dz*dz,1.e5));
         if(z>here+scale){
           float a=pow(max(sampleAir.a,.0001),here/z);
           sampleAir.rgb*=min(1.,(1.-a)/max(.0001,1.-sampleAir.a));
@@ -163,7 +184,11 @@ export function airPass(pass, target, atmosphere, common) {
     render(camera,state,renderer,screen,ortho,quad,w,h){
       const cinematic=state.quality===4, ultra=state.quality===3
       const economy=state.quality===1 || state.crowdQuality<.68
-      const div=cinematic||ultra ? 2 : economy ? 5 : 3
+      // Reserve a half-size volume for the live room on desktop. Cap the
+      // number of march pixels on high-DPI canvases, but never fall back
+      // to one-fifth sampling or skip reconstruction on small screens.
+      const budget=cinematic?960000:ultra?720000:economy?122000:state.quality===2?385000:185000
+      const div=Math.min(3,Math.max(economy?2.7:state.quality===0?2.25:2,Math.sqrt(w*h/budget)))
       u.samples.value=cinematic?40:ultra?28:economy?9:state.quality===2?20:16
       u.viewToWorld.value.copy(camera.matrixWorld)
       u.shafts.value=atmosphere.pools
@@ -173,7 +198,7 @@ export function airPass(pass, target, atmosphere, common) {
       u.colorA.value.copy(state.color)
       u.colorB.value.copy(state.secondary)
       const clear=u.density.value<=0 && u.age.value>=10
-      const resolve=!economy && !clear
+      const resolve=!clear
       const lowW=Math.max(2,Math.ceil(w/div)), lowH=Math.max(2,Math.ceil(h/div))
       buffer.setSize(clear ? 2 : resolve ? w : lowW, clear ? 2 : resolve ? h : lowH)
       if(resolve) volume.setSize(lowW,lowH)

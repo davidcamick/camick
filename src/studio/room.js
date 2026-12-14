@@ -82,13 +82,13 @@ export function room(invalidate){
 
   box(slab,0,-.12,0,16,.24,22,[.22,.2,.17])
   box(walls,0,5.62,0,16.65,.44,22.6,cast)
-  // Two open bays lead from the studio to independent, full-scale sets.
+  // Three open bays lead from the studio to independent, full-scale sets.
   proxy(8.19,2.7,0,.38,5.4,22,cast)
-  const bays=[[-11,-8.36],[-5.44,-1.46],[1.46,11]]
+  const bays=[[-11,-8.36],[-5.44,-1.46],[1.46,5.44],[8.36,11]]
   for(const [a,b] of bays)box(walls,8.19,2.7,(a+b)/2,.38,5.4,b-a)
-  for(const z of [-6.9,0]) {
+  for(const z of [-6.9,0,6.9]) {
     box(walls,8.19,4.12,z,.38,2.56,2.92)
-    const glow=new T.MeshBasicMaterial({color:z?new T.Color(6,.13,.18):new T.Color(.56,1.23,5)})
+    const glow=new T.MeshBasicMaterial({color:z>0?new T.Color(4.5,1.85,.49):z?new T.Color(6,.13,.18):new T.Color(.56,1.23,5)})
     box(shadow,11.64,1.41,z,.12,2.92,3.1)
     for(const side of [-1,1]){
       box(shadow,9.8,1.41,z+side*1.45,3.7,2.87,.1)
@@ -128,7 +128,7 @@ export function room(invalidate){
   for(let i=0;i<7;i++)box(aluminum,-8.18,4+i*.19,0,.45,.026,22)
   for(let z=-10.5;z<=11;z+=2.75)box(aluminum,-8.34,4.6,z,.036,1.47,.035)
   for(let z=-9;z<=9;z+=2.25){
-    if(Math.abs(z)<1.47||Math.abs(z+6.9)<1.47)continue
+    if(Math.abs(z)<1.47||Math.abs(Math.abs(z)-6.9)<1.47)continue
     box(shadow,7.998,2.7,z,.004,5.4,.009)
     for(const dz of [-.91,.91])for(let k=0;k<4;k++)for(const dy of [.18,1.17])
       form(7.997,k*1.35+dy,z+dz,-Math.PI/2)

@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { eachSeat } from './stadium.js'
+import { gameState } from './drive.mjs'
 
 const { PI,cos,sin,abs,atan2,floor }=Math
 const tau=2*PI
 const palette=hex=>hex.split(' ').map(code=>new T.Color('#'+code).toArray().map(c=>Math.round(255*c)))
 const game=palette('991531 951632 b71f36 a6193c a51b35 d32944 891331 7f1732 be193b ae1530 f9f6f2 f2ede9 f7ebe2 e4d9da 21212b 36242b 2e3338 bdbebf')
-const dance=palette('11131f 363543 493237 2f2c31 151d2b 3b282c 34394f 121114 811c38 131520 f7f3fb b9bbc3 444550 dcd8ce 343b43 221f2b')
+const away=palette('ff8200 f57416 ff9815 ff8400 ef7017 ff8c0d f8f3ec f4f2e9 f1dcc8 343336')
 const faces=palette('d99d78 a36449 824a34 eea87c f7c8ab 6e4234 593120 c28669 8a5036 fbc6a3 eec2a1 c28462')
 const cuts=palette('1b150f 1e1510 231711 312416 170e0b b67f4b 916038 453429 e8ca92 321c14 37251e 773b1b')
 
@@ -122,7 +123,7 @@ function body(detail) {
 // All joints rotate about the parent bone, so bent elbows keep their lengths.
 const vertexShader=`
   #include <fog_pars_vertex>
-  uniform float clock;
+  uniform float clock,cheer,celebrate;
   attribute vec4 perch; // foot position and heading
   attribute vec4 figure; // phase, height, shoulder ratio, hair length
   attribute vec4 action; // left/right raise, energy, phone
@@ -148,27 +149,20 @@ const vertexShader=`
       vec3 n=normal;
       float slot=part.x;
     #endif
-    #ifdef CLUB
-      float beat=clock*(128./60.);
-      float beatAngle=6.2831853*beat;
-      float bar=mod(beat,16.);
-      float strike=exp(-5.2*fract(beat));
-      float drop=exp(-bar*.58);
-      float pulse=max(0.,sin(beatAngle+sin(phase)*.81-.57));
-      float spring=pulse*(.4+.6*pulse);
-      float bounce=energy*spring*(.14+.2*drop);
-      float sway=sin(beatAngle*.25+phase);
-      float pump=sin(beatAngle*.5+phase*.25);
-    #else
-      float wave=clock*6.4+perch.x*.09-perch.z*.11;
-      float pulse=max(0.,sin(wave+phase));
-      float bounce=energy*.138*pulse;
-      float sway=sin(clock*2.77+phase);
-      float pump=sin(clock*5.3+phase);
-    #endif
+
+    float home=step(0.,action.w);
+    // People along the catch sideline rise first, then the upper deck.
+    // Spectators in the visitors' sections don't celebrate Alabama's TD.
+    float react=mix(.23*(1.-cheer),cheer,home);
+    float wave=clock*11.6+perch.x*.09-perch.z*.11+phase;
+    float pulse=max(0.,sin(wave));
+    float bounce=energy*(.013+.247*react*react)*pulse*pulse;
+    float sway=sin(clock*2.1+phase);
+    float pump=sin(clock*5.3+phase);
     if(abs(bone)==1.){
       float reach=bone<0.?action.x:action.y;
-      bool film=action.w>.5 && bone>0.;
+      reach=mix(reach,.93+.059*pump,smoothstep(.14,.92,react*(.48+energy)));
+      bool film=abs(action.w)>1.5 && bone>0.;
       float pitch=mix(2.93,.19,reach);
       float spread=bone*(.092+reach*(.16+.14*sin(phase)+.109*sway));
       if(film){
@@ -220,8 +214,8 @@ const vertexShader=`
       float sparkle=.5+.5*sin(clock*3.6+phase*17.+sin(phase+clock*3.9));
       float flare=pow(sparkle,7.);
       float distanceToEye=max(1.,-mvPosition.z);
-      gl_PointSize=clamp(2.05+29./distanceToEye+flare*2.,1.5,10.);
-      radiance=mix(vec3(.64,.81,1.),vec3(1.,.82,.67),fract(phase*7.))*(.55+flare*10.);
+      gl_PointSize=clamp(1.4+21./distanceToEye+flare*(.8+react),1.2,6.);
+      radiance=mix(vec3(.64,.81,1.),vec3(1.,.82,.67),fract(phase*7.))*(.27+flare*(3.7+4.*react));
     #else
       n=normalize(n);
       vec3 color=shirt;
@@ -234,39 +228,28 @@ const vertexShader=`
       if(slot==7.)color=vec3(.025,.021,.018);
       float crown=smoothstep(.59,1.77,p.y);
       float occ=.18+.82*crown;
-      vec3 viewDir=normalize(cameraPosition-world);
+
+      vec3 viewDir=normalize(((-mvPosition.xyz)*mat3(modelViewMatrix)));
       float fresnel=pow(1.-clamp(abs(dot(viewDir,n)),0.,1.),3.);
-      #ifdef CLUB
-        // The back truss outlines hair while coloured wash bands sweep from
-        // the booth to the back wall in time with the actual 128 BPM set.
-        float x=world.x, z=world.z;
-        float left=sin(z*.31+x*.34+beatAngle*.25);
-        float right=sin(z*.33-x*.38+beatAngle*.25+1.57);
-        float cyan=max(.03,.26+.53*smoothstep(-10.,13.,x)+.25*right);
-        float red=max(.03,.76-.58*smoothstep(-14.,8.,x)+.24*left);
-        vec3 blue=vec3(.014,.48,1.24)*cyan;
-        vec3 scarlet=vec3(1.32,.017,.064)*red;
-        float purple=.5+.5*sin(beatAngle*.0625);
-        vec3 fill=mix(blue+scarlet,vec3(.55,.055,.97),purple*purple*.52);
-        vec3 wash=blue*max(0.,dot(n,vec3(.78,.47,.41)))+
-                  scarlet*max(0.,dot(n,vec3(-.78,.47,.41)));
-        float scan=pow(max(0.,sin(z*.28+beatAngle*.125+x*.045)),9.);
-        float kick=.1+.24*strike+1.15*drop;
-        vec3 front=vec3(.79,.84,1.)*(kick+scan*(.28+.65*strike))*max(0.,n.z*.78+n.y*.6);
-        vec3 light=wash*(1.23+1.32*strike+scan*1.8)+front+fill*(.182+.2*drop);
-        float rim=fresnel*(.22+max(0.,n.y)*.65)*(.26+.32*strike+.3*scan);
-        radiance=occ*(color*light+fill*rim);
-        if(slot==8.)radiance=vec3(3.8,4.2,5.);
-      #else
-        float key=max(0.,dot(n,vec3(-.867,.278,.416)));
-        float roof=clamp(.7+.27*sin(.17*world.x+.124*world.z)+world.y*.006,.3,1.);
-        float pool=.48+.36*abs(sin(.21*world.x-.25*world.z))+.16*sin(phase);
-        vec3 ambient=vec3(.39,.44,.55)*(.91+.25*n.y)*pool;
-        vec3 direct=vec3(1.2,.675,.285)*key*roof;
-        vec3 house=vec3(.68,.72,.89)*pool*max(0.,n.y*.72+dot(n,viewDir)*.44);
-        radiance=occ*color*(ambient+direct+house);
-        radiance+=vec3(.115,.079,.052)*fresnel*key*crown;
-      #endif
+      // Bright banks at each of the four roof edges. Occlusion from
+      // overhangs and room spill break up the high ranks at night.
+      float side=abs(world.x);
+      float upper=smoothstep(24.,38.,world.y);
+      float overhang=smoothstep(64.,82.,side)*(1.-smoothstep(24.,31.,world.y))
+                    +smoothstep(87.,103.,side)*upper;
+      float tunnel=1.-.74*clamp(overhang,0.,1.);
+      float zone=.8+.1*sin(world.z*.38-world.x*.10)+.065*sin(.44*world.x+.26*world.z);
+      float lit=tunnel*zone*(1.-.27*upper);
+      float key=max(0.,dot(n,normalize(vec3(72.-world.x,49.-world.y,12.-world.z*.64))));
+      float fill=max(0.,dot(n,normalize(vec3(-83.-world.x,50.-world.y,-9.-world.z*.58))));
+      float fillRoof=.25+.34*max(0.,n.y)+.15*abs(n.z);
+      vec3 sky=vec3(.082,.099,.153);
+      vec3 lamps=vec3(1.,.981,.945)*(.49*key+.37*fill+fillRoof);
+      float surge=celebrate*(.64+.36*sin(.14*world.z+.08*world.x-clock*3.));
+      float ribbon=exp(-.48*abs(world.y-19.4))+exp(-.45*abs(world.y-28.3));
+      vec3 red=vec3(1.02,.017,.028)*(.35*ribbon+surge*.81);
+      radiance=occ*color*(sky+lit*lamps*(1.-.5*surge)+red);
+      radiance+=vec3(.062,.06,.068)*fresnel*(.45+.55*lit)*crown;
     #endif
   }
 `
@@ -290,39 +273,44 @@ const fragmentShader=`
 function batch() {
   return {feet:[],shape:[],action:[],shirts:[],faces:[],hair:[],bounds:new T.Box3()}
 }
-function audience(club,mobile){
-  const root=new T.Group(), clock={value:0}
-  root.name=club?'Dance floor and balcony crowd':'Bryant-Denny home crowd'
+export function stadiumCrowd(mobile=false){
+  const root=new T.Group(),clock={value:0},cheer={value:0},celebrate={value:0}
+  root.name='Bryant-Denny crowd'
   const geometry=[], sections=new Map(), phones=batch()
-  let seed=club?3216:98181
+  let seed=98181
   const random=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
   const choose=items=>items[floor(random()*items.length)]
   const bodyMaterial=new T.ShaderMaterial({
-    uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),clock},
-    defines:club?{CLUB:1}:{},vertexShader,fragmentShader,side:T.DoubleSide,fog:true
+    uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),clock,cheer,celebrate},
+    vertexShader,fragmentShader,side:T.DoubleSide,fog:true
   })
   let people=0,triangles=0
   const low=new T.Vector3(),high=new T.Vector3()
-  function fan(x,y,z,yaw,level){
+  function fan(x,y,z,yaw,level,section){
     // Divide the oval by radial sector to cull the spectators behind the viewer.
-    const sector=club?0:floor((atan2(x,z)+PI)*10/tau)
+    const sector=floor((atan2(x,z)+PI)*10/tau)
     const key=sector*4+level
     if(!sections.has(key))sections.set(key,batch())
     const row=sections.get(key)
-    const phone=random()<(club?.132:.054)
+    // 122/123 on the northeast curve plus portions of both upper ends.
+    // Section reference https://www.rateyourseats.com/bryant-denny-stadium/seating/visitor-section
+    const visitors=section===122||section===123||
+      ((section>=825&&section<=828||section>=849&&section<=851)&&y>31)
+    const road=random()<(visitors?.89:.014)
+    const phone=random()<.043
     const energy=.16+.84*random()
-    const reach=()=>random()<(club?.38:.17)+.43*energy?.79+.21*random():.27*random()
+    const reach=()=>random()<.019+.20*energy?.66+.34*random():.24*random()
     const phase=tau*random(),height=.885+.157*random(),width=.85+.28*random()
     const long=random()>.67?random():0
     const left=reach(),right=reach()
     const store=b=>{
       b.feet.push(x,y,z,yaw)
       b.shape.push(phase,height,width,long)
-      b.action.push(left,right,energy,+phone)
+      b.action.push(left,right,energy,(road?-1:1)*(phone?2:1))
     }
     store(row)
     if(phone)store(phones)
-    row.shirts.push(...(!club&&x< -25&&x> -34&&z>53&&z<71&&y<9?game[10]:choose(club?dance:game)))
+    row.shirts.push(...choose(road?away:game))
     row.faces.push(...choose(faces))
     row.hair.push(...choose(cuts))
     row.bounds.expandByPoint(low.set(x-.75,y-.1,z-.95))
@@ -330,36 +318,18 @@ function audience(club,mobile){
     people++
   }
   function stands(){
-    eachSeat(mobile,(x,y,z,yaw,tier,row)=>{
+    eachSeat(mobile,(x,y,z,yaw,tier,row,section)=>{
       const center=atan2(-x,-z)
       const offset=atan2(sin(center-yaw),cos(center-yaw))
-      const entrance=tier===0 && row<3 && z>64 && abs(x)<10
-      const level=entrance?(mobile?2:3):tier>0?0:
-        row===0&&!mobile?2:row<(mobile?3:7)?1:0
-      fan(x+(random()-.5)*.095,y,z+(random()-.5)*.1,yaw+offset*.39+random()*.55-.275,level)
+      // Camera is in the west club box. Spend the high resolution skeletons
+      // on the immediate rows below the glass and the first rows opposite.
+      const d=Math.hypot(x-74.2,z,y-24.56)
+      const level=d<7?(mobile?2:3):d<(mobile?13:18)?2:
+        d<(mobile?29:33)||(!mobile&&tier===0&&row<3)?1:0
+      fan(x+(random()-.5)*.095,y,z+(random()-.5)*.1,yaw+offset*.39+random()*.55-.275,level,section)
     })
   }
-  function pit(){
-    function fill(x0,x1,z0,z1,height){
-      const depth=mobile?.645:.56, width=mobile?.585:.512
-      for(let r=0;r<floor((z1-z0)/depth);r++){
-        for(let j=0;j<floor((x1-x0)/width);j++){
-          const x=x0+(.45+j+.27*(r%2)+.31*(random()-.5))*width
-          const z=z1-(.47+r+.37*(random()-.5))*depth
-          const heading=atan2(-x,1-z)+.47*(random()-.5)
-          const near=height<0&&z>(mobile?-4.13:-5.04)&&abs(x)<(mobile?9:14)
-          const mid=height<0&&z>(mobile?-9.2:-13.2)
-          fan(x,height,z,heading,near?3:mid?2:1)
-        }
-      }
-    }
-    fill(-17.5,17.5,-39.5,-3.3,-1.75)
-    fill(-17.8,17.8,-46,-41,4.4)
-    fill(-23.6,-19.1,-40,-4,4.4)
-    fill(19.1,23.6,-40,-4,4.4)
-  }
-  if(club)pit()
-  else stands()
+  stands()
   function put(target,b,points=false){
     const attr=points?T.Float32BufferAttribute:T.InstancedBufferAttribute
     for(const [name,data] of [['perch',b.feet],['figure',b.shape],['action',b.action]]){
@@ -397,7 +367,7 @@ function audience(club,mobile){
   glints.setAttribute('position',new T.BufferAttribute(handsets,3))
   put(glints,phones,true)
   const flashes=new T.Points(glints,new T.ShaderMaterial({
-    uniforms:{clock},defines:club?{CLUB:1,GLINT:1}:{GLINT:1},
+    uniforms:{clock,cheer,celebrate},defines:{GLINT:1},
     vertexShader,fragmentShader,blending:T.AdditiveBlending,transparent:true,depthWrite:false
   }))
   flashes.name='Raised phone lights'
@@ -405,9 +375,11 @@ function audience(club,mobile){
   flashes.raycast=()=>{}
   root.add(flashes)
   root.userData.stats={people,triangles,phones:count}
-  root.userData.update=(t,reduced)=>{clock.value=reduced?1.97:t}
+  root.userData.update=(t,reduced)=>{
+    clock.value=reduced?12:t
+    const s=gameState(clock.value)
+    cheer.value=s.cheer
+    celebrate.value=s.tdAge<0?0:Math.min(1,s.tdAge*2)*Math.max(0,1-s.tdAge/11)
+  }
   return root
 }
-
-export function stadiumCrowd(mobile=false){return audience(false,mobile)}
-export function clubCrowd(mobile=false){return audience(true,mobile)}

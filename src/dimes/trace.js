@@ -189,9 +189,9 @@ const trace = `
       vec3 reflected=mix(emitters(wp,wr,rough),ss.rgb,ss.a);
       float fresnel=.047+.38*pow(1.-facing,4.);
       float metal=1.-smoothstep(.14,.30,rough);
-      // The two dance decks already have a planar capture. Emphasize short
+      // The stage, wing and dance decks have their own planar capture. Emphasize short
       // reflections on steel and glass without doubling the mirror image.
-      bool floorDeck=abs((mat3(toWorld)*n).y)>.97 && min(abs(wp.y),abs(wp.y+1.15))<.09;
+      bool floorDeck=abs((mat3(toWorld)*n).y)>.97 && min(abs(wp.y-1.25),min(abs(wp.y),abs(wp.y+1.15)))<.09;
       float coat=floorDeck?.32:.90;
       radiance+=reflected*gloss*coat*(fresnel+.095*metal);
     }

@@ -156,43 +156,52 @@ function ribbons(scene, atmosphere) {
     depthWrite: false,
     side: T.DoubleSide,
     blending: T.AdditiveBlending,
-    uniforms: atmosphere,
+    uniforms: {...atmosphere, viewport:{value:new T.Vector4()}},
     vertexShader: `
     attribute vec4 startRay,endRay,lightColor;
+    uniform vec4 viewport;
     varying vec4 tint;
     varying vec3 pos;
-    varying vec2 st;
-    varying float viewDist;
+    varying vec3 optical;
     void main(){
       float f=uv.y;
-      vec3 ray=normalize(endRay.xyz-startRay.xyz);
-      vec3 P=mix(startRay.xyz,endRay.xyz,f);
-      vec3 sideAxis=normalize(cross(ray,cameraPosition-startRay.xyz)+1.e-6);
-      float width=mix(startRay.w,endRay.w,f);
-      vec4 v=modelViewMatrix*vec4(P,1.);
-      P+=sideAxis*position.x*2.*max(width,-.0022*v.z);
-      pos=P;
-      st=uv;tint=lightColor;
-      viewDist=-v.z;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
+      vec4 a=projectionMatrix*modelViewMatrix*vec4(startRay.xyz,1.);
+      vec4 b=projectionMatrix*modelViewMatrix*vec4(endRay.xyz,1.);
+      vec4 v=mix(a,b,f);
+      // Clip-space derivative of the centre line, including perspective.
+      // Expand along the screen normal so the rasterizer always intersects
+      // the complete Gaussian, even for narrow beams on portrait phones.
+      vec2 tangent=(b.xy*a.w-a.xy*b.w)*viewport.zw;
+      vec2 axis=vec2(-tangent.y,tangent.x)*inversesqrt(max(.00001,dot(tangent,tangent)));
+      float width=mix(startRay.w,endRay.w,f)*.5*projectionMatrix[1][1]*viewport.w;
+      float offset=position.x*2.*(1.23*width+2.68*max(.0,v.w));
+      v.xy+=2.*offset*axis/viewport.zw;
+      pos=mix(startRay.xyz,endRay.xyz,f);
+      optical=vec3(offset,width,f);
+      tint=lightColor;
+      gl_Position=v;
     }`,
     fragmentShader: medium+`
     varying vec4 tint;
-    varying vec3 pos;
-    varying vec2 st;
-    varying float viewDist;
+    varying vec3 pos,optical;
     void main(){
-      float x=abs(st.x*2.-1.);
-      float spread=max(.26,min(.76,fwidth(st.x)*1.26));
-      float core=exp(-1.9*x*x/(spread*spread))*(.25/spread);
-      float edge=(.14*exp(-3.3*x*x)+core)*(1.-smoothstep(.7,1.,x));
+      float viewDist=1./gl_FragCoord.w;
+      // Premultiplied widths interpolate projectively. The inverse W brings
+      // the signed distance back to true pixels for core and aureole.
+      vec2 px=optical.xy*gl_FragCoord.w;
+      vec2 size=px.y*vec2(.134,.394);
+      vec2 invSigma=inversesqrt(size*size+vec2(.307,.678));
+      vec2 lobes=size*invSigma*exp(-.5*px.x*px.x*invSigma*invSigma);
+      float radiance=dot(lobes,vec2(1.02,.15));
       float fade=exp(-viewDist*.034)*smoothstep(.13,1.3,viewDist);
-      float light=1.04-.71*st.y;
-      gl_FragColor=vec4(tint.rgb*edge*light*density(pos)*fade,1.);
+      float light=1.04-.71*optical.z;
+      gl_FragColor=vec4(tint.rgb*radiance*light*density(pos)*fade,1.);
     }`,
   })
   mat.forceSinglePass = true
   const obj = new T.Mesh(geo, mat)
+  // The reflected camera and main camera have independent render sizes.
+  obj.onBeforeRender=renderer=>renderer.getCurrentViewport(mat.uniforms.viewport.value)
   obj.frustumCulled = false
   obj.renderOrder = 4
   scene.add(obj)
@@ -379,9 +388,14 @@ function flares(scene) {
     void main(){
       vec2 p=gl_PointCoord-.5;
       float d=length(p);
-      float halo=.032*exp(-7.*d)+.145*exp(-21.*d)+.98*exp(-1390.*d*d);
-      float streak=exp(-270.*abs(p.y)-6.5*abs(p.x))*.115;
-      streak+=exp(-288.*abs(p.y*.78+p.x*.626)-14.*d)*.054;
+      float footprint=max(fwidth(p.x),fwidth(p.y));
+      // Broaden the diffraction spikes and hot spot by the pixel footprint
+      // while keeping total radiant flux stable as the stage recedes.
+      float area=1./(1.+620.*footprint*footprint);
+      float halo=.032*exp(-7.*d)+.145*exp(-21.*d)+.98*area*exp(-1390.*area*d*d);
+      float spread=inversesqrt(1.+9100.*footprint*footprint);
+      float streak=exp(-270.*spread*abs(p.y)-6.5*abs(p.x))*.115*spread;
+      streak+=exp(-288.*spread*abs(p.y*.78+p.x*.626)-14.*d)*.054*spread;
       halo+=.007*exp(-800.*(d-.133)*(d-.133));
       vec3 c=bright*(halo+streak)*(1.-smoothstep(.35,.5,d));
       gl_FragColor=vec4(c,1.);

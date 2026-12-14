@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { filmScreen } from '../world/filmScreen.js'
 import { asset } from '../data/asset'
 import { chapters, padded, projects } from '../data/catalog.mjs'
 
@@ -222,19 +223,25 @@ export function exhibits(invalidate = () => {}) {
         w: i === 1 ? 3.52 : .96, h: 1.98
       }
     })
-    if(index<3){
+    {
       prints.splice(1,1)
       for(const print of prints){print.x*=.93; print.w=1.12; print.h=2.32; print.y=1.53}
       const sign=canvas(1024,416,'Passage')
       const ctx=sign.image.getContext('2d')
-      label(ctx,index===1?'WALK OF':'BACK',512,145,140,{color:paper,align:'center'})
-      label(ctx,index===1?'CHAMPIONS':'STAGE',512,275,140,{color:paper,align:'center'})
+      label(ctx,['','MIDFIELD','BACK','FILM'][index],512,145,140,{color:paper,align:'center'})
+      label(ctx,['','SUITE','STAGE','GALLERY'][index],512,275,140,{color:paper,align:'center'})
       label(ctx,'↑    ENTER    ↑',512,382,64,{color:paper,align:'center',spacing:10})
       const plaque=addMesh(group,new T.PlaneGeometry(2.35,.955),new T.MeshBasicMaterial({map:sign,transparent:true}))
       plaque.position.set(0,1.58,-3.49)
     }
     hang(group, prints, invalidate)
-    heading(group, index, 5.88, index<3?3.25:3.11)
+    for(const print of prints){
+      const film=chapters[index].films.find(f=>f.id===print.id)
+      const display=filmScreen(film,print.w,print.h,invalidate)
+      display.position.set(print.x,print.y,.109)
+      group.add(display)
+    }
+    heading(group, index, 5.88, 3.25)
   }
   heading(station(4, 0, -11, 0), 4, 3.95, 2.31)
   portrait(station(5, -2, 11, Math.PI), invalidate)
@@ -252,5 +259,13 @@ export function exhibits(invalidate = () => {}) {
   label(c,'Life Teen',750,304,216,{color:paper,align:'center',spacing:-7})
   label(c,'COVECREST    /    SUMMER 2026',750,424,46,{color:paper,face:mono,align:'center',spacing:6})
   addMesh(mission,new T.PlaneGeometry(3.18,.975).translate(0,1.48,.016),new T.MeshBasicMaterial({map:plaque,transparent:true}))
+  // Three small moving windows below the engraved mission plaque.
+  for(const [i,film] of chapters[6].films.entries()){
+    const bezel=addMesh(mission,new T.BoxGeometry(1.26,.73,.06),brass)
+    bezel.position.set((i-1)*1.36,.55,.04)
+    const print=filmScreen(film,1.232,.697,invalidate)
+    print.position.set(bezel.position.x,.55,.071)
+    mission.add(print)
+  }
   return root
 }

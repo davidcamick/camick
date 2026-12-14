@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { asset } from '../data/asset.js'
-import { chapters } from '../data/catalog.mjs'
+import { gameState, driveTime, plays, playIndex } from './drive.mjs'
+import { pressLine } from './pressLine.js'
 
 const { PI,sin,cos,atan2,hypot,abs,max,floor }=Math
 const yard=.9144, endZone=60*yard, edge=80*.3048
@@ -22,25 +22,35 @@ const outer=[[88,0],[87.8,15],[87.3,30],[86,44],[82.5,57],
 const sectorDefs=[]
 for(const sx of signs)for(const sz of signs){
   const point=([x,z])=>[sx*x,sz*z]
-  const sector=(tier,idx,rows,y0,top,lo,hi,side,exit)=>{
+  const sector=(tier,idx,rows,y0,top,lo,hi,side,exit,section)=>{
     // Endpoints in each survey plane. The same points drive the crowd,
     // concrete treads and fences, so changing the rake never floats a row.
     const segment=v=>[lerpPoint(lo[0],hi[0],v),lerpPoint(lo[1],hi[1],v)]
     const line=i=>segment(i/rows).map(point)
     const y=i=>mix(y0,top,i/rows)
-    sectorDefs.push({sx,sz,tier,idx,rows,y,line,side,exit})
+    sectorDefs.push({sx,sz,tier,idx,rows,y,line,side,exit,section})
   }
-  for(let i=0;i<inner.length-1;i++){
-    const fieldSuite=i>=7
-    const rows=fieldSuite?37:i===6?42:61
-    const near=[inner[i],inner[i+1]],far=[outer[i],outer[i+1]]
-    sector(0,i,rows,fieldSuite?5.9:1.64,17.9,near,far,i<6,fieldSuite?12:21)
+  // Match the asymmetrical section numbering on the 2026 ticket map.
+  // 101–113 west, 114–121 north, 122–135 east, 136–142 south.
+  // Interpolate along the existing rake instead of scaling the oval.
+  const wn=sx===west, nn=sz===north
+  const sides=wn&&!nn?6:7, ends=wn&&!nn?3:4
+  const on=(arc,f)=>lerpPoint(arc[floor(f)],arc[Math.min(9,floor(f)+1)],f-floor(f))
+  for(let i=0;i<sides+ends;i++){
+    const fieldSuite=i>=sides
+    const a=fieldSuite?7+(i-sides)*2/ends:7*i/sides
+    const b=fieldSuite?7+(i+1-sides)*2/ends:7*(i+1)/sides
+    const rows=fieldSuite?37:i===sides-1?42:61
+    const section=wn?(nn?107+i:106-i+(fieldSuite?42:0)):(nn?128-i:129+i)
+    const bounds=points=>[on(points,a),on(points,b)]
+    sector(0,i,rows,fieldSuite?5.9:1.64,17.9,bounds(inner),bounds(outer),
+      !fieldSuite,fieldSuite?12:21,section)
   }
   // Sideline and end-zone stands are four disconnected upper decks.
   // The press box is on the east. The opposite canopy drops slightly.
   for(let t=1;t<=2;t++){
     for(const side of [true,false]){
-      const n=side?8:6
+      const n=t===1?(side?8:6):(side?9:6)
       const start=side?(sx===east?29.05:28.25):28.47
       const rim=side?(sx===east?43.11:42.62):(sz===north?47.64:49.68)
       const count=side?30:sz===north?31:35
@@ -57,17 +67,19 @@ for(const sx of signs)for(const sz of signs){
         const front=[coord(k,a,false),coord(k+1,a,false)]
         const back=front.map((q,j)=>lerpPoint(q,coord(k+j,b,true),t===1?1:rows/count))
         sector(t,k,rows,t===1?19.5:start,t===1?21.7:mix(start,rim,rows/count),
-          front,back,side,t===2?1:-1)
+          front,back,side,t===2?1:-1,t!==2?0:
+          side?(wn?(nn?809+k:k===8?860:808-k):(nn?838-k:839+k)):
+            nn?(wn?818+k:829-k):(wn?859-k:848+k))
       }
     }
   }
 }
 
 export function eachSeat(mobile,emit){
-  for(const {tier,rows,line,y,exit,idx} of sectorDefs)for(let row=0;row<rows;row++){
+  for(const {tier,rows,line,y,exit,idx,section} of sectorDefs)for(let row=0;row<rows;row++){
     const [[x,z],[u,v]]=line(row+.5)
     const length=hypot(u-x,v-z)
-    const spacing=mobile?(tier===0?.78:.99):.45
+    const spacing=mobile?(tier===0?.78:.99):.435
     const n=floor((length-1.13)/spacing)
     // Orient the standing fans normal to each row.
     let yaw=atan2(v-z,x-u)
@@ -76,8 +88,9 @@ export function eachSeat(mobile,emit){
       if(exit>=0&&row>=exit&&row<exit+(tier===0?8:5)&&j*spacing<1.82)continue
       const k=.5+((j+.5)/n-.5)*(1-1.13/length)
       const X=mix(x,u,k),Z=mix(z,v,k)
-      if(tier===0&&idx===8&&Z>0&&row<3&&abs(X)<5.48)continue
-      emit(X,y(row),Z,yaw,tier,row)
+      if(tier===0&&(section===117||section===118)&&Z>0&&row<3&&abs(X)<5.48)continue
+      if(tier===1&&X>73.1&&abs(Z)<6.4&&y(row)>20.3)continue
+      emit(X,y(row),Z,yaw,tier,row,section)
     }
   }
 }
@@ -195,12 +208,12 @@ function pitch(root,mobile){
   const [ctx,map]=surface(size,size*2)
   const scale=size/90
   ctx.translate(size/2,size);ctx.scale(scale,scale)
-  ctx.fillStyle='#596b35';ctx.fillRect(-45,-90,90,180)
-  ctx.fillStyle='#688742';ctx.fillRect(-33,-62,66,124)
+  ctx.fillStyle='#495629';ctx.fillRect(-45,-90,90,180)
+  ctx.fillStyle='#507433';ctx.fillRect(-33,-62,66,124)
   const white='#f0f1e3',red='#a31834'
   ctx.fillStyle=white;ctx.fillRect(-edge-1.82,-endZone-1.82,2*edge+3.64,2*endZone+3.64)
   for(let i=-10;i<10;i++){
-    ctx.fillStyle=(i%2===0?'#65933d':'#61913a')
+    ctx.fillStyle=(i%2===0?'#548d3c':'#538737')
     ctx.fillRect(-edge,i*5*yard,edge*2,5*yard+.05)
   }
   for(const s of [-1,1]){
@@ -223,8 +236,12 @@ function pitch(root,mobile){
     ctx.save();ctx.rotate(s*PI/2)
     for(let i=-4;i<=4;i++){
       const x=i*10*yard
-      type(ctx,String(5-abs(i)),x-.71,-17.88,1.14,1.93,white)
-      type(ctx,'0',x+.71,-17.88,1.14,1.93,white)
+      ctx.save()
+      ctx.translate(x,-17.88)
+      ctx.rotate(PI)
+      type(ctx,String(5-abs(i)),-.75,0,1.23,2.02,white)
+      type(ctx,'0',.75,0,1.23,2.02,white)
+      ctx.restore()
       if(!i)continue
       const q=Math.sign(i)
       ctx.beginPath()
@@ -284,23 +301,28 @@ function pitch(root,mobile){
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec2 p=(vMapUv-.5)*vec2(90.,-180.);
-      float dist=distance(cameraPosition,vec3(p.x,0.,p.y));
+
+      // Divots and scorch marks are measured in field metres. A derivative
+      // footprint fades fine detail before it aliases in the high suite view.
+      float pix=max(length(dFdx(p)),length(dFdy(p)));
       vec2 local=p+vec2(.021*sod(p*4.6),.033*sod(p*2.7));
-      float grain=sod(local*vec2(148.,59.));
       float tufts=sod(local*vec2(26.,24.));
-      float clumps=sod(p*vec2(8.,6.));
-      float irregularity=(grain-.5)*(1.-smoothstep(3.,14.,dist))+
-        (tufts-.5)*.68*(1.-smoothstep(10.,35.,dist))+.25*(clumps-.5);
-      float mow=.016*sin(p.y*1.37+sod(p*.81)*.3);
-      float wear=smoothstep(.67,.87,sod(p*vec2(1.96,2.03)))*sod(p*16.);
-      float light=.77+.23*sod(p*.34)+.12*sod(p*.08)+mow;
+      float clumps=sod(p*vec2(6.,3.));
+      float irregularity=(tufts-.5)*.42*(1.-smoothstep(.009,.09,pix))+
+        (clumps-.5)*.22*(1.-smoothstep(.13,.4,pix));
+      float tug=sod(vec2(p.x*.23,p.y*.11));
+      float tracks=sod(vec2(p.x*.16,p.y*2.72));
+      float mow=.026*sin(p.y*1.37+tug*.28)+.06*(tracks-.5);
+      float wornLane=(1.-smoothstep(2.,14.,abs(p.x)))*(.5+.5*tug);
+      float wear=smoothstep(.67,.887,sod(p*vec2(2.78,2.03)))*(.25+.75*wornLane);
+      float light=.85+.17*sod(p*.34)+.14*tug+mow;
       light*=1.-.32*wear;
-      // Project the long edge of the covered grandstand across the pitch.
-      float shadow=1.-smoothstep(-1.3,1.3,p.x-.31*p.y+5.4+1.9*sin(p.y*.09));
-      light*=1.-.3*shadow;
-      light+=.047*pow(max(0.,sin(p.y*.084+p.x*.15)),2.);
-      light*=1.-.51*smoothstep(27.,42.,abs(p.x));
-      light*=1.-.55*smoothstep(54.,65.,abs(p.y));
+      // Broad overlapping pools from the four quadrants and both east
+      // and west lighting bridges. Keep whites clean under the stadium LEDs.
+      light*=1.06+.05*cos(p.y*.18)+.04*cos(p.x*.21);
+      light*=1.-.58*smoothstep(27.,42.,abs(p.x));
+      light*=1.-.53*smoothstep(54.,65.,abs(p.y));
+      light*=1.-.31*smoothstep(29.5,33.1,abs(p.x))*(1.-smoothstep(25.,27.,abs(p.y)));
       vec2 q=vec2(p.x,abs(p.y)-56.7);
       light*=1.-.67*(1.-smoothstep(.2,.81,length(q)));
       for(int i=0;i<2;i++){
@@ -308,11 +330,9 @@ function pitch(root,mobile){
         float dz=q.y+.22*abs(q.x);
         light*=1.-.21*(1.-smoothstep(.06,.31,abs(dz)))*(1.-smoothstep(0.,4.,f*q.x))*step(0.,f*q.x);
       }
-      diffuseColor.rgb*=light*max(.14,1.+irregularity)*mix(vec3(1.09,1.,.91),vec3(.8,.93,1.08),shadow);
-      diffuseColor.rgb+=vec3(.002,.004,.002)*grain;
-      diffuseColor.rgb+=vec3(.053,.012,.002)*wear;
-      float sidelineWorn=smoothstep(26.,30.,abs(p.x))*(1.-smoothstep(24.,28.,abs(p.y)));
-      diffuseColor.rgb*=1.-sidelineWorn*.16;
+      diffuseColor.rgb*=light*max(.14,1.+irregularity)*vec3(.9,1.02,.975);
+      diffuseColor.rgb+=vec3(.036,.012,.003)*wear;
+      diffuseColor.rgb+=vec3(.010,.004,.0015)*wornLane;
     `)
   }
   const grassPlane=new T.PlaneGeometry(90,130).rotateX(-PI/2)
@@ -321,117 +341,115 @@ function pitch(root,mobile){
   const field=new T.Mesh(grassPlane,grass)
   field.name='Saban Field • collegiate markings'
   root.add(field)
-  if(!mobile)grassFringe(root,map)
-}
-
-
-// Small, crossed foreground grass blades. Each root is snapped to a
-// world grid so turning or walking leaves the blades fixed on the pitch.
-// The same painted surface is sampled again at each blade's exact root.
-function grassFringe(root,map){
-  const blade=new T.InstancedBufferGeometry()
-  const rnd=[]
-  for(let i=0;i<142*142;i++){
-    rnd.push(i%142,floor(i/142))
-  }
-  blade.setAttribute('position',new T.Float32BufferAttribute([
-    -.006,0,0,.006,0,0,.005,.034,.012, 0,0,-.005,0,0,.005,-.006,.029,.002
-  ],3))
-  blade.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(rnd),2))
-  blade.instanceCount=rnd.length/2
-  const grass=new T.Mesh(blade,new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{paint:{value:map}},
-    vertexShader:`
-      attribute vec2 cell;
-      varying vec2 coord;
-      varying float shade;
-      float hash(vec2 p){
-        vec3 a=fract(p.xyx*vec3(.0973,.1031,.1099));
-        a+=dot(a,a.yzx+33.33);
-        return fract((a.x+a.y)*a.z);
-      }
-      void main(){
-        vec2 patchID=cell+floor(cameraPosition.xz/.047)-71.;
-        vec2 jitter=vec2(hash(patchID),hash(patchID.yx+5.));
-        vec2 rootXZ=(patchID+jitter)*.047;
-        float falloff=1.-smoothstep(1.62,3.25,distance(rootXZ,cameraPosition.xz));
-        vec3 p=position*(.68+.65*jitter.x)*falloff;
-        p+=vec3(rootXZ.x,0.,rootXZ.y);
-        coord=vec2(.5)+rootXZ/vec2(90.,-180.);
-        shade=(.43+.5*jitter.y+.8*position.y/.034)*
-          (1.-.48*smoothstep(54.,65.,abs(rootXZ.y)))*
-          (.7+.3*smoothstep(-1.3,1.3,rootXZ.x-.31*rootXZ.y+5.4+1.9*sin(rootXZ.y*.09)));
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-        if(abs(rootXZ.y)>64.85)gl_Position=vec4(2.,2.,2.,1.);
-      }`,
-    fragmentShader:`
-      uniform sampler2D paint;
-      varying vec2 coord;
-      varying float shade;
-      void main(){
-        gl_FragColor=vec4(texture2D(paint,coord).rgb*shade,1.);
-      }`
-  }))
-  grass.frustumCulled=false
-  grass.name='Saban Field • near grass'
-  root.add(grass)
 }
 
 function suiteWindows(rand){
-  const [ctx,map]=surface(1024,128)
-  ctx.fillStyle='#181f29';ctx.fillRect(0,0,1024,128)
-  for(let col=0;col<8;col++){
+  const [ctx,map]=surface(2048,192)
+  ctx.fillStyle='#0c111a';ctx.fillRect(0,0,2048,192)
+  for(let col=0;col<16;col++){
     const x=col*128
-    const g=ctx.createLinearGradient(0,0,0,128)
-    const warm=rand()>.45
-    g.addColorStop(0,'#101317')
-    g.addColorStop(.27,warm?'#725542':'#1d2d3a')
-    g.addColorStop(.68,warm?'#d8a575':'#46555b')
-    g.addColorStop(.92,'#16161a')
-    ctx.fillStyle=g;ctx.fillRect(x+2,6,123,114)
-    ctx.fillStyle=warm?'#ffedb4':'#96acc0'
-    for(let i=0;i<3;i++)ctx.fillRect(x+14+i*40,19+rand()*4,13,3)
-    for(let i=0;i<10;i++){
-      const cx=x+rand()*117,cy=60+rand()*28
-      ctx.fillStyle=rand()<.2?'#5c2225':'#242022'
-      ctx.fillRect(cx,cy,14,38)
-      ctx.beginPath();ctx.arc(cx+7,cy-6,5,0,PI*2);ctx.fill()
+    const g=ctx.createLinearGradient(0,0,0,192)
+    const warm=rand()>.37
+    g.addColorStop(0,'#090a11')
+    g.addColorStop(.3,warm?'#6c5140':'#20313c')
+    g.addColorStop(.65,warm?'#c09666':'#384e65')
+    g.addColorStop(.92,'#1c1b24')
+    ctx.fillStyle=g;ctx.fillRect(x+2,6,123,180)
+    ctx.fillStyle=warm?'#ffdfae':'#aac9e2'
+    for(let i=0;i<3;i++)ctx.fillRect(x+14+i*40,21+rand()*7,19,3.7)
+    // Interior monitors, a recessed bar, and the guests before the glass.
+    if(rand()>.55){
+      ctx.fillStyle='#151619';ctx.fillRect(x+12,42,72,42)
+      ctx.fillStyle=rand()<.6?'#6b9047':'#5386b7';ctx.fillRect(x+14,45,68,36)
+      ctx.fillStyle='#d4d6c8';ctx.fillRect(x+42,45,1.7,36)
     }
-    ctx.fillStyle='#1d2025';ctx.fillRect(x+64,0,3,128)
-    ctx.fillRect(x,96,128,4)
+    ctx.fillStyle='#352b27';ctx.fillRect(x+3,126,122,50)
+    ctx.fillStyle='#a48a59';ctx.fillRect(x+4,124,120,3)
+    for(let i=0;i<8;i++){
+      const cx=x+rand()*111,cy=72+rand()*41
+      ctx.fillStyle=rand()<.3?'#5c232a':rand()>.75?'#ae9b8e':'#1f1b1d'
+      ctx.fillRect(cx,cy,17,56)
+      ctx.fillStyle=rand()<.5?'#382626':'#5c4131'
+      ctx.beginPath();ctx.arc(cx+8,cy-7,7.3,0,PI*2);ctx.fill()
+    }
+    ctx.fillStyle='#151822';ctx.fillRect(x+64,0,3,192)
+    ctx.fillRect(x,142,128,4)
+    ctx.fillStyle='#bac0cd40';ctx.fillRect(x+68,1,1,190)
+    ctx.fillRect(x+1,141,125,1)
   }
   map.wrapS=T.RepeatWrapping
   return map
 }
 
-function ribbon(label){
-  const [ctx,map]=surface(2048,96)
-  ctx.fillStyle='#af082d';ctx.fillRect(0,0,2048,96)
-  for(let x=0;x<=2048;x+=512){
-    scriptA(ctx,x+56,48,70,'#fff6ed')
-    type(ctx,label,x+297,48,361,46)
-    ctx.fillStyle='#e64152';ctx.fillRect(x+500,5,3,86)
+// Separate scoring from each panel's geometry. Repaint the ledger only on
+// a clock tick; don't stream 60 full textures per second to a mobile GPU.
+function ribbon(fixed){
+  const [ctx,map]=surface(2048,128)
+  let previous=''
+  const refresh=state=>{
+    const touchdown=state.tdAge>=0
+    const stamp=state.clock+state.down
+    if(stamp===previous)return
+    previous=stamp
+    ctx.fillStyle=fixed?'#91132e':'#980822'
+    ctx.fillRect(0,0,2048,128)
+    for(let j=0;j<4;j++){
+      const x=j*512
+      if(fixed){
+        for(let k=0;k<5;k++){
+          ctx.fillStyle='#4d051866';ctx.fillRect(x+k*102.4,0,3,128)
+        }
+        if(j===0){
+          ctx.fillStyle='#f2e7da';ctx.fillRect(x,55,171,15);ctx.fillRect(x+341,55,171,15)
+          ctx.strokeStyle='#f5efdf';ctx.lineWidth=5
+          ctx.beginPath();ctx.ellipse(x+256,64,71,56,0,0,2*PI);ctx.stroke()
+          type(ctx,'SEC',x+256,65,121,80)
+        }else type(ctx,['','YETI','REGIONS','ALABAMA'][j],x+256,66,j===1?272:397,j===1?75:58,'#f7eee1')
+      }else if(touchdown){
+        ctx.fillStyle=j%2?'#a30728':'#ffeede';ctx.fillRect(x,0,512,128)
+        if(j%2)type(ctx,'TOUCHDOWN',x+256,66,452,74)
+        else for(let i=1;i<4;i++)scriptA(ctx,x+i*128,64,93,'#9e0024')
+      }else if(j===1){
+        ctx.fillStyle='#171521';ctx.fillRect(x,0,512,128)
+        type(ctx,'Q4',x+53,65,66,63)
+        type(ctx,state.clock,x+167,65,127,67,'#ffe1b6')
+        type(ctx,state.down,x+371,65,219,53)
+      }else if(j===3){
+        ctx.fillStyle='#c45108';ctx.fillRect(x+256,0,256,128)
+        type(ctx,'ALA',x+68,66,93,45)
+        type(ctx,String(state.bama),x+185,66,97,68)
+        type(ctx,'TEN',x+322,66,96,45)
+        type(ctx,String(state.tennessee),x+442,66,96,68)
+      }else{
+        scriptA(ctx,x+69,64,90,'#fff6ed')
+        type(ctx,j===0?'ROLL TIDE':'ALABAMA',x+310,65,348,61)
+      }
+    }
+    map.needsUpdate=true
   }
-  ctx.fillStyle='#ff6e73';ctx.fillRect(0,0,2048,3);ctx.fillRect(0,92,2048,4)
-  map.wrapS=T.RepeatWrapping
-  return map
+  refresh(gameState(0))
+  return {map,refresh}
 }
 
 function buildBowl(root,stone,light,rand,mobile){
   const windows=batch(root,'Skyboxes and press windows',suiteWindows(rand))
-  const boards=batch(root,'Ribbon display • Roll Tide',ribbon('ROLL TIDE'))
-  const belt=batch(root,'West and east field walls',ribbon('ALABAMA'))
-  const lamps=[]
-  const [section,sectionMap]=surface(512,128)
-  section.fillStyle='#323334';section.fillRect(0,0,512,128)
-  type(section,'121   122',130,67,218,52)
-  type(section,'116   117',384,67,218,52)
-  const sections=batch(root,'North portal markers',sectionMap)
+  const strip=ribbon(false)
+  const boards=batch(root,'Ribbon display • Roll Tide',strip.map)
+  const belt=batch(root,'West and east field walls',ribbon(true).map)
+  const [placards,sectionMap]=surface(2048,1024)
+  placards.fillStyle='#302d35';placards.fillRect(0,0,2048,1024)
+  const sections=batch(root,'Lower and upper portal numbers',sectionMap)
+  let counter=0
   // Facades take a run of two points. UV winding is always toward the field.
   const face=(m,[[x,z],[u,v]],y,h,c,w=0)=>{
     const d=w?hypot(x-u,z-v)/w:1
     const start=(u-x)*z>(v-z)*x?d:0
     m.wall(x,z,u,v,y,h,c,start,d-start)
+  }
+  const panel=(m,[[x,z],[u,v]],y,h,c,which)=>{
+    const low=(which%4)*.25,high=low+.25
+    const flip=(u-x)*z>(v-z)*x
+    m.wall(x,z,u,v,y,h,c,flip?high:low,flip?low:high)
   }
   const ledge=([[x,z],[u,v]],[[X,Z],[U,V]],a,b,c)=>stone.quad(
     [x,a,z],[u,a,v],[U,b,V],[X,b,Z],c)
@@ -444,11 +462,11 @@ function buildBowl(root,stone,light,rand,mobile){
       [b[0],b[1]+width,b[2]],[a[0],a[1]+width,a[2]],c)
   }
   // Vertical concrete risers with aisle ramps and black section entry portals.
-  for(const {sx,sz,idx,tier,line,rows,y,exit,side} of sectorDefs){
+  for(const {sx,sz,idx,tier,line,rows,y,exit,side,section} of sectorDefs){
     const front=line(0),rear=line(rows)
-    if(tier===0&&idx<7){
+    if(tier===0&&side){
       face(stone,front,0,1.72,0xa4927e)
-      face(belt,line(-.09),.05,1.29,[.52,.44,.45],39)
+      panel(belt,line(-.09),.05,1.29,[.87,.88,.85],idx)
       face(stone,line(-.05),1.42,.25,0xc0afa0)
     }
     for(let i=0;i<rows;i++){
@@ -466,16 +484,27 @@ function buildBowl(root,stone,light,rand,mobile){
       }
       if(i===exit){
         const h=tier===0?2.28:2.46
-        const door=[[x,z],lerpPoint(a[0],a[1],4.28*k)]
+        const door=[[x,z],lerpPoint(a[0],a[1],Math.min(.87,4.28*k))]
         face(stone,door,base,h,0x15161b)
         face(stone,door,base+h,.39,0xbcb8ad)
         face(light,door,base+h+.41,.055,[1.85,1.57,1.13])
-        if(sz===north&&tier===0&&((sx===east&&idx===7)||(sx===west&&idx===8))){
-          const [a,b]=door
-          const left=sx===east
-          const lo=left?0:.5
-          const [[x0,z0],[x1,z1]]=a[0]>b[0]?[a,b]:[b,a]
-          sections.wall(x0,z0-.2,x1,z1-.2,base+h-.44,.85,0xffffff,lo,lo+.5)
+        const [start,end]=door
+        const [pa,pb]=sx*sz>0?[start,end]:[end,start]
+        const X=counter%8,Y=floor(counter/8)
+        const next=section===142?101:section===860?801:section+1
+        type(placards,section+'   '+next,128+256*X,32+64*Y,211,33)
+        sections.wall(pa[0]*.997,pa[1]*.997,pb[0]*.997,pb[1]*.997,base+h-.26,.62,
+          [1.1,1.06,1.02],X/8,(X+1)/8,1-(Y+1)/16,1-Y/16)
+        counter++
+        // Railings flank the concrete vomitories and continue uphill above
+        // their rear corners. The gaps are also removed from the crowd.
+        const topStep=Math.min(rows,i+7)
+        const topSide=line(topStep)
+        for(const side of [0,1]){
+          const [x,z]=door[side], [X,Z]=lerpPoint(...topSide,side*Math.min(.87,4.28*k))
+          const y1=base+h+.44,y2=y(topStep)+1.08
+          stone.quad([x,base,z],[X,y(topStep),Z],[X,y2,Z],[x,y1,z],0x9b978e)
+          rod([x,y1+.08,z],[X,y2+.08,Z],.08,0xcec3a8)
         }
         for(const p of door)stone.block(p[0],base+h*.5,p[1],.18,h+.38,.18,0x9f9892)
       }
@@ -485,25 +514,50 @@ function buildBowl(root,stone,light,rand,mobile){
       // east has a separate projecting press block and darker mullions.
       const windowLevel=(row,bottom,h,brightness)=>{
         const faceLine=line(row)
-        face(windows,faceLine,bottom,h,brightness,28)
+        face(windows,faceLine,bottom,h,brightness,48)
         face(stone,line(row-.14),bottom+h,.24,0xc4bdb8)
         for(let k=0;k<4;k++){
           const [a,b]=lerpPoint(...faceLine,k/4)
           stone.block(a,bottom+h/2,b,.22,h+.1,.22,0x484648)
         }
       }
-      face(stone,line(rows+.46),17.8,11.44,0x27262c)
+      if(sx===west&&idx===0)continue
+      face(stone,line(rows+.46),17.8,11.44,0x191921)
       windowLevel(rows-.65,17.94,2.49,[1.27,1.21,1.14])
       windowLevel(rows-.65,20.67,2.36,[1.26,1.24,1.18])
       windowLevel(rows-.81,23.26,2.36,[1.51,1.29,1.08])
       windowLevel(rows-.81,25.87,2.74,[1.38,1.23,1.14])
     }else{
       const h=y(0)
+      if(tier===1){
+        face(stone,line(rows),h,2.56,0x282334)
+        ledge(line(rows),line(rows+3),21.88,21.88,0x272728)
+      }
       ledge(line(-.3),line(tier===1?13:12),h-1.1,h-1.1,0x2a292a)
       face(stone,front,h-1.24,1.99,0x9c9994)
       face(stone,line(-.08),h+.73,.16,0xc6bcae)
-      if(tier===1||side)face(boards,line(-.14),h-1.24,1.04,[1.77,1.17,1.19],43)
+      if(tier===1||side)panel(boards,line(-.14),h-1.24,1.04,[1.53,1.26,1.31],idx+(tier===2?2:0))
       if(tier===2){
+        // Press boxes are stacked below the upper-deck truss. At night the
+        // narrow handrails and aisle lights pick out the different levels.
+        if(!(sx===west&&idx===0&&side)){
+          const frontGlass=line(2.9)
+          for(const y0 of [22.39,24.82]){
+            face(windows,frontGlass,y0,2.14,[1.26,1.15,1.08],49)
+            face(stone,line(2.62),y0-.23,.24,0xa29689)
+            face(stone,line(2.57),y0+.44,.043,0xaaa9a0)
+            face(stone,line(2.56),y0+.13,.049,0x252731)
+            const start=lerpPoint(...line(2.61),.37)
+            const stop=lerpPoint(...line(2.61),.47)
+            face(light,[start,stop],y0+1.784,.074,[2.4,1.88,1.11])
+            for(const f of [0,.333,.667]){
+              const [x,z]=lerpPoint(...line(2.81),f)
+              stone.block(x,y0+1.055,z,.136,2.22,.126,0x1b1d23)
+            }
+          }
+          const [x,z]=line(2.58)[0]
+          stone.block(x,24.45,z,.236,4.87,.248,0x2c2f34)
+        }
         const t=y(rows)
         face(stone,rear,t-.06,1.07,0xaba49a)
         face(stone,line(rows-.07),t+1.06,.19,0x656468)
@@ -530,7 +584,6 @@ function buildBowl(root,stone,light,rand,mobile){
       light.wall(px+dx*(m-.27),pz+dz*(m-.27),px+dx*(m+.27),pz+dz*(m+.27),
         y+h-.242,.49,[13.2,13.4,14.8])
     }
-    lamps.push(px+f*.3,y,pz+r*.3)
   }
   for(const sx of signs){
     const isPress=sx===east
@@ -553,6 +606,18 @@ function buildBowl(root,stone,light,rand,mobile){
       stone.block((rear+forward)*.5,h-.61,a,abs(rear-forward),1.58,.51,0xaca99e)
       stone.block(rear-1.6*sx,45.6,a,1.08,7.86,.81,0x6d6e72)
       rod([rear-2*sx,h-4.3,a],[forward,h-.5,a],.34,0x817f7e)
+      // Front lamp access catwalk, cross-braces and handrail.
+      stone.block(forward+1.24*sx,h+.22,c,.14,.11,b-a+.04,0x24272a)
+      stone.block(forward+1.24*sx,h+1.19,c,.056,.069,b-a+.04,0x666367)
+      for(const end of [a,c]){
+        stone.block(forward+1.24*sx,h+.64,end,.065,1.19,.065,0x54585c)
+        const high=h-1.81,lo=h-3.12
+        rod([forward+2*sx,high,end],[forward+2*sx,lo,end+(b-a)*.51],.15,0x5b5e67)
+        rod([forward+2*sx,lo,end],[forward+2*sx,high,end+(b-a)*.51],.15,0x595c67)
+      }
+      stone.block(forward+2*sx,h-3.14,c,.21,.17,b-a+.04,0x7d7776)
+      light.block(forward+.2*sx,h-1.64,c,.08,.085,b-a-.15,[1.28,.009,.021])
+      if(i%4===0)light.block(forward+1.22*sx,h+1.29,a,.1,.14,.14,[4.2,.025,.03])
       lampsAt(forward-.84*sx,h-.72,c,yaw,i%3===0?9:5)
       if(i%3===0){
         stone.block(forward,h-2.63,c,.82,1.96,1.32,0x26262b)
@@ -575,36 +640,49 @@ function buildBowl(root,stone,light,rand,mobile){
     }
   }
   windows.finish();boards.finish();belt.finish();sections.finish()
-  return lamps
+  return strip.refresh
 }
-function cornerDisplays(root,stone,invalidate){
-  const [ctx,map]=surface(2048,512)
+function cornerDisplays(root,stone){
+  const [ctx,map]=surface(768,384)
   const screens=batch(root,'Corner videoboards',map)
-  const films=chapters[1].films,pending=new Set()
-  for(let i=0;i<2;i++){
-    const x=i*1024
-    ctx.fillStyle='#830c29';ctx.fillRect(x,0,1024,512)
-    scriptA(ctx,x+902,234,153,'#fff9ee')
-    type(ctx,'ROLL TIDE',x+902,384,184,24)
-    ctx.fillStyle='#231724';ctx.fillRect(x,454,1024,58)
-    type(ctx,'SABAN FIELD',x+164,482,244,27)
-    type(ctx,'BRYANT–DENNY STADIUM',x+739,482,500,27)
-    type(ctx,'ALABAMA',x+390,224,600,106)
-    const img=new Image()
-    pending.add(img)
-    img.onload=()=>{
-      if(!pending.delete(img))return
-      ctx.drawImage(img,x,0,790,454)
-      map.needsUpdate=true
-      invalidate()
+  let last=''
+  const paint=state=>{
+    const stamp=state.clock+state.down+state.play
+    if(stamp===last)return
+    last=stamp
+    const touchdown=state.tdAge>=0
+    ctx.fillStyle='#160e15';ctx.fillRect(0,0,768,384)
+    const tile=(x,w,c,d)=>{
+      const grad=ctx.createLinearGradient(x,0,x+w,280)
+      grad.addColorStop(0,c);grad.addColorStop(1,d)
+      ctx.fillStyle=grad;ctx.fillRect(x,0,w,284)
+      ctx.fillStyle='#fff1'
+      for(let k=0;k<3;k++){
+        ctx.beginPath()
+        ctx.moveTo(x+65*k,280);ctx.lineTo(x+90+65*k,0)
+        ctx.lineTo(x+117+65*k,0);ctx.lineTo(x+22+65*k,280);ctx.fill()
+      }
     }
-    img.onerror=()=>pending.delete(img)
-    img.src=asset(films[i?2:0].poster)
+    tile(0,294,'#6b051a','#ce0830')
+    tile(474,294,'#ff8400','#b34700')
+    type(ctx,'ALABAMA',147,51,241,49)
+    type(ctx,'TENNESSEE',621,51,252,46)
+    type(ctx,String(state.bama),147,184,212,142)
+    type(ctx,String(state.tennessee),621,184,212,142)
+    type(ctx,'Q4',384,56,91,53,'#c2bec5')
+    type(ctx,state.clock,384,183,151,74,'#ffdfaa')
+    ctx.fillStyle=touchdown?'#ad0125':'#050711'
+    ctx.fillRect(0,285,768,99)
+    if(touchdown){
+      type(ctx,'TOUCHDOWN',384,333,466,53)
+      scriptA(ctx,71,336,70,'white')
+      scriptA(ctx,697,336,70,'white')
+    }else{
+      type(ctx,state.down,161,333,244,50)
+      type(ctx,state.play,542,333,352,46,'#ffede5')
+    }
+    map.needsUpdate=true
   }
-  map.addEventListener('dispose',()=>{
-    for(const img of pending)img.onload=img.onerror=null
-    pending.clear()
-  })
   for(const sx of [-1,1])for(const sz of [-1,1]){
     const x=sx*57.35,z=sz*76.04,y=23.22
     const yaw=atan2(-sx*.73,-sz*.684),f=sin(yaw),r=cos(yaw)
@@ -628,10 +706,10 @@ function cornerDisplays(root,stone,invalidate){
       const offset=(i-2)*4.58
       stone.block(x+r*offset-f*1.8,22.89,z-f*offset-r*1.8,.67,11.9,1.45,0x494448,yaw)
     }
-    const col=sx*sz===1?0:.5
-    screens.wall(x+.16*f-10.21*r,z+.16*r+10.21*f,x+.16*f+10.21*r,z+.16*r-10.21*f,y-5.09,10.18,[1.57,1.61,1.7],col,col+.5)
+    screens.wall(x+.16*f-10.21*r,z+.16*r+10.21*f,x+.16*f+10.21*r,z+.16*r-10.21*f,y-4.57,9.14,[1.24,1.31,1.46],0,1)
   }
   screens.finish()
+  return paint
 }
 
 function goalposts(root,stone){
@@ -695,7 +773,7 @@ function fieldLevel(root,stone,lights){
   lcd.fillStyle='#98072d';lcd.fillRect(0,0,2048,512)
   lcd.fillStyle='#07080b';lcd.fillRect(0,0,2048,250)
   lettering(lcd,'BAMA',512,124,816,176,'#ff2947')
-  type(lcd,'13',1528,129,382,196,'#ff5054','monospace')
+
   lcd.fillStyle='#f8f6ee'
   for(const [x,w] of [[0,64],[964,60],[1024,426],[1622,426]])lcd.fillRect(x,365,w,28)
   lettering(lcd,'CRIMSON TIDE',512,379,866,150,'#fff')
@@ -761,14 +839,22 @@ function fieldLevel(root,stone,lights){
   stone.block(0,5.91,67.1,8.38,.21,4.81,0xd0c2b0)
   lights.block(0,4.51,64.6,6.42,.027,.061,[2.1,1.63,1.18])
   led.finish();brick.finish()
+  let last=''
+  return state=>{
+    if(last===state.clock)return
+    last=state.clock
+    lcd.fillStyle='#040407';lcd.fillRect(1180,0,740,254)
+    type(lcd,state.clock,1538,127,502,170,'#ff5746','monospace')
+    display.needsUpdate=true
+  }
 }
 function sideline(root,stone,lights){
-  fieldLevel(root,stone,lights)
+  const clock=fieldLevel(root,stone,lights)
   for(const s of [-1,1]){
     for(let k=0;k<7;k++){
       const z=(k-3)*8
       stone.block(32*s,.29,z,.61,.095,6,0xbac1c5)
-      stone.block(32.36*s,.56,z,.074,.42,6,0x8b0c23)
+      stone.block(32.36*s,.56,z,.074,.42,6,s===west?0x8b0c23:0xff8200)
       for(const sign of [-1,1]){
         stone.block(32*s,.15,z+sign*2.5,.4,.3,.085,0x252931)
         stone.block(32.4*s,.35,z+sign*2.5,.1,.68,.11,0x17161a)
@@ -779,6 +865,7 @@ function sideline(root,stone,lights){
       }
     }
   }
+  return clock
 }
 // Reserves turn toward midfield, behind the edge of the visitors' path.
 // The uniform and sideline credential geometry shares the structure batch.
@@ -791,20 +878,20 @@ function reserves(root,stone,mobile){
     const home=s===west
     ctx.fillStyle=home?'#a01436':'#f5efe9'
     ctx.fillRect(0,home?0:128,1024,128)
-    for(let i=0;i<16;i++)type(ctx,1+((i*13+36)%96)+'',i*64+32,home?64:192,51,81,home?'#f6f5ed':'#0c2149')
-    const count=mobile?46:66
+    for(let i=0;i<16;i++)type(ctx,1+((i*13+36)%96)+'',i*64+32,home?64:192,51,81,home?'#f6f5ed':'#ff8200')
+    const count=mobile?68:93
     for(let i=0;i<count;i++){
       const lane=i%2===0
       const z=(i/(count-1)-.5)*52+(rand()-.5)*.31
-      const depth=lane?30.85+rand()*.48:33.51+rand()*1.52
+      const depth=lane?29.65+rand()*.83:33.11+rand()*1.72
       const yaw=atan2(-s*depth,-z*.86)+(rand()-.5)*.51
       const c=cos(yaw),d=sin(yaw)
       const staff=rand()<.16
       const h=(staff?.88:.935)+rand()*.116
       const point=(X,Y,Z)=>[s*depth+c*X+d*Z,h*Y,z+c*Z-d*X]
-      const jersey=staff?(rand()<.5?0x262633:0x656366):home?0xa01436:0xf5efe9
-      const pants=staff?0xb29e8c:home?0xe9e6da:0x112c57
-      const hat=staff?0x201e27:home?0x9e1737:0xe6ad35
+      const jersey=staff?(rand()<.5?0x262633:home?0x98112e:0xe86904):home?0xa01436:0xf5efe9
+      const pants=staff?0xb29e8c:home?0xe9e6da:0xff8200
+      const hat=staff?0x201e27:home?0x9e1737:0xfffaf2
       const skin=[0x663f2d,0xb27a56,0x925236,0x613728,0xd59a6d][floor(rand()*5)]
       const n=mobile?5:7
       const loop=(row,i)=>{
@@ -835,7 +922,7 @@ function reserves(root,stone,mobile){
         stone.quad(point(-.051,1.163,.169),point(.051,1.163,.169),
           point(.051,1.29,.179),point(-.051,1.29,.179),0xd4d3ca)
       }else{
-        const stripe=home?0xf5f5ea:0x15274f
+        const stripe=home?0xf5f5ea:0xff8200
         const outline=[[1.651,.166],[1.761,.138],[1.818,.093],[1.841,0],[1.818,-.092],[1.761,-.138]]
         for(let j=1;j<outline.length;j++){
           const a=outline[j-1],b=outline[j]
@@ -857,33 +944,48 @@ function reserves(root,stone,mobile){
   }
   jerseys.finish()
 }
-function glare(root,positions){
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  const m=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{pixels:{value:1000}},
-    vertexShader:`
-      uniform float pixels;
-      void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        gl_Position=projectionMatrix*p;
-        gl_PointSize=clamp(pixels*19./max(1.,-p.z),1.,220.);
-      }`,
-    fragmentShader:`
-      void main(){
-        vec2 r=gl_PointCoord-.5;
-        float d=length(r);
-        float halo=pow(max(0.,1.-d*2.),4.);
-        float flare=exp(-80.*abs(r.y))*max(0.,1.-abs(r.x)*2.);
-        gl_FragColor=vec4(.62,.77,1.,.39*halo+.3*flare);
-      }`
-  })
-  const points=new T.Points(g,m)
-  points.name='Stadium floodlight bloom'
-  const dims=new T.Vector2()
-  points.onBeforeRender=r=>{m.uniforms.pixels.value=r.getDrawingBufferSize(dims).y}
-  root.add(points)
+// North end-zone national championship flags. Year list from UA's
+// record book https://rolltide.com/documents/download/2025/7/28/2025_Record_Book.pdf
+function flags(root,stone,light){
+  const years=[1925,1926,1930,1934,1941,1961,1964,1965,1973,1978,1979,1992,2009,2011,2012,2015,2017,2020]
+  const [c,map]=surface(1536,480)
+  const cloth=batch(root,'Championship flags',map)
+  const pieces=13
+  for(let i=0;i<years.length;i++){
+    const u=i%6,v=floor(i/6)
+    const px=u*256,py=v*160
+    c.fillStyle='#a51535';c.fillRect(px,py,256,160)
+    scriptA(c,px+128,py+52,85,'#fff8e7')
+    type(c,String(years[i]),px+129,py+121,161,45,'#fff9ee')
+    const x=(i-8.5)*5.38,z=127.52-.00164*x*x,y=50.1
+    stone.block(x,y+2.1,z,.057,6.8,.065,0xa1a09a)
+    light.block(x,y+5.56,z,.093,.108,.114,[1.49,.75,.33])
+    for(let s=0;s<pieces;s++){
+      const a=s/pieces,b=(s+1)/pieces
+      cloth.wall(x-a*2.87,z+a*.52,x-b*2.87,z+b*.52,y+3.47,1.78,
+        [.51,.48,.51],(u+a)/6,(u+b)/6,(2-v)/3,(3-v)/3)
+    }
+  }
+  const mesh=cloth.finish()
+  mesh.geometry.computeBoundingSphere()
+  mesh.geometry.boundingSphere.radius+=.7
+  const point=mesh.geometry.attributes.position,rest=point.array.slice()
+  return t=>{
+    for(let i=0;i<years.length;i++){
+      const p=i*pieces*4
+      const gust=t*4.4+i*.71
+      const drift=sin(t*.714+.26*i)
+      for(let j=0;j<pieces;j++)for(let edge=0;edge<2;edge++){
+        const f=(j+edge)/pieces
+        const wave=f*(.34*sin(gust-f*7.2)+.12*sin(gust*1.55-f*13.)+.41*drift)
+        for(const k of [p+4*j+edge,p+4*j+3-edge]){
+          point.setXYZ(k,rest[k*3]+.065*wave,
+            rest[k*3+1]-.29*f+.18*wave,rest[k*3+2]+wave)
+        }
+      }
+    }
+    point.needsUpdate=true
+  }
 }
 
 export function stadium(mobile=false,invalidate=()=>{}){
@@ -894,13 +996,25 @@ export function stadium(mobile=false,invalidate=()=>{}){
   const stone=batch(root,'Stadium structure',null,true)
   const lights=batch(root,'Field lights')
   pitch(root,mobile)
-  const lamps=buildBowl(root,stone,lights,rand,mobile)
-  cornerDisplays(root,stone,invalidate)
-  sideline(root,stone,lights)
+  const ribbons=buildBowl(root,stone,lights,rand,mobile)
+  const scoreboard=cornerDisplays(root,stone)
+  const timeDisplays=sideline(root,stone,lights)
   reserves(root,stone,mobile)
   goalposts(root,stone)
+  const wind=flags(root,stone,lights)
+  const markers=pressLine(root,stone,lights,mobile,batch,surface,type,scriptA)
   stone.finish()
   lights.finish()
-  glare(root,lamps)
+  root.userData.update=(t,reduced)=>{
+    const now=reduced?12:t
+    const state=gameState(now)
+    wind(now)
+    scoreboard(state)
+    ribbons(state)
+    timeDisplays(state)
+    const clock=driveTime(now)
+    markers(state,plays[playIndex(clock)],clock)
+  }
+  root.userData.update(0,false)
   return root
 }

@@ -1,46 +1,16 @@
 import { makePose, plan, move } from '../studio/motion.mjs'
 
+import { suiteTrack,suiteCuts,suiteInside,suiteCrossing,suiteLabel,suiteNearby } from './suitePath.mjs'
+import { museumTrack,museumCuts,museumInside,museumCrossing,museumLabel,museumNearby } from './museumPath.mjs'
 import { clubTrack, clubCuts, clubInside, clubCrossing, clubLabel, clubNearby } from '../dimes/backPath.mjs'
 
 const {sin,cos,min,max,PI,abs,ceil,hypot}=Math
 const clamp=(v,l,h)=>max(l,min(h,v))
 const smooth=u=>u*u*(3-2*u)
-export const isVenue=i=>i===1||i===2
-export const cuts=[[],[
-  ['Walk of Champions',2.5],['Hype tunnel',7.98],['Team entrance',10.83],
-  ['Locker room',15.63],['Tunnel',21.01],['Field',27.8]
-],clubCuts]
-export const gateZ=i=>i===1?-6.9:0
-
-// Director's track. Seconds, x, z, yaw, pitch, lens height and roll. The
-// pitch comes up before the tunnel exit, then eases out as the field opens.
-export const tracks=[null,[
-  [0,.22,214.2,.004,.066,1.62,.002],
-  [2.5,-.24,181.2,-.038,.104,1.75,-.006],
-  [4.61,.21,147,.055,.185,1.63,.012],
-  [5.89,0,131.7,0,.176,1.59,0],
-  [6.75,-.12,124.86,.03,.042,1.61,.006],
-  [7.98,.51,115.55,.178,.066,1.54,.013],
-  [9.19,0,106.7,.013,.077,1.62,-.008],
-  [10.05,-.04,101.65,-.41,.263,1.56,-.019],
-  [10.83,-.25,99.14,-1.256,.223,1.5,-.013],
-  [12.18,.4,94.37,-.031,.04,1.6,.008],
-  [13.03,-.21,89.24,.52,.018,1.55,.016],
-  [13.77,-2.85,87.21,1.35,.056,1.54,.005],
-  [14.66,-7.83,87,1.633,.062,1.58,.012],
-  [15.63,-12.65,87,1.72,.01,1.55,.002],
-  [16.41,-13.42,87.27,.69,-.035,1.61,-.011],
-  [17.56,-8.02,87,-.89,.022,1.62,-.017],
-  [18.45,-3.01,86.8,-1.27,.056,1.54,-.009],
-  [19.48,-.1,83.77,-.07,.16,1.49,.014],
-  [20.49,.09,79,.014,.128,1.55,.006],
-  [21.62,-.31,73.66,-.08,.075,1.5,0],
-  [22.94,-.54,66.3,.013,.038,1.55,.008],
-  [23.63,-1.99,62.3,.27,.193,1.59,.017],
-  [24.61,-4.79,55.4,.44,.335,1.72,.01],
-  [26.02,-6.9,47,-.23,.195,1.86,-.024],
-  [27.8,-6.4,39.2,-.132,.145,1.68,0]
-],clubTrack]
+export const isVenue=i=>i===1||i===2||i===3
+export const cuts=[[],suiteCuts,clubCuts,museumCuts]
+export const gateZ=i=>(i-2)*6.9
+export const tracks=[null,suiteTrack,clubTrack,museumTrack]
 const keys=['x','z','yaw','pitch','eye','roll']
 export function shot(zone,t){
   const line=tracks[zone]
@@ -98,32 +68,15 @@ export function guide(start,zone,dest,portrait,replay=false){
 }
 
 export function locationLabel(zone,z,x=0){
-  if(zone===1)return z>126?'Walk of Champions':z>104?'Hype tunnel':z>94?'Team entrance':z>80?'Home locker room':z>64?'Players’ tunnel':'Bryant-Denny Stadium'
+  if(zone===1)return suiteLabel(x,z)
+  if(zone===3)return museumLabel(x,z)
   if(zone===2)return clubLabel(x,z)
   return ''
 }
 
-export const monitors=[[-25.1,44],[25.1,44],[-25.1,-34],[25.1,-34]]
-export const goalPosts=[-56.7,56.7]
-function footballBounds(x,z){
-  if(z>=127.4)return 4.02
-  if(z>103.4)return 2.26
-  if(z>93.45&&z<94.7)return 2.39
-  if(z>=94.7)return 5.83
-  if(z>80.36)return z>=85.55&&z<=88.45?18.56:5.89
-  if(z>78.56)return 2.42
-  if(z>61.63)return 2.72
-  return min(29.58,10+Math.sqrt(max(0,24.2**2-max(0,abs(z)-40)**2)))
-}
 function inside(zone,x,z){
-  if(zone===1){
-    if(z>217.4||z< -61.56)return false
-    const wing=abs(x)>7.8&&abs(x)<=18.56&&z>=81.32&&z<=92.68
-    if(!wing&&abs(x)>footballBounds(x,z))return false
-    if(goalPosts.some(p=>hypot(x,z-p)<.7))return false
-    if(monitors.some(([mx,mz])=>abs(x-mx)<.84&&abs(z-mz)<1.49))return false
-    return true
-  }
+  if(zone===1)return suiteInside(x,z)
+  if(zone===3)return museumInside(x,z)
   return clubInside(x,z)
 }
 // Advance short steps on each axis, preserving tangential velocity at a wall.
@@ -152,25 +105,19 @@ export function nearby(zone,{x,z,yaw,pitch},tall=false){
     if(aim(b,-4.04-z,x,a,2.85))return 6
     if(aim(-b,z+10.19,x,a,1.55,2.42))return 4
     if(aim(b,10.9-z,x+2,a,2.16))return 5
-    if(aim(a,7.93-x,z-6.9,b,2.96))return 3
-    for(const i of [1,2]){
+    for(const i of [1,2,3]){
       if(aim(a,7.95-x,z-gateZ(i),b,1.44,1.7))return i+10
       if(aim(a,7.88-x,z-gateZ(i),b,3.02))return i
     }
-  }else if(zone===1){
-    if(aim(b,217.45-z,x,a,3.98))return 10
-    for(const sign of [-1,1]){
-      for(const panelZ of [96.9,101.1])
-        if(aim(a*sign,6.35-sign*x,z-panelZ,b,1.35,2.16,.89,2.41))return 1
-      if(aim(-b,z-80.18,x-4.55*sign,a,.72)||aim(b,93.82-z,x-4.55*sign,a,.72))return 1
-    }
-    for(const [mx,mz] of monitors)if(aim(a*Math.sign(mx),abs(mx)-.33-Math.sign(mx)*x,z-mz,b,1.19,2.16))return 1
-  }else return clubNearby({x,z,yaw,pitch})
+  }else if(zone===1)return suiteNearby({x,z,yaw,pitch})
+  else if(zone===3)return museumNearby({x,z,yaw,pitch})
+  else return clubNearby({x,z,yaw,pitch})
   return -1
 }
 export function crossing(zone,p){
   if(zone===2)return clubCrossing(p.x,p.z)?10:-1
-  if(zone===1)return p.z>217.09&&abs(p.x)<1.82?10:-1
+  if(zone===1)return suiteCrossing(p.x,p.z)?10:-1
+  if(zone===3)return museumCrossing(p.x,p.z)?10:-1
   if(p.x<7.53)return -1
-  return abs(p.z+6.9)<1.29?11:abs(p.z)<1.29?12:-1
+  return abs(p.z+6.9)<1.29?11:abs(p.z)<1.29?12:abs(p.z-6.9)<1.29?13:-1
 }

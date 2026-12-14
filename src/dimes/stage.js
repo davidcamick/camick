@@ -767,7 +767,7 @@ function backstage(b) {
     if (i % 2 === 0) pipe(V(x + 0.508, 1.49, -15.88), V(x + 0.508, 7.687, -15.88), 0.043, STEEL)
   }
   for (const s of sides) {
-    local(5.13 * s, 1.36, -14.268, 0, -0.074 * s, 0, () => {
+    local(5.13 * s, 1.36, -17.168, 0, -0.074 * s, 0, () => {
       flightCase(b, s === 1 ? 6 : 5, 1.326, 0.65, 0.746)
       local(0, 0.686, 0, 0, -0.039, 0, () => flightCase(b, 7, 0.687, 0.47, 0.618, true, false))
     })
@@ -802,7 +802,7 @@ function backstage(b) {
       points.push([
         s * (4.86 + 0.316 * Math.sin(a) + k * 0.0025),
         1.27 + k * 0.0019,
-        -13.356 + 0.311 * Math.cos(a),
+        -17.895 + 0.273 * Math.cos(a),
       ])
     }
     wire(points, 0.013)

@@ -30,9 +30,10 @@ mat2 rot(float a) {
   return mat2(c,s,-s,c);
 }
 float line(float x,float width) {
-  // Smooth the narrow lines when viewed from the upstairs bar.
-  float aa=max(.0001,.6*fwidth(x));
-  return 1.-smoothstep(max(0.,width-aa),width+aa,abs(x));
+  // Integrate both sides. Smoothing only the outside of the edge makes
+  // tiny text rules and neon filaments brighten when zoomed out.
+  float aa=max(.0001,.69*fwidth(x));
+  return smoothstep(-width-aa,-width+aa,x)-smoothstep(width-aa,width+aa,x);
 }
 float repeatDist(float v){return abs(fract(v+.5)-.5);}
 float glint(float v){return pow(clamp(v,0.,1.),8.);}
@@ -349,9 +350,12 @@ void main(){
   // LED pixel pitch and shallow, anti-aliased cabinet joints in close-ups.
   vec2 cell=st*vec2(aspect,1.)*(mode==1.?92.:mode==3.?176.:mode==2.?10.:528.);
   vec2 grid=abs(fract(cell)-.5);
-  float pixels=1.-.51*smoothstep(.32,.52,max(grid.x,grid.y))*(1.-smoothstep(.36,1.,fwidth(cell.x)));
+  vec2 pitch=fwidth(cell);
+  float resolved=1.-smoothstep(.23,.76,max(pitch.x,pitch.y));
+  float pixels=1.-.42*smoothstep(.32,.52,max(grid.x,grid.y))*resolved;
   vec2 seam=abs(fract(cell/44.+.5)-.5);
-  float joint=1.-.18*(1.-smoothstep(.0,.023,min(seam.x,seam.y)));
+  float joint=1.-.18*(1.-smoothstep(.0,.023,min(seam.x,seam.y)))*
+    (1.-smoothstep(.6,1.9,max(pitch.x,pitch.y)));
   c=mix(c,white*dot(c,vec3(.3,.55,.15)),mono);
   c=mix(c,white*2.98,flood);
   gl_FragColor=vec4(c*level*joint*pixels*(mode==0.?1.:.79),1.);

@@ -87,11 +87,11 @@ export function bakeVolume() {
     }
     return cell
   }
-  const service = room(12, 22, -19.5, -6.8, 1.25, 4.65, tungsten),
-    north = room(12, 22, -26, -19.5, 1.25, 4.65, warmWhite, timber),
-    east = room(22, 32, -19.5, -14.5, 1.25, 4.65, warmWhite, timber),
-    ensuite = room(22, 26.5, -22.5, -19.5, 1.25, 4.65, fluorescent, plaster),
-    wash = room(22, 26.5, -14.5, -6.8, 1.25, 4.65, fluorescent, plaster),
+  // One continuous treatment, with a small return to the studio.
+  // The six program monitors and the film frames contribute separate
+  // cool and amber lobes. Their last bounce appears in the deck lacquer.
+  const service=room(12,32,-17.55,-12.09,1.25,4.65,[4.7,2.46,1.52,0]),
+    arrival=room(27.7,32,-12.09,-6.8,1.25,4.65,[3.32,3.47,4.33,0]),
     corridor = room(12, 15, -6.8, 14, 0, 3.3, warmWhite),
     publicBath = room(15, 31, 4.6, 14, 0, 3.3, fluorescent, plaster),
     foyer = room(12, 31, 14, 24, 0, 3.3, tungsten),
@@ -99,16 +99,19 @@ export function bakeVolume() {
     shop = room(-12, 31, 24, 32, 0, 3.3, warmWhite, timber),
     office = room(15, 31, 7, 25, 3.6, 7.3, warmWhite, plaster),
     terrace = room(-12, 31, 24, 32, 3.6, 7.3, tungsten)
-  patch(north, 17, 2.73, -25.7, 0, 0, 1, 3.3, null, [3.7, 2.34, 1.01, 0])
-  patch(east, 31.75, 2.91, -17, -1, 0, 0, 2.9, null, [3.3, 2.16, 1.1, 0])
+  for(let i=0;i<5;i++)patch(service,28.14-i*3.13,2.84,-17.36,0,0,1,3.14,null,
+    i%2?[.47,.38,.74,0]:[.71,.39,.27,0])
+  patch(service,21.9,2.9,-12.51,0,0,-1,5.9,null,[.41,.69,1.21,0])
+  patch(service,12.32,2.49,-14.85,1,0,0,4.7,null,[.14,.08,.13,2.9])
+  for(const cell of [arrival,service])patch(cell,31.81,2.84,-12.4,-1,0,0,3.9,null,[.53,.48,1.22,0])
+  patch(service,31.81,2.84,-15.6,-1,0,0,3.9,null,[.94,.46,.59,0])
   patch(foyer, 14, 2.2, 21.92, 0, 0, -1, 5, null, [3.4, 1.77, 1.14, 0])
   function cellAt(x, y, z) {
     if (z >= 32) return entrance
     if (x >= 15 && y > 3.45 && z >= 7 && z < 25) return office
     if (z >= 24) return y > 3.45 ? terrace : shop
     if (x < 12) return hall
-    if (z < -19.5) return x >= 22 ? ensuite : north
-    if (z < -6.8) return x < 22 ? service : z < -14.5 ? east : wash
+    if (z < -6.8) return x>27.7 && z> -12.09 ? arrival : service
     if (z < 14) return x < 15 ? corridor : publicBath
     return y > 3.45 ? terrace : foyer
   }
@@ -138,7 +141,7 @@ export function bakeVolume() {
     }
     return out
   }
-  for (const cell of [hall, service, north, east, ensuite, wash, corridor, publicBath, foyer, entrance, shop, office, terrace]) {
+  for (const cell of [hall, service, arrival, corridor, publicBath, foyer, entrance, shop, office, terrace]) {
     const receivers = cell.filter((p) => p.albedo)
     let source = cell.filter((p) => !p.albedo)
     for (let bounce = 0; bounce < 2; bounce++) {
@@ -248,7 +251,7 @@ export function wireRadiance(scene, sources) {
         vec2 lamp=fract((wp.xz+vec2(2.,3.))/vec2(4.,6.))-.5;
         float pool=exp(-4.4*dot(lamp,lamp));
         float wall=abs(wn.y)<.74 ? 1.:0.;
-        irradiance+=volume.rgb*mix(2.55,1.04+.54*houseLevel,hall)+displayLight*volume.a*.68*hall;
+        irradiance+=volume.rgb*mix(2.55,1.04+.54*houseLevel,hall)+displayLight*volume.a*.68;
         irradiance+=overhead*vec3(6.55,6.32,6.2)*(.42+.16*wn.y+.55*pool+.14*wall);
         // Swept gobo pools on the stage, galleries and dance floor.
         if(hall>0. && wn.y>.36) {

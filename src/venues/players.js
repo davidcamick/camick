@@ -1,15 +1,15 @@
 import * as T from 'three'
+import { driveTime, cycle, plays, routes, sample, playIndex, touchdown, ease, airHeight } from './drive.mjs'
 
 const {PI,sin,cos,hypot,max,min,abs,atan2,acos}=Math
 const tau=2*PI
 const clamp=x=>min(1,max(0,x))
-const ease=(t,a,b)=>{const k=clamp((t-a)/(b-a));return k*k*(3-2*k)}
 const mix=(a,b,t)=>a+(b-a)*t
-const white=0xf9f6ee, crimson=0xa01436, navy=0x0c2149, gold=0xf6b828, ink=0x101017
+const white=0xf9f6ee, crimson=0xba1033, navy=0x21304a, orange=0xff8200, ink=0x101017
 const skinTones=[0x764531,0x804928,0xd69367,0x482f22,0x553327,0xb67b56,0x976047]
 const digits=['1111110','0110000','1101101','1111001','0110011','1011011','1011111','1110000','1111111','1111011']
 
-// Shared vertex and joint buffers for all 22 athletes. Each chunk is drawn in
+// Shared vertex and joint buffers for the 22 athletes and seven officials. Each chunk is drawn in
 // bind pose at a bone origin and then deformed on the GPU by the live skeleton.
 function uniforms(mobile){
   const xyz=[],rgb=[],index=[],joints=[],weights=[],bones=[]
@@ -93,9 +93,9 @@ function uniforms(mobile){
     }
   }
   function uniform(i,id){
-    const home=i<11, skin=skinTones[(i*3+1)%skinTones.length]
-    const jersey=home?crimson:white, pants=home?white:gold, contrast=home?white:navy
-    const stripe=home?crimson:navy, shell=home?crimson:gold
+    const home=i<11, official=i>=22, skin=skinTones[(i*3+1)%skinTones.length]
+    const jersey=home?crimson:white, pants=official?ink:home?white:orange, contrast=official?ink:home?white:orange
+    const stripe=home?crimson:white, shell=home?crimson:white
     const hip=bone(null,0,0,0), torso=bone(hip,0,0,0),head=bone(torso,0,.682,0)
     const limbs=[]
     joint=hip
@@ -105,7 +105,15 @@ function uniforms(mobile){
     band(jersey,12,[[.049,.196,.151],[.12,.201,.156],[.411,.25,.185],[.502,.283,.181],[.578,.251,.149],[.621,.106,.101]])
     band(contrast,quality,[[.59,.145,.12],[.627,.105,.105]])
     for(const s of [-1,1]){
-      number(id,contrast,.257,(u,v)=>{
+      if(official){
+        // Alternating vertical black and white panels on the officiating crew.
+        for(const cx of [-.155,-.078,0,.078,.155]){
+          const panel=(x,y,w,d)=>[s*x,y,s*(.006+d*min(1-.26795*abs(x)/w,1.36603-abs(x)/w))]
+          const point=(x,y)=>panel(x,y,...(y<.2?[.201,.156]:[.25,.185]))
+          const a=cx-.023,b=cx+.023
+          quad(ink,point(a,.11),point(b,.11),point(b,.45),point(a,.45))
+        }
+      }else number(id,contrast,.257,(u,v)=>{
         // Match the two nearest facets of the twelve-sided chest ring.
         const y=.292+v,k=clamp((y-.12)/.291),top=clamp((y-.411)/.091)
         const w=.201+.049*k+.033*top,d=.156+.029*k-.004*top
@@ -123,23 +131,34 @@ function uniforms(mobile){
     joint=head
     band(skin,quality,[[-.108,.089,.087],[.069,.083,.08]])
     ball(skin,0,.065,.064,.109,.131,.094)
-    ball(shell,0,.122,-.003,.145,.158,.166,12)
-    ball(ink,0,.083,.126,.117,.064,.047)
-    ball(white,0,-.021,.144,.079,.035,.023)
-    for(const s of [-1,1]){
-      ball(shell,s*.107,.032,.015,.04,.08,.092)
-      rail(white,.009,[[s*.138,.046,.035],[s*.097,-.013,.099],[s*.064,-.022,.145]])
-      rail(navy,.009,[[s*.13,.063,.065],[s*.121,.049,.155],[s*.083,.04,.209],[0,.039,.222]])
-      rail(0xadbbc7,.007,[[s*.13,.015,.069],[s*.108,-.009,.154],[s*.07,-.02,.206],[0,-.02,.217]])
-      rail(navy,.006,[[s*.059,.041,.219],[s*.054,-.024,.211]])
-      number(id,contrast,.087,(u,v)=>[s*(.149-1.7*u*u-1.55*v*v),.139+v,-s*u])
+    if(official){
+      const cap=i===28?white:ink
+      ball(cap,0,.156,.026,.114,.074,.128)
+      ball(cap,0,.138,.144,.093,.012,.077)
+    }else{
+      ball(shell,0,.122,-.003,.145,.158,.166,12)
+      ball(ink,0,.083,.126,.117,.064,.047)
+      ball(white,0,-.021,.144,.079,.035,.023)
+      for(const s of [-1,1]){
+        ball(shell,s*.107,.032,.015,.04,.08,.092)
+        rail(white,.009,[[s*.138,.046,.035],[s*.097,-.013,.099],[s*.064,-.022,.145]])
+        rail(navy,.009,[[s*.13,.063,.065],[s*.121,.049,.155],[s*.083,.04,.209],[0,.039,.222]])
+        rail(0xadbbc7,.007,[[s*.13,.015,.069],[s*.108,-.009,.154],[s*.07,-.02,.206],[0,-.02,.217]])
+        rail(navy,.006,[[s*.059,.041,.219],[s*.054,-.024,.211]])
+        if(home)number(id,contrast,.087,(u,v)=>[s*(.149-1.7*u*u-1.55*v*v),.139+v,-s*u])
+        else{
+          const logo=(u,v)=>[s*(.149-1.43*u*u-1.51*v*v),.139+v,-s*u]
+          quad(orange,logo(-.055,.033),logo(.055,.033),logo(.055,.059),logo(-.055,.059))
+          quad(orange,logo(-.019,-.057),logo(.019,-.057),logo(.019,.042),logo(-.019,.042))
+        }
+      }
+      const path=[]
+      for(let k=0;k<=10;k++){
+        const a=1.55+k*.282
+        path.push([0,.122-.159*cos(a),-.003+.168*sin(a)])
+      }
+      rail(contrast,.016,path)
     }
-    const path=[]
-    for(let k=0;k<=10;k++){
-      const a=1.55+k*.282
-      path.push([0,.122-.159*cos(a),-.003+.168*sin(a)])
-    }
-    rail(contrast,.016,path)
     for(const s of [-1,1]){
       const thigh=bone(hip,.115*s,0,0),shin=bone(thigh,0,-.46,0),foot=bone(shin,0,-.46,0)
       joint=thigh
@@ -147,16 +166,17 @@ function uniforms(mobile){
       for(const k of [-1,1])rail(stripe,.008,[[s*.086,-.45,.018*k],[s*.105,-.31,.018*k],[s*.126,-.131,.018*k],[s*.117,.01,.018*k]])
       ball(pants,0,-.43,.016,.089,.09,.097)
       joint=shin
-      band(skin,quality,[[-.395,.054,.058],[-.204,.077,.087,0,-.018],[-.084,.079,.086],[0,.081,.083]])
-      band(white,quality,[[-.46,.06,.061],[-.325,.064,.069],[-.274,.071,.078,0,-.01]])
+      band(official?ink:skin,quality,[[-.395,.054,.058],[-.204,.077,.087,0,-.018],[-.084,.079,.086],[0,.081,.083]])
+      band(official?ink:white,quality,[[-.46,.06,.061],[-.325,.064,.069],[-.274,.071,.078,0,-.01]])
       joint=foot
       ball(ink,0,-.038,.045,.076,.071,.165)
       band(white,quality,[[-.096,.062,.14,0,.047],[-.083,.076,.166,0,.046]])
       const arm=bone(torso,s*.26,.497,0),fore=bone(arm,0,-.328,0)
       joint=arm
       band(jersey,quality,[[-.124,.096,.106],[.034,.113,.12],[.066,.084,.102]])
-      band(i%4===1?white:skin,quality,[[-.339,.062,.068],[-.23,.078,.086],[-.112,.09,.095]])
+      band(official?skin:i%4===1?white:skin,quality,[[-.339,.062,.068],[-.23,.078,.086],[-.112,.09,.095]])
       band(white,quality,[[-.174,.088,.088],[-.121,.097,.104]])
+      if(!home)band(contrast,quality,[[-.104,.105,.111],[-.064,.11,.117]])
       joint=fore
       ball(skin,0,0,0,.066,.066,.065)
       band(i%3===0?white:skin,quality,[[-.278,.047,.045],[-.167,.054,.058],[-.066,.07,.071],[0,.063,.063]])
@@ -165,9 +185,11 @@ function uniforms(mobile){
       ball(white,-s*.042,-.31,.033,.024,.048,.031,5)
       limbs.push({s,thigh:thigh.node,shin:shin.node,foot:foot.node,arm:arm.node,fore:fore.node})
     }
+    const build=official?.86:i%11<5?1.07:.98
+    hip.node.scale.set(build,official?.962:1,build)
     return {hip:hip.node,body:torso.node,head:head.node,limbs}
   }
-  const people=[64,72,55,71,76,16,8,2,11,5,84,92,61,98,52,41,40,14,23,3,8,35].map((n,i)=>uniform(i,n))
+  const people=[64,72,55,71,76,16,8,2,11,5,84,92,61,98,52,41,40,14,23,3,8,35,0,0,0,0,0,0,0].map((n,i)=>uniform(i,n))
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
@@ -175,172 +197,245 @@ function uniforms(mobile){
   g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
   g.setIndex(index)
   g.computeVertexNormals()
-  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.49,side:T.DoubleSide})
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,side:T.DoubleSide})
   const team=new T.SkinnedMesh(g,m)
   for(const p of people)team.add(p.hip)
   team.bind(new T.Skeleton(bones))
-  team.boundingSphere=new T.Sphere(new T.Vector3(0,1,-3),32)
+  team.boundingSphere=new T.Sphere(new T.Vector3(0,1,-7),62)
   team.receiveShadow=true
+  // Keep the two kits distinct under distant LED banks and night haze.
+  m.emissive.setRGB(.014,.011,.014)
   team.name='Home offense and visiting defense'
   g.addEventListener('dispose',()=>team.skeleton.dispose())
   return {team,people}
 }
 
-const snap=1.28, release=3.76, catchAt=5.12, returnAt=7.16, next=10.06, duration=12.4
-// Time, lateral position, and distance from midfield. Offensive line and
-// front five engage in pairs; behind them the slot runs an out-breaking route.
-const paths=Array.from({length:22},(_,i)=>{
-  const j=i%11, away=i>=11
-  if(j<5){
-    const x=(j-2)*1.51,z=away?.17:1.98
-    const edge=(j-2)*.44
-    const gap=away?-.47:.47
-    return [[snap,x,z],[1.68,x+edge*.26,1.29+gap],[2.8,x+edge,1.23+gap+abs(edge)*1.56],
-      [4.16,x+edge*1.3,1.65+gap+abs(edge)*1.93],[6.27,x+edge*1.58,1.51+gap+abs(edge)*2.1],
-      [7.15,x+edge,1.25+gap*1.86],[9.1,x,z]]
-  }
-  return [
-    [[snap,0,6.48],[1.65,0,6.81],[2.84,.57,9.04],[3.31,.18,9.47],[4.15,-.59,8.7],[6.8,-1.5,7.72],[10.8,0,6.48]],
-    [[snap,-1.6,6.81],[2.45,-4.58,4.69],[3.37,-6,1.45],[5.86,-5.87,-5.34],[7,-5.52,-6],[11,-1.6,6.81]],
-    [[snap,-10.1,2.78],[2.8,-9.44,-5.15],[3.96,-10.3,-11.49],[catchAt,-15.62,-12.28],[6.55,-20.74,-18.12],[7.24,-20.34,-18.21],[11.63,-10.1,2.78]],
-    [[snap,-17.36,1.97],[2.78,-17.56,-6.1],[4.42,-15.84,-15.65],[6.04,-10.13,-20.04],[7.16,-9.94,-20.12],[11.71,-17.36,1.97]],
-    [[snap,16.21,1.98],[2.93,16.32,-6.82],[4.36,12.18,-15.2],[6.38,7.44,-18.61],[7.16,7.4,-18.5],[11.76,16.21,1.98]],
-    [[snap,8.37,2.62],[3.13,7.44,-5.83],[4.2,4.15,-8.94],[6.84,-1.1,-9.1],[11.43,8.37,2.62]],
-    [[snap,-3.97,-3.91],[3.1,-5.12,-4.5],[5.8,-7.63,-9.42],[7,-9.87,-11.8],[11,-3.97,-3.91]],
-    [[snap,3.97,-4.38],[2.58,4.38,-5.84],[4.24,4.28,-7.47],[6.87,-1.51,-7.83],[11,3.97,-4.38]],
-    [[snap,-9.14,-2.2],[3.15,-8.12,-8.34],[4.44,-11.9,-12.51],[6.68,-19.62,-18.11],[7.45,-19.36,-18.52],[11.74,-9.14,-2.2]],
-    [[snap,-16.8,-2.19],[3.51,-17.17,-11.36],[5.23,-11.8,-18.26],[7.33,-8.03,-19.84],[11.5,-16.8,-2.19]],
-    [[snap,16.9,-2.39],[3.6,16.71,-10.91],[5.31,10.1,-17.68],[7.05,9.19,-19.79],[11.64,16.9,-2.39]],
-    [[snap,2.38,-12.17],[3.76,.68,-15.5],[5.95,-6,-16.01],[7.32,-9.71,-15.35],[11.38,2.38,-12.17]]
-  ][i<11?j-5:j+1]
-})
-function coordinate(path,t,k){
-  let j=1
-  while(j<path.length-1&&path[j][0]<t)j++
-  const a=path[j-1],b=path[j],last=path[j-2],after=path[j+1],dt=b[0]-a[0],u=clamp((t-a[0])/dt)
-  const v0=last?dt*(b[k]-last[k])/(b[0]-last[0]):0
-  const v1=after?dt*(after[k]-a[k])/(after[0]-a[0]):0
-  return mix(a[k],b[k],u*u*(3-2*u))+u*(1-u)*((1-u)*v0-u*v1)
-}
 const blendAngle=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a))
-function pose(player,i,t){
-  const path=paths[i],line=i%11<5,quarter=i===5,home=i<11
-  const x=coordinate(path,t,1),z=coordinate(path,t,2)
-  const dx=(coordinate(path,t+.05,1)-coordinate(path,t-.05,1))*10
-  const dz=(coordinate(path,t+.05,2)-coordinate(path,t-.05,2))*10
-  const speed=hypot(dx,dz),run=clamp(speed/5.7)
-  const engaging=line?ease(t,1.16,1.67)*(1-ease(t,6.46,7.46)):0
-  const waiting=1-ease(t,1.2,1.82)+ease(t,11.53,12.28)
-  const winding=quarter?ease(t,2.94,3.53)*(1-ease(t,release,4.25)):0
-  const catchBall=i===7?ease(t,4.62,catchAt)*(1-ease(t,catchAt,5.5)):0
-  const returnPass=i===7?ease(t,6.55,returnAt)*(1-ease(t,returnAt,7.56)):0
-  const throwing=winding+returnPass
-  const load=quarter?ease(t,1.2,1.58)*(1-ease(t,3.05,3.47)):0
-  const tucked=i===7?ease(t,5.1,5.51)*(1-ease(t,6.45,7.04)):0
+const pulse=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d))
+// Bake the turn response independently of rendering frame rate. Unwrap the
+// heading before filtering so a player crossing ±π never spins in place.
+// Both a manual seek and a replay arrive at the same shoulder orientation.
+function gestures(i,t,snap){
+  const signaling=i===24||i===25
+  const armsUp=signaling?pulse(t,touchdown+.03,26.88,28.47,29.01):
+    i<11?pulse(t,26.59+(i%4)*.17,27.58,28.16+i*.09,29.66+i*.08):0
+  const waiting=t<1?1:pulse(t,snap-1.21,snap-.57,snap-.03,snap+.41)+ease(t,40.97,41.88)
+  const give=i===5?pulse(t,1.56,1.85,2.04,2.33):0
+  const engaging=i<22&&i%11<5?pulse(t,snap-.1,snap+.55,snap+2.84,snap+4.17):0
+  const dive=i===20?pulse(t,24.92,25.54,26.36,27.44):0
+  return {signaling,armsUp,waiting,give,engaging,dive}
+}
+const ticks=24
+let turns
+function buildTurns(){
+  return routes.map((path,i)=>{
+    const angles=new Float32Array(cycle*ticks+1)
+    const home=i<11, official=i>=22, line=!official&&i%11<5, quarter=i===5
+    for(let n=0;n<angles.length;n++){
+      const t=n/ticks,{snap,release,target}=plays[playIndex(t)]
+      const a=sample(path,t-.075),b=sample(path,t+.075)
+      const x=a.x,dx=(b.x-a.x)/.15,dz=(b.z-a.z)/.15,speed=hypot(dx,dz)
+      const pass=target!==6
+      const {signaling,armsUp,waiting,give,engaging,dive}=gestures(i,t,snap)
+      let yaw=home?PI:0
+      if(official)yaw=i===28?PI:i<26?x<0?PI*.5:-PI*.5:.36
+      let moving=clamp(speed/1.52)*(1-waiting)
+      if(quarter&&t>=snap&&t<=release+.62){
+        yaw-=pass?.38*pulse(t,snap+.25,release-.43,release,release+.62):.86*give
+        moving=0
+      }else if(line)moving*=1-engaging
+      else if(!home&&!official&&t<snap+1.03)moving*=ease(t,snap+.45,snap+1.03)
+      yaw=blendAngle(yaw,atan2(dx,dz),moving)
+      if(dive)yaw=blendAngle(yaw,PI,dive)
+      if(armsUp&&home)yaw=blendAngle(yaw,i===9?0:PI*.65,armsUp)
+      if(official&&signaling)yaw=blendAngle(yaw,x<0?PI*.5:-PI*.5,armsUp)
+      angles[n]=n===0?yaw:blendAngle(angles[n-1],yaw,1)
+    }
+    const smooth=new Float32Array(angles.length)
+    for(let k=0;k<angles.length;k++){
+      for(let d=-7;d<=7;d++){
+        smooth[k]+=angles[min(angles.length-1,max(0,k+d))]*(8-abs(d))/64
+      }
+    }
+    return smooth
+  })
+}
+function pose(player,i,t,play){
+  const path=routes[i], official=i>=22, line=!official&&i%11<5, quarter=i===5, home=i<11
+  const {snap,release,catch:catchAt,target,end}=play
+  const {x,z}=sample(path,t), past=sample(path,t-.04), future=sample(path,t+.04)
+  const dx=(future.x-past.x)*12.5,dz=(future.z-past.z)*12.5
+  const speed=hypot(dx,dz),run=clamp(speed/6.7)
+  const pass=target!==6
+  const {armsUp,waiting,give,engaging,dive}=gestures(i,t,snap)
+  const winding=quarter&&pass?pulse(t,release-.58,release-.14,release,release+.34):0
+  const targetHands=i===target?pulse(t,catchAt-.51,catchAt-.02,catchAt,catchAt+.35):0
+  const catching=pass?targetHands:0
+  const load=quarter?pulse(t,snap-.03,snap+.28,release-.52,release-.18):0
+  const tucked=i===target?pulse(t,catchAt,catchAt+.25,end+.18,end+.56):0
+  const jump=i===9?.31*pulse(t,24,24.26,24.29,24.58)+.35*pulse(t,28.56,28.83,28.87,29.15):
+    i===10?.23*pulse(t,28.61,28.9,28.94,29.18):0
+  const tackle=i===6||i===17?pulse(t,3.85,4.32,4.84,5.52):
+    i===10||i===21?pulse(t,12.81,13.25,13.73,14.52):0
+  const floor=max(tackle,dive)
   const period=t*13.64+i*2.27
   const pre=line?waiting:0
-  let yaw=home?PI:0
-  if(quarter)yaw+=.51*ease(t,1.5,3.28)
-  else if(!line){
-    const heading=atan2(dx,dz)
-    yaw=blendAngle(yaw,heading,clamp(speed/1.52)*(1-waiting))
-    yaw=blendAngle(yaw,.79,returnPass)
-  }
-  const crouch=pre*(i===2?.34:.239)+engaging*.128+(line?0:waiting*.072)
-  const hipHeight=.956-crouch-.053*run+.039*run*cos(2*period)+.008*sin(t*3.2+i)
+  const f=t*ticks, k=Math.floor(f), turn=turns[i]
+  const yaw=mix(turn[k],turn[k+1],f-k)
+  const crouch=pre*(i===2?.34:.239)+engaging*.128+(line||official?0:waiting*.072)+(official?.031:0)
+  const hipHeight=mix(.956-crouch-.053*run+.039*run*cos(2*period)+.008*sin(t*3.2+i)+jump,.258,floor)
   const {hip,body,head,limbs}=player
-  hip.position.set(x,hipHeight,z)
-  hip.rotation.y=yaw
-  const lean=.115+pre*(i===2?1.096:.864)+engaging*.384+run*.226+.067*waiting
-  body.rotation.set(lean,.136*run*sin(period)+.26*throwing,.06*run*cos(period),'YXZ')
-  head.rotation.set(-lean*.72,.18*sin(t*2.24+i)-catchBall*.86,.035*sin(i+t))
+  hip.position.set(x,hipHeight+.66*floor*(1-floor),z)
+  hip.rotation.set(floor*1.43,yaw,tackle*(home?.4:-.4),'YXZ')
+  const lean=(.115+pre*(i===2?1.096:.864)+engaging*.384+run*.226+.067*waiting)*(1-floor)*(1-armsUp)
+  body.rotation.set(lean,.136*run*sin(period)+.26*winding+.49*catching,.06*run*cos(period),'YXZ')
+  head.rotation.set(-lean*.72-.26*catching,.18*sin(t*2.24+i)+catching*.96,.035*sin(i+t))
   for(const {s,thigh,shin,foot,arm,fore} of limbs){
-    // Solve a two-segment leg from a looping foot path. The swing foot clears
-    // the turf and the knee folds toward the direction of travel.
+    // A two-segment solve keeps planted feet on the grass, lifting the
+    // forward foot under the athlete during the swing phase.
     const stride=period+(s<0?PI:0),lift=max(0,cos(stride))
     const forward=s*.155*(1-run)+.454*run*sin(stride)
-    const down=hipHeight-.104-run*lift*lift*.354
+    const down=hipHeight-.104-run*lift*lift*.354-jump
     const bend=acos(clamp(hypot(down,forward)/.92))
-    thigh.rotation.set(-atan2(forward,down)-bend,0,s*(.046+pre*.105+engaging*.115))
-    shin.rotation.x=bend*2
+    thigh.rotation.set(mix(-atan2(forward,down)-bend,-.035+s*.055,floor),0,s*(.046+pre*.105+engaging*.115))
+    shin.rotation.x=mix(bend*2,.27+s*.15,floor)
     foot.rotation.x=-thigh.rotation.x-shin.rotation.x+.47*run*lift
     const relax=.12+.73*run*sin(stride)+.063*sin(t*4+i)
-    let armPitch=relax-.44*engaging-1.24*pre-.52*waiting*(line?0:1)
+    let armPitch=relax-.44*engaging-1.24*pre-.52*waiting*(line||official?0:1)
     let flex=-.46-.91*run-.88*engaging
     if(i===2){armPitch-=.038*pre;flex+=.42*pre}
-    if(quarter)armPitch=mix(armPitch,-.45,load)
+    if(quarter){
+      armPitch=mix(armPitch,-.45,load)
+      flex=mix(flex,-1.8,load)
+      armPitch=mix(armPitch,-.77,give)
+      flex=mix(flex,-.98,give)
+    }
     if(s<0){
-      armPitch=mix(armPitch,-2.89,throwing)
-      flex=mix(flex,-.88,throwing)
+      armPitch=mix(armPitch,-2.89+winding*ease(t,release-.14,release)*.76,winding)
+      flex=mix(flex,-.88,winding)
       armPitch=mix(armPitch,.36,tucked)
       flex=mix(flex,-1.94,tucked)
     }
-    armPitch=mix(armPitch,-1.37,catchBall)
-    flex=mix(flex,-.53,catchBall)
-    if(quarter)flex=mix(flex,-1.8,load)
-    arm.rotation.set(armPitch,-s*(engaging*.31+catchBall*.39),s*(.14+.19*throwing+.14*pre-(i===2?.62*pre:0)))
+    armPitch=mix(armPitch,-1.94,catching)
+    flex=mix(flex,-.68,catching)
+    armPitch=mix(armPitch,-2.73,dive)
+    flex=mix(flex,-.44,dive)
+    armPitch=mix(armPitch,-PI,armsUp)
+    flex=mix(flex,official?0:-.32,armsUp)
+    const spread=official?.05:.34+.23*sin(t*9+i)
+    arm.rotation.set(armPitch,-s*(engaging*.31+catching*.39),s*mix(.14+.19*winding+.14*pre-(i===2?.62*pre:0),spread,armsUp))
     fore.rotation.x=flex
   }
 }
 
 function football(){
   const ball=new T.Group()
-  const leather=new T.Mesh(new T.SphereGeometry(1,14,10),new T.MeshStandardMaterial({color:0x71341e,roughness:.69}))
-  leather.scale.set(.089,.089,.144)
-  ball.add(leather)
-  const lace=new T.Mesh(new T.BoxGeometry(.012,.013,.116),new T.MeshStandardMaterial({color:white}))
+  ball.name='Game ball'
+  const leather=new T.Mesh(new T.SphereGeometry(1,16,12),new T.MeshStandardMaterial({color:0x77311a,roughness:.51}))
+  leather.scale.set(.091,.091,.145)
+  const paint=new T.MeshStandardMaterial({color:white,roughness:.43})
+  const lace=new T.Mesh(new T.BoxGeometry(.012,.013,.116),paint)
   lace.position.y=.084
-  ball.add(lace)
+  ball.add(leather,lace)
+  for(const s of [-1,1]){
+    const stripe=new T.Mesh(new T.TorusGeometry(.071,.008,6,16,PI),paint)
+    stripe.position.z=s*.091
+    ball.add(stripe)
+  }
   return ball
 }
+
+// Four banks of night-game floodlights give a soft cross of overlapping
+// body shadows, sharply pinched where each athlete meets the turf.
 function shadows(){
-  const g=new T.PlaneGeometry(1.16,.82).rotateX(-PI*.5)
+  const g=new T.PlaneGeometry(5.6,4.62).rotateX(-PI*.5)
   const m=new T.ShaderMaterial({
-    vertexShader:`varying vec2 v; void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v; void main(){gl_FragColor=vec4(.015,.014,.008,.68*(1.-smoothstep(.01,.5,length(v))));}`,
+    vertexShader:`varying vec2 v; void main(){v=(uv-.5)*vec2(5.6,4.62);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 v;
+      void main(){
+        vec2 q=abs(v);
+        vec2 d=vec2(dot(q,vec2(.797,.604)),dot(q,vec2(-.604,.797)));
+        float contact=.57*(1.-smoothstep(.08,.68,length(v*vec2(.87,1.19))));
+        float projected=.235*(1.-smoothstep(.15,1.,length((d-vec2(.93,0.))/vec2(1.34,.387))));
+        gl_FragColor=vec4(.014,.023,.037,contact+projected);
+      }`,
     transparent:true,depthWrite:false
   })
-  const mesh=new T.InstancedMesh(g,m,22)
-  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,0,-3),32)
+  const mesh=new T.InstancedMesh(g,m,routes.length)
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,0,-7),62)
   return mesh
 }
 
 export function players(mobile=false){
+  turns??=buildTurns()
   const root=new T.Group(),{team,people}=uniforms(mobile)
   const shadow=shadows(),ball=football(),matrix=new T.Matrix4()
-  root.name='Third down at midfield'
+  root.name='Alabama vs Tennessee • fourth quarter'
   root.add(team,shadow,ball)
-  const spot=new T.Vector3(0,.095,1.515)
-  function hand(i,t){
-    const p=people[i]
-    pose(p,i,t)
-    const point=new T.Vector3(0,-.353,.055)
-    const joint=p.limbs[0].fore
-    joint.updateWorldMatrix(true,false)
-    return point.applyMatrix4(joint.matrixWorld)
+
+  // Socket coordinates are local to Saban Field. Its parent is transformed
+  // into the suite's reference frame and must never be applied twice.
+  const socket=new T.Vector3()
+  function hand(i,out,grip=false){
+    let joint=people[i].limbs[0].fore
+    out.set(grip?.066:0,grip?-.197:-.343,.045)
+    while(joint!==team){
+      joint.updateMatrix()
+      out.applyMatrix4(joint.matrix)
+      joint=joint.parent
+    }
+    return out
   }
-  const pocket=hand(5,1.58),launched=hand(5,release),caught=hand(7,catchAt),returned=hand(7,returnAt)
-  function arc(t,a,b,from,to,h){
+  function key(i,t,play,grip){
+    pose(people[i],i,t,play)
+    return hand(i,new T.Vector3(),grip)
+  }
+  const marks=plays.map(p=>({
+    spot:new T.Vector3(p.x,.093,p.z),
+    pocket:key(5,p.snap+.32,p),
+    launch:key(5,p.release,p),
+    catch:key(p.target,p.catch,p),
+    rest:key(p.target,p.end+.2,p,true)
+  }))
+  const judge=key(26,29.08,plays[2],true)
+  const returnThrow=key(26,39.4,plays[2],true)
+  const runner=key(9,27.91,plays[2])
+  function arc(t,a,b,from,to){
     const u=clamp((t-a)/(b-a))
     ball.position.lerpVectors(from,to,u)
-    ball.position.y+=4*h*u*(1-u)
-    ball.rotation.set(-atan2(to.y-from.y+4*h*(1-2*u),hypot(to.x-from.x,to.z-from.z)),atan2(to.x-from.x,to.z-from.z),t*26,'YXZ')
+    ball.position.y+=airHeight(t,a,b)
+    const elevation=atan2(to.y-from.y+4.905*(b-a)**2*(1-2*u),hypot(to.x-from.x,to.z-from.z))
+    ball.rotation.set(-elevation,atan2(to.x-from.x,to.z-from.z),t*31,'YXZ')
   }
   root.userData.update=(seconds,reduced)=>{
-    const t=reduced?4.47:seconds%duration
-    people.forEach((p,i)=>{
-      pose(p,i,t)
-      const {x,z}=p.hip.position
+    const t=reduced?12:driveTime(seconds), n=playIndex(t),p=plays[n]
+    people.forEach((player,i)=>{
+      pose(player,i,t,p)
+      const {x,z}=player.hip.position
       shadow.setMatrixAt(i,matrix.makeTranslation(x,.026,z))
     })
     shadow.instanceMatrix.needsUpdate=true
-    if(t<snap||t>=next){
-      ball.position.copy(spot);ball.rotation.set(0,0,0)
-    }else if(t<1.58)arc(t,snap,1.58,spot,pocket,.19)
-    else if(t<release){ball.position.copy(hand(5,t));ball.rotation.set(.42,0,.53)}
-    else if(t<catchAt)arc(t,release,catchAt,launched,caught,3.58)
-    else if(t<returnAt){ball.position.copy(hand(7,t));ball.rotation.set(.51,.9,.27)}
-    else arc(t,returnAt,next,returned,spot,5.43)
+    const m=marks[n],next=marks[(n+1)%3].spot
+    ball.rotation.set(0,0,0)
+    if(t<p.snap)ball.position.copy(m.spot)
+    else if(t>=p.spot)ball.position.copy(next)
+    else if(t<p.snap+.32)arc(t,p.snap,p.snap+.32,m.spot,m.pocket)
+    else if(t<p.release){
+      hand(5,ball.position)
+      if(n===0)ball.position.lerp(m.catch,ease(t,p.release-.18,p.release))
+      ball.rotation.set(.42,0,.53)
+    }else if(t<p.catch)arc(t,p.release,p.catch,m.launch,m.catch)
+    else if(t<=p.end+.2||n===2&&t<=27.91){
+      hand(p.target,ball.position)
+      const grip=ease(t,p.catch,p.catch+.24)*(n===2?1-ease(t,27.42,27.91):1)
+      ball.position.lerp(hand(p.target,socket,true),grip)
+      ball.rotation.set(.51,people[p.target].hip.rotation.y,.27)
+    }else if(n!==2){
+      // The runner sets the ball at the exact dead-ball spot.
+      ball.position.lerpVectors(m.rest,next,ease(t,p.end+.2,p.end+.58))
+    }else if(t<29.08)arc(t,27.91,29.08,runner,judge)
+    else if(t<39.4)hand(26,ball.position,true)
+    else arc(t,39.4,p.spot,returnThrow,next)
   }
   root.userData.update(0,false)
   return root
