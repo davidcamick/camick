@@ -28,13 +28,9 @@ try {
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
-      const thumb=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:73})
+      await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
       console.log(name,label,layout)
-      if(process.env.CI && (['home','football','story'].includes(label)||(!mobile&&label==='look'))){
-        console.log('::group::Proof '+name+' '+label)
-        for(const line of thumb.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
-        console.log('::endgroup::')
-      }
+
     }
     await p.locator('.journey.ready').waitFor()
     const canvas=p.locator('canvas[data-gi=ready]')
@@ -63,8 +59,21 @@ try {
       await button('Explore').click()
       await p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'))
       const before=(await pose())[2]
-      await p.mouse.move(835,300)
-      await p.waitForFunction(startYaw=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-startYaw)>.01,before)
+      await p.evaluate(()=>{
+        window.lockedDelta=0
+        document.addEventListener('mousemove',e=>{if(document.pointerLockElement)window.lockedDelta+=e.movementX})
+      })
+      await p.mouse.move(835,300,{steps:4})
+      const delta=await p.evaluate(()=>window.lockedDelta)
+      console.log('Playwright horizontal delta under pointer lock', delta)
+      // Some headless backends deliver absolute cursor coordinates with zero
+      // movement under lock. Exercise the same relative input path explicitly.
+      if(Math.abs(delta)<8){
+        console.log('Testing an explicit relative mouse event while locked')
+        await canvas.dispatchEvent('mousemove',{movementX:96,movementY:26,bubbles:true})
+      }
+      const expected=before-(delta+(Math.abs(delta)<8?96:0))*.00215
+      await p.waitForFunction(target=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-target)<.004,expected,{timeout:12000})
       await p.evaluate(()=>document.exitPointerLock())
       await button('Explore').waitFor()
     }
@@ -108,7 +117,7 @@ try {
     assert.equal(await p.locator('dialog .card').count(),3)
     await button('Close').click()
     if(!mobile)await snap('story')
-    await p.goto(origin+'/#resume')
+    await p.goto(origin+'/resume/')
     await p.locator('dialog a[href$=".pdf"]').waitFor()
     if (mobile && await access('dist/Camick-2027.html').then(()=>true,()=>false)) {
       await p.goto(origin+'/Camick-2027.html')
