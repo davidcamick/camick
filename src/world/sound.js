@@ -397,7 +397,7 @@ export function createSound() {
     const depth=Math.max(westDoor.x-x,northDoor.z-z)
     const outside=zone?0:Math.max(ease(0,1,depth),
       ease(-.75,.95,depth)*Math.max(opening(westDoor,x,z),opening(northDoor,x,z)))
-    const insideDen=zone?0:ease(-.7,1.25,z-denDoor.z)*Math.max(ease(0,.5,z-denDoor.z),opening(denDoor,x,z))
+    const insideDen=zone||x<0?0:ease(-.7,1.25,z-denDoor.z)*Math.max(ease(0,.5,z-denDoor.z),opening(denDoor,x,z))
     if(zone!==currentZone&&zone!==2)booth?.suspend()
     if(zone!==currentZone||outside!==deck||insideDen!==den){
       deck=outside
@@ -448,6 +448,21 @@ export function createSound() {
     active.filter.frequency.setTargetAtTime(Math.min(cut,ctx.sampleRate*.45),now,.13)
     active.pan.pan.setTargetAtTime(.26*Math.sin(yaw),now,.085)
     active.gain.gain.setTargetAtTime(level,now,.11)
+  }
+
+  function arrivalChime(){
+    if (paused || closed || muted) return
+    const now=ctx.currentTime
+    for(const [hz,delay] of [[880,0],[659.25,.18]]){
+      const tone=ctx.createOscillator(),gain=ctx.createGain()
+      tone.frequency.value=hz
+      gain.gain.value=0
+      gain.gain.setValueAtTime(0,now+delay)
+      gain.gain.linearRampToValueAtTime(.05,now+delay+.008)
+      gain.gain.exponentialRampToValueAtTime(.0001,now+delay+1.2)
+      tone.connect(gain).connect(master)
+      tone.start(now+delay);tone.stop(now+delay+1.25)
+    }
   }
 
   function step(speed) {
@@ -526,5 +541,5 @@ export function createSound() {
   }
   setChapter(0)
   setPaused(false)
-  return { setChapter, step, update, setPaused, setMuted, dispose, enableDJ, get dj(){return booth} }
+  return { setChapter, step, arrivalChime, update, setPaused, setMuted, dispose, enableDJ, get dj(){return booth} }
 }

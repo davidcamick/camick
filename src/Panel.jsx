@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, MessageCircle, MountainSnow, Disc3 } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, MessageCircle, MountainSnow, Disc3, ChevronsUpDown } from 'lucide-react'
 import { asset } from './data/asset'
 import { chapters, films, reel, projects, padded, email, instagram, resume } from './data/catalog.mjs'
 import { keepsakes } from './venues/bedroomPath.mjs'
+import { backstage } from './world/route.mjs'
 import { CONTACT } from './data/site'
 import ArtistCredits from './ArtistCredits'
 
@@ -51,12 +52,17 @@ function Menu({j}) {
         </div>)}
       {j.graphics==='ready'&&!j.scrollOnly&&<div className="house-links">
         <button onClick={()=>j.visit('balcony')}><MountainSnow size={17}/>Mountain balcony</button>
+        <button onClick={()=>j.visit('elevator')}><ChevronsUpDown size={17}/>Elevator</button>
         <button onClick={()=>j.visit('fireside')}><Disc3 size={17}/>Listening room</button>
       </div>}
       {j.index===2&&j.graphics==='ready'&&<div className="house-links">
         <button onClick={()=>{j.state.launchDecks=true;j.close()}}><Disc3 size={17}/>DJ booth</button>
         <FlashControl j={j}/>
       </div>}
+      {j.index===2&&j.graphics==='ready'&&<details className="backstage-list">
+        <summary>Artist green rooms</summary>
+        {backstage.map(room=><button key={room.id} onClick={()=>j.visit(room.id)}>{room.name}<ArrowUpRight size={15}/></button>)}
+      </details>}
       <div className="quick">
         <button onClick={()=>j.open('reel')}>Cover reel + résumé <Play size={14} fill="currentColor"/></button>
         <button onClick={()=>j.open('contact')}>Contact <ArrowUpRight size={18}/></button>

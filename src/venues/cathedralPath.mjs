@@ -1,6 +1,7 @@
-// Metres from the church's centreline. The lift opens at z=22.6.
+// Metres from the church's centreline. The lift has a 3.2 m through-car.
 // The archive sits on the right, beyond the last row of pews.
 const {abs,cos,sin,hypot}=Math
+export const choirLift={front:22.67,back:25.87}
 export const piers=[-4.9,.6,6.1,11.6,17.1,22.6]
 export const archive=[4.18,6.57,8.96].map(z=>({x:3.25,z,y:1.55,yaw:-1.35,w:1.94}))
 
@@ -21,7 +22,7 @@ const track=[
 const cuts=[['Choir lift',.83],['Nave',3.6],['Covecrest films',9.9],['Rose window',13.4]]
 function inside(x,z){
   const a=abs(x)
-  if(z>22.16)return z<=24.64&&a<=1.04
+  if(z>choirLift.front-.51)return z<=choirLift.back-.30&&a<=1.09
   if(a>8.38||z<2.62)return false
   if(a>1.23&&a<4.05&&z>10.02&&z<20.96)return false
   if(piers.some(pz=>hypot(a-4.6,z-pz)<.94))return false
@@ -32,10 +33,13 @@ function inside(x,z){
     return abs(u)<1.32&&abs(v)<.49
   })
 }
-const crossing=(x,z)=>abs(x)<=1.04&&z>24.44
+const crossing=(x,z)=>abs(x)<1.05&&z>choirLift.back-.55
 function nearby({x,z,yaw,pitch=0,eye=1.56}){
   const dx=-sin(yaw)*cos(pitch),dz=-cos(yaw)*cos(pitch)
-  if(z>22.94&&dz>.52&&abs(x+(24.92-z)*dx/dz)<1.36)return 10
+  if(dz>.52){
+    const t=(choirLift.back-.07-z)/dz
+    if(t>=0&&t<=2.4&&abs(x+t*dx)<1.29&&abs(eye+t*sin(pitch)-1.35)<1.335)return 10
+  }
   for(const panel of archive){
     const a=sin(panel.yaw),b=cos(panel.yaw),angle=-(dx*a+dz*b)
     if(angle<.36)continue
@@ -46,7 +50,7 @@ function nearby({x,z,yaw,pitch=0,eye=1.56}){
   return -1
 }
 function label(x,z){
-  if(z>22.16)return 'Choir lift'
+  if(z>choirLift.front-.51)return 'Choir lift'
   if(x>1&&x<4.1&&z<10)return 'Covecrest films'
   if(x< -1.3&&x> -4.4&&z<6.2)return 'Votive candles'
   return abs(x)>4.6?'Side aisle':z<10?'Rose window':'Nave'

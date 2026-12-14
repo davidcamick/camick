@@ -52,3 +52,16 @@ test('each project monitor, bedroom object and mission film resolves independent
     assert.ok(seen,'unreachable interaction '+n)
   }
 })
+
+import { address,backstage } from '../src/world/route.mjs'
+import { clubInside,clubLabel } from '../src/dimes/backPath.mjs'
+
+test('backstage shortcuts land inside the five correct rooms without changing the film URLs',()=>{
+  assert.equal(backstage.length,5)
+  for(const {name,id,pose:{x,z}} of backstage){
+    assert.deepEqual(address('#'+id),[2,'',id])
+    assert.ok(clubInside(x,z))
+    assert.ok(clubLabel(x,z).startsWith(name))
+  }
+  assert.deepEqual(address('#fetty-wap'),[2,'fetty-wap'])
+})

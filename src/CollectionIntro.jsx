@@ -32,7 +32,10 @@ function Thumbnails({j}){
       setEnd(r.scrollWidth-r.scrollLeft-r.clientWidth<8)
     }}>
       {list.map(f=><button key={f.id} title={f.title} aria-label={'Watch '+f.title} onClick={()=>j.open(f.id)}>
-        <span><img src={asset(f.poster)} alt="" onError={e=>{e.currentTarget.hidden=true}}/>
+        <span>{f.id.startsWith('covecrest-')&&<em className="camp-plate" aria-hidden="true"
+          style={{backgroundImage:'linear-gradient(#142c4a44,#32231e66),url('+asset('/assets/about/overlook.webp')+')'}}>
+          {f.id.slice(10).padStart(2,'0')}
+        </em>}<img src={asset(f.poster)} alt="" onError={e=>{e.currentTarget.hidden=true}}/>
           <Play size={14} strokeWidth={1.5} fill="currentColor"/>{f.duration&&<small>{f.duration}</small>}
         </span>
         <b>{shortTitle[f.id]||f.title}</b>

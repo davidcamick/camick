@@ -1,4 +1,10 @@
+import { greenRooms } from '../dimes/backPath.mjs'
 import { chapters, films, indexOfFilm } from '../data/catalog.mjs'
+
+export const backstage=greenRooms.map(({name,x})=>({
+  id:'backstage/'+name.toLowerCase().replaceAll(' ','-'),name,
+  pose:{x,z:-18.92,yaw:0,pitch:-.063,eye:2.81}
+}))
 
 export const max = chapters.length - 1
 export const clamp = (value, lo = 0, hi = max) => Math.max(lo, Math.min(hi, value))
@@ -9,7 +15,11 @@ const legacy = {
 }
 export function address(raw) {
   const [slug, page] = raw.replace(/^[/#]+/, '').split('/')
-  if(slug==='balcony'||slug==='fireside')return [0,'',slug]
+  if(slug==='backstage'){
+    const room=backstage.find(room=>room.id==='backstage/'+page)
+    if(room)return [2,'',room.id]
+  }
+  if(slug==='elevator'||slug==='balcony'||slug==='fireside')return [0,'',slug]
   if (Object.hasOwn(legacy, slug)) return legacy[slug]
   const film = films.find(f => f.id === slug)
   if (film) return [indexOfFilm(film), film.id]

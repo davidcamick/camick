@@ -6,6 +6,8 @@ import { createLab } from '../venues/lab.js'
 import { createBedroom } from '../venues/bedroom.js'
 import { createCathedral } from '../venues/cathedral.js'
 import { primeMedia } from '../world/primeMedia.js'
+import { createLiftCar } from './liftCar.js'
+import { floors,atDoors } from './elevator.mjs'
 import { scope } from './house.mjs'
 import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
@@ -25,6 +27,16 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
   const camera=new T.PerspectiveCamera(60,1,.042,480)
   const scene=new T.Scene(), outside=horizon(mobile), studio=room(invalidate)
+  function withCar(space,i){
+    if(!floors[i])return space
+    const {x,z,angle}=floors[i]
+    space.car=createLiftCar(i)
+    space.car.position.set(x,0,z)
+    space.car.rotation.y=angle
+    space.scene.add(space.car)
+    return space
+  }
+  const ground=withCar({scene},0)
   const previews=previewDeck(mobile)
   previews.watch(studio.inside)
   let profile
@@ -92,7 +104,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
       progress(32+staged.size*9,['','Building the stands','Tuning the stage','Hanging the films','Powering the lab','Setting up the room','Lighting the nave'][i])
       await nextFrame()
       if(dead)return
-      const space=build[i](mobile,invalidate)
+      const space=withCar(build[i](mobile,invalidate),i)
       staged.set(i,space)
       // Passes outside the scene (the club console, reflections and bloom)
       // share the same context but are resized only for the active venue.
@@ -149,7 +161,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
       leaveVenue()
       zone=s.zone
       if(zone){
-        venue=staged.get(zone)||build[zone](mobile,invalidate)
+        venue=staged.get(zone)||withCar(build[zone](mobile,invalidate),zone)
         staged.delete(zone)
         if(zone===2)renderer.shadowMap.needsUpdate=true
       }
@@ -174,6 +186,8 @@ export function createWorld(canvas,onReady,failed,invalidate){
     }
     if(width!==canvas.clientWidth||height!==canvas.clientHeight)resize()
     const {x,z,pitch,yaw}=s.pose
+    const car=(venue||ground).car
+    if(car)car.userData.update(s.liftFrame||atDoors(zone,s.pose))
     const motion=s.reduced?0:1
     clock+=dt*motion
     phase+=dt*(3.2+s.speed*1.56)
@@ -190,7 +204,13 @@ export function createWorld(canvas,onReady,failed,invalidate){
     camera.position.set(x+sway*Math.cos(yaw),(s.pose.eye??(zone===2?2.81:1.56))+breath+foot,z-sway*Math.sin(yaw))
     camera.rotation.set(pitch+breath*.29+bounce,yaw+.004*weight*Math.cos(phase)+.0025*Math.sin(.95*clock),
       (s.pose.roll||0)+bank+.009*weight*Math.sin(phase+.55)+.0014*Math.sin(clock*1.25),'YXZ')
-    const wide=Math.max(zone?67:0,tourFov(camera.aspect))+(s.walking?5:0)+Math.max(0,weight-1)*7
+    if(s.liftFrame)camera.position.y+=(s.liftFrame.heave||0)*motion
+    if(zone===2&&!s.walking&&camera.aspect<.84){
+      // Keep the DJ above the collection card on portrait displays.
+      const centred=1-T.MathUtils.smoothstep(Math.abs(x),.05,1.9)
+      camera.rotation.x-=.315*centred*T.MathUtils.smoothstep(-z,13.85,14.64)
+    }
+    const wide=Math.max(zone||s.liftFrame?67:0,tourFov(camera.aspect))+(s.walking?5:0)+Math.max(0,weight-1)*7
     // Push up to the glass and track an actual position on the field.
     // Damp the move with the lens. A narrow phone needs a wider vertical
     // angle to hold a route and its coverage in the same frame.

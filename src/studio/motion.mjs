@@ -1,3 +1,4 @@
+import { lobby } from './elevator.mjs'
 import { houseWalls, scope } from './house.mjs'
 // XZ coordinates in metres. Positive Y rotation turns from -Z toward -X.
 const { PI, min, max, hypot, sqrt } = Math
@@ -125,6 +126,7 @@ const lanes = [
   // of the hearth lounge's furniture. Also used on exit from a free walk.
   [-6.76,2.75],[-8.91,2.75],[-10.15,5.5],[-10.16,10.11],
   [-9.21,-5.13],[-9.21,-7.49],[-9.55,-12.41],[-5.21,-12.42],[-5.21,-9.55],
+  [lobby.x,7.31],[lobby.x,10],[lobby.x,12.2],
   [5.52,9.66],[5.52,12.14],[5.52,16.6],
   [1.27,11.85],[1.27,15.97],[3.19,16.56],[3.66,12.27],
   // Align with the narrow diagonal between the hearth and speaker.

@@ -1,3 +1,4 @@
+import { checkLift } from './lift-browser.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { mkdir, access } from 'node:fs/promises'
@@ -24,14 +25,14 @@ try {
     await p.goto(origin)
     const button=text=>p.getByRole('button',{name:text,exact:true})
     const snap=async label=>{
-      await p.locator('canvas[data-tour=still]').waitFor();await p.waitForTimeout(750)
+      await p.locator('canvas[data-tour=still]').waitFor();await p.waitForTimeout(275)
       const layout=await p.evaluate(()=>[...document.querySelectorAll('main > .heading, main > .actions > button, main > .actions > a, main > header button,dialog[open] h2')].filter(el=>el.offsetWidth>0).map(el=>{
         const b=el.getBoundingClientRect()
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
-      if(['home','live','lab','story','faith','hall','production','museum','football','fetty-room','contact','lab-scene','lion','altar','backstage','hallway'].includes(label) || process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
+      if(['elevator','cabin','home','live','lab','story','faith','hall','production','museum','football','fetty-room','contact','lab-scene','lion','altar','backstage','hallway'].includes(label) || process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -48,7 +49,7 @@ try {
     async function fly(label,trigger){
       // Same aspect ratio at lower resolution for software GPU travel.
       // Restore the full viewport for every interaction and layout check.
-      await p.setViewportSize(mobile?{width:195,height:422}:{width:444,height:278})
+      await p.setViewportSize(mobile?{width:195,height:422}:{width:360,height:226})
       // Chrome can finish emulateMedia before it dispatches the change
       // event. On touch devices there is no mouse move to yield a frame
       // before the key press, so the old preference could skip the flight.
@@ -317,8 +318,14 @@ try {
     await p.locator('dialog .showcase[data-film="bama-cinematic"] .showcase-play').click()
     await p.locator('iframe[src*="1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe"]').waitFor()
     await button('Close').click()
-    if(mobile)await p.keyboard.press('ArrowDown')
-    else {
+    if(mobile){
+      const rect=await p.locator('.collection-intro h2').boundingBox()
+      const touch=await p.context().newCDPSession(p)
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:120,y:rect.y+9}]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:120,y:rect.y-120}]})
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      await touch.detach()
+    }else {
       const locations=await fly('wing',()=>p.keyboard.press('ArrowDown'))
       for(const label of ['Backstage','Production','Stage wing','DJ booth','Main stage'])assert.ok(locations.includes(label),label)
     }
@@ -343,6 +350,12 @@ try {
       console.log('DJ audio clock advanced and the next track became active')
     }
     await button('Close DJ booth').click()
+    await button('Menu').click()
+    await p.locator('.backstage-list summary').click()
+    await button('The Chainsmokers').click()
+    await p.locator('canvas[data-location*="Chainsmokers"]').waitFor()
+    await snap('backstage')
+    if(mobile)assert.equal(await button('Walk').count(),0)
     if(!mobile){
       await button('Go to Production').click()
       await snap('production')
@@ -504,6 +517,7 @@ try {
     await p.locator('canvas[data-zone="0"]').waitFor()
     console.log('Passed chapter loop from cathedral to studio')
     if(!mobile){
+      await checkLift(p,origin,snap)
       // Isolate pointer capture from the compositor screenshot pass.
       await p.keyboard.press('Home')
       await p.waitForFunction(()=>document.querySelector('canvas').dataset.pose.startsWith('0.750,4.000,'))

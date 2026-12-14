@@ -1,3 +1,4 @@
+import { serves, inCar, onFloor, rideFrame, lobby } from '../studio/elevator.mjs'
 import { houseArea, seesTelescope } from '../studio/house.mjs'
 import { makePose, plan, move } from '../studio/motion.mjs'
 
@@ -11,6 +12,7 @@ import { cathedral } from './cathedralPath.mjs'
 const suites = [lab, bedroom, cathedral]
 export function studioExit(i) {
   if(i<=3)return {x:6.67,z:gateZ(i),yaw:PI/2,pitch:0}
+  if(serves(i))return {x:lobby.x,z:8.45,yaw:0,pitch:0}
   const stand=makePose(i)
   return {...stand, yaw:stand.yaw-PI, pitch:0}
 }
@@ -107,7 +109,56 @@ function approach(start,dest,portrait,doorway){
   return {seconds,sample}
 }
 
+// A continuous arc into the same through-car used by first-person visitors.
+// Only the incoming push from a different chapter needs a lens transition.
+// The reversible shaft transfer itself happens entirely behind closed doors.
+function liftFlight(start,zone,dest,portrait,fade,full=false) {
+  const line=full?tracks[dest]:arrivals[dest]
+  const departTime=zone?.38:0, exit=zone&&depart(start,zone)
+  const boarding=zone?{x:lobby.x,z:5.66,yaw:PI,pitch:.097}:start
+  const landing=sampleTrack(line,0)
+  const seat=onFloor(0,inCar(dest,landing))
+  const path=plan(boarding,dest,portrait,null,seat)
+  const approach=zone?(full?2.15:1.04):Math.min(2.67,Math.max(1.4,path.duration))
+  const travel=full?2.86:1.48, boarded=departTime+approach
+  const reveal=boarded+travel,entryTime=full?line.at(-1)[0]:2.91
+  const duration=reveal+entryTime
+  return {browsing:!full,duration,seam:departTime||null,boarded,reveal,
+    sample(time,s){
+      const t=clamp(time,0,duration)
+      s.progress=t/duration
+      s.shotTime=null
+      s.cut=fade*(1-smooth(min(1,t/.2)))
+      s.liftFrame=null
+      if(t<departTime){
+        s.zone=zone;s.pose=exit(t/departTime)
+      }else if(t<boarded){
+        s.zone=0
+        const u=(t-departTime)/approach,p={}
+        path(u,p)
+        // Look down the car sooner than the push-in finishes.
+        const aim=Math.atan2(sin(PI-boarding.yaw),cos(PI-boarding.yaw))
+        p.yaw=boarding.yaw+aim*smooth(min(1,u*1.22))
+        p.eye=(boarding.eye??1.56)*(1-smooth(u))+landing.eye*smooth(u)
+        s.pose=p
+      }else if(t<reveal){
+        const u=(t-boarded)/travel
+        s.liftFrame=rideFrame(0,dest,u)
+        s.zone=u<.5?0:dest
+        s.pose={...(s.zone?landing:seat)}
+        s.pose.pitch+=.088*sin(PI*u)**2
+      }else{
+        const u=clamp((t-reveal)/entryTime,0,1)
+        s.zone=dest
+        s.pose=sampleTrack(line,u*line.at(-1)[0])
+        s.shotTime=tracks[dest].at(-1)[0]-(duration-t)
+      }
+    }
+  }
+}
+
 export function browse(start,zone,dest,portrait,fade=0){
+  if(serves(dest))return liftFlight(start,zone,dest,portrait,fade)
   const track=dest===3&&portrait?portraitAisle:arrivals[dest]
   const outgoingZone=zone!==0
   const entering=!!track&&!outgoingZone
@@ -168,6 +219,7 @@ export function reverseFlight(trip,elapsed){
 // Approach a real doorway first. The short black interval is the only place
 // where the coordinate system changes between the studio and each venue.
 export function guide(start,zone,dest,portrait,replay=false){
+  if(serves(dest))return liftFlight(start,zone,dest,portrait,0,true)
   const visiting=isVenue(dest)
   const approach=!zone&&!replay?plan(start,dest,portrait):null
   const pre=approach?.duration||0

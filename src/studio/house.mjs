@@ -1,3 +1,4 @@
+import { lobby } from './elevator.mjs'
 // Architectural openings shared by the glass, pocket doors and walking hull.
 // Local +Z faces into the studio. Local X runs along each track.
 export const doors = [
@@ -7,11 +8,13 @@ export const doors = [
 ]
 
 export const homeViews = {
+  elevator:{x:lobby.x,z:7.25,yaw:Math.PI,pitch:.021},
   balcony:{x:-9.54,z:2.75,yaw:2.015,pitch:-.082},
   fireside:{x:5.52,z:12.53,yaw:Math.PI-.35,pitch:-.103}
 }
 export function houseArea(x,z){
   if(x< -8||z< -11)return 'Mountain balcony'
+  if(x<0&&z>11)return 'Elevator'
   if(z>11.20)return 'Listening room'
   return ''
 }
@@ -31,8 +34,9 @@ const [west,north,den]=doors
 export const houseWalls = [
   [-8.12,-8,-11,west.z-west.width/2],[-8.12,-8,west.z+west.width/2,11],
   [-8,north.x-north.width/2,-11.09,-11],[north.x+north.width/2,8,-11.09,-11],
-  [-8,den.x-den.width/2,11,11.38],[den.x+den.width/2,8,11,11.38],
-  [-12,-8,10.81,19],[-8,.65,11.38,19],[7.75,8,-14.1,-11],
+  [-8,lobby.x-1.2,11,11.38],[lobby.x+1.2,den.x-den.width/2,11,11.38],[den.x+den.width/2,8,11,11.38],
+  [-12,-8,10.81,19],[-8,lobby.x-1.34,11.38,19],[lobby.x+1.34,.65,11.38,19],
+  [lobby.x-1.34,lobby.x+1.34,14.22,19],[7.75,8,-14.1,-11],
   // Projection of the terrace seat and telescope, hearth and furniture
   // remain clear of the openings and the walkable side of the parapet.
   [-9.1,-8.22,6.58,9.66],

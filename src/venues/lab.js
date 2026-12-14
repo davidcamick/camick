@@ -110,7 +110,6 @@ function hardware(uniforms){
 }
 
 // Use an instanced draw per primitive, including the high-radiance inlays.
-// The two lift door assemblies have their own local transforms.
 function fabrication(root, surface){
   const batches = new Map(), base = new T.Matrix4(), color = new T.Color()
   const position = new T.Vector3(), quaternion = new T.Quaternion(), size = new T.Vector3()
@@ -594,71 +593,29 @@ function projection(scene,kit,clock,mobile) {
 }
 
 
-function liftCar(scene,kit,surface) {
-  const {group,box,pipe,surfacePlane}=kit
-  const {front,back,half}=lift
-  const d=back-front, mid=.5*(front+back)
-  box(carbon,0,3.08,mid,3.61,.16,d)
-  box(carbon,0,1.5,back+.05,3.65,3,.10)
-  box(black,0,2.91,mid,2.67,.18,1.91)
-  box([1.06,1.09,1.12],0,2.79,mid,2.47,.063,1.69)
-  box(black,0,4.83,front,14.55,3.9,.24)
-  box(slate,0,2.76,front,3.64,.34,.25)
-  box(copper,0,2.57,front,3.22,.046,.24)
-  for(const side of sides){
-    box(slate,side*half,1.52,mid,.12,3.04,d,.31,.77)
-    box(carbon,side*(half-.09),.47,mid,.1,.94,d)
-    for(let j=0;j<=4;j++){
-      box(black,side*(half-.056),1.97,front+j*.8,.023,2,.026)
-    }
-    for(const z of [front+.14,back-.18]){
-      box(warm,side*(half-.09),1.92,z,.07,1.92,.053)
-      pipe(steel,[side*1.71,.97,z],[side*1.57,.97,z],.033)
-    }
-    pipe(copper,[side*1.57,.97,front+.14],[side*1.57,.97,back-.18],.047)
-    box(slate,.66*side,1.28,back-.031,1.29,2.56,.064,.3,.86)
-    box(steel,1.32*side,1.28,back-.055,.039,2.56,.056)
-    box(black,1.53*side,1.28,back-.066,.36,2.56,.079)
-    box(blue,1.46*side,1.28,back-.11,.036,2.41,.023)
-    box(slate,4.26*side,1.48,front,5.33,2.98,.25)
-    box(carbon,4.27*side,1.47,front-.1,5.20,2.68,.07)
-    box(black,1.51*side,1.34,front,.38,2.66,.39)
-    box(warm,1.349*side,1.34,front-.20,.048,2.59,.031)
-    box(steel,1.49*side,1.34,front+.19,.33,2.67,.036)
-    box(warm,1.349*side,1.34,front+.195,.048,2.59,.041)
-    for(let j=0;j<13;j++)box(black,side*(5.01+.126*j),1.42,front-.16,.062,2.64,.19)
+// The car, its moving doors and the opposite entrance travel together.
+// Keep the lab on the landing side of the leaf tracks.
+function liftLanding(kit) {
+  const {group,box,surfacePlane}=kit
+  const {front}=lift
+  box(black,0,4.96,front,14.55,4.18,.24)
+  box(slate,0,2.78,front-.18,3.45,.46,.16)
+  box(copper,0,2.579,front-.269,3.22,.042,.023)
+  for(const s of sides){
+    box(slate,4.36*s,1.48,front-.12,5.60,2.96,.04)
+    box(carbon,4.28*s,1.47,front-.143,5.27,2.68,.006)
+    box(black,1.40*s,1.33,front-.18,.40,2.66,.16)
+    box(steel,1.48*s,1.29,front-.264,.19,2.58,.026,.33,.88)
+    box(warm,1.24*s,1.29,front-.264,.033,2.54,.018)
+    for(let j=0;j<13;j++)box(black,s*(5.01+.126*j),1.42,front-.24,.062,2.64,.19)
   }
-  const returnSign=panel(960,150,(_,rect,text)=>{
-    rect(0,0,960,150,'#0b141b')
-    text('↑   RETURN TO STUDIO',480,94,60,'#deefff',false,'center')
-  },512)
-  group(0,0,back-.077,PI,()=>surfacePlane('Studio',2.21,.34,0,2.03,0,returnSign))
-  group(0,0,front-.208,PI,()=>surfacePlane('Studio',2.43,.38,0,2.82,0,returnSign))
-  const title=panel(900,160,(_,rect,text)=>{
-    rect(0,0,900,160,'#131519')
-    text('B4    /    DEVELOPMENT',450,104,60,'#ffbf7b',false,'center')
-  },512)
-  surfacePlane('Level B4',2.05,.36,0,2.765,front+.169,title)
-  const doors=sides.map(side=>{
-    const door=new T.Group()
-    door.name='Elevator • '+(side===1?'right':'left')
-    const k=fabrication(door,surface)
-    k.box(steel,0,1.29,0,1.332,2.58,.09,.29,.87)
-    for(const face of sides){
-      k.box(slate,0,1.44,.047*face,1.21,2.17,.02,.24,.86)
-      k.box(black,-.584*side,1.44,.058*face,.058,2.17,.012)
-      k.box(warm,-.584*side,1.44,.066*face,.022,2.17,.012)
-      for(let j=0;j<4;j++)k.box(carbon,0,.081+j*.054,.052*face,1.31,.019,.014)
-    }
-    k.finish()
-    door.position.z=front
-    scene.add(door)
-    return door
-  })
-  return z=>{
-    const progress=1-T.MathUtils.smoothstep(abs(z-front),.83,1.96)
-    doors.forEach((door,i)=>door.position.x=sides[i]*(.667+progress*1.35))
-  }
+  const sign=panel(960,126,(_,rect,text)=>{
+    rect(0,0,960,126,'#091722')
+    rect(0,0,165,126,'#f8b36b')
+    text('B4',82,86,62,'#081421',true,'center')
+    text('↑   STUDIO   /   G',558,86,61,'#deefff',false,'center')
+  },768)
+  group(0,0,front-.28,PI,()=>surfacePlane('Studio',2.51,.33,0,2.803,0,sign))
 }
 
 function hall(kit,clock,mobile) {
@@ -893,7 +850,7 @@ export function createLab(mobile) {
   scene.background=new T.Color(0x060c14)
   const clock={value:0}, textures=maps()
   const surface=hardware(textures), kit=fabrication(scene,surface)
-  const doors=liftCar(scene,kit,surface)
+  liftLanding(kit)
   hall(kit,clock,mobile)
   workstations(kit,mobile)
   const spin=projection(scene,kit,clock,mobile)
@@ -902,10 +859,9 @@ export function createLab(mobile) {
   const reflect=resinFloor(scene,mobile,textures)
   return {
     scene, reflect,
-    update(t,reduced,camera){
+    update(t,reduced){
       clock.value=reduced?0:t
       spin(clock.value)
-      doors(camera.position.z)
     }
   }
 }

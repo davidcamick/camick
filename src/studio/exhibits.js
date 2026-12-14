@@ -265,7 +265,18 @@ export function exhibits(invalidate = () => {}) {
     }
     heading(group, index, 5.88, 3.25)
   }
-  heading(station(4, 0, -11, 0), 4, 3.95, 2.31)
+  const desk=station(4,0,-11,0)
+  heading(desk,4,3.95,2.31)
+  const directions=(parent,y,z,name)=>{
+    const map=canvas(1440,114,name+' • directions')
+    const c=map.image.getContext('2d')
+    c.fillStyle='#241f1c';c.fillRect(0,0,1440,114)
+    label(c,name,36,75,49,{color:'#ffbc79',face:mono})
+    label(c,'ELEVATOR BY THE PORTRAIT',1401,73,42,{color:paper,align:'right',face:mono})
+    addMesh(parent,new T.PlaneGeometry(2.47,.196).translate(0,y,z),
+      new T.MeshBasicMaterial({map}))
+  }
+  directions(desk,2.82,.008,'B4   LAB')
   portrait(station(5, -2, 11, Math.PI), invalidate)
   // Small chapel-like recess on the walnut side of the central partition.
   const mission=station(6,0,-4.035,Math.PI)
@@ -281,6 +292,7 @@ export function exhibits(invalidate = () => {}) {
   label(c,'Life Teen',750,304,216,{color:paper,align:'center',spacing:-7})
   label(c,'COVECREST    /    SUMMER 2026',750,424,46,{color:paper,face:mono,align:'center',spacing:6})
   addMesh(mission,new T.PlaneGeometry(3.18,.975).translate(0,1.48,.016),new T.MeshBasicMaterial({map:plaque,transparent:true}))
+  directions(mission,3.55,.024,'01   CHAPEL')
   // Three small moving windows below the engraved mission plaque.
   for(const [i,film] of chapters[6].films.entries()){
     const bezel=addMesh(mission,new T.BoxGeometry(1.26,.73,.06),brass)

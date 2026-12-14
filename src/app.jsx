@@ -5,6 +5,7 @@ import { chapters, padded, instagram, profile, films } from './data/catalog.mjs'
 import { scriptPath, scriptViewBox, crimson } from './venues/alabamaMark.js'
 import { gameState } from './venues/drive.mjs'
 import { cuts, isVenue } from './venues/routes.mjs'
+import { floors } from './studio/elevator.mjs'
 import { max } from './world/route.mjs'
 import { useJourney } from './useJourney'
 import { projects } from './data/catalog.mjs'
@@ -56,12 +57,22 @@ function Broadcast({state}){
     <span>Q4　{play.clock}</span><span>{play.down}</span>
   </div>
 }
+function FloorPanel({journey:j}) {
+  return <section className="lift-controls" aria-label="Elevator floors">
+    <span className="mono">Choose a floor</span>
+    <div>{(j.zone?[0]:[4,6]).map((id,i)=><button key={id} onClick={()=>j.chooseFloor(id)}
+      aria-label={floors[id].name} aria-keyshortcuts={j.zone?'E':String(i+1)}>
+      <b className="mono">{floors[id].sign}</b>{floors[id].name}
+      <kbd>{j.zone?'E':i+1}</kbd>
+    </button>)}</div>
+  </section>
+}
 function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
   const venue=isVenue(index)
   const sceneTitle=j.touring&&!j.replaying?chapter.name:j.spot||chapter.name
   const show=j.summary&&venue&&!j.touring&&!j.following&&!j.page
-  const entrance=!j.zone&&({4:'Enter development lab',5:'Enter bedroom',6:'Take lift to chapel'})[j.focus]
+  const entrance=!j.zone&&({4:'View projects',5:'Enter bedroom',6:'Life Teen films'})[j.focus]
   const prompt=j.focus>=50?keepsakes[j.focus-50]?.title:j.focus>=40?projects[j.focus-40]?.[0]:j.focus===9?(j.scoping?'Leave telescope':'Look through telescope'):j.focus===8?'Watch game':j.focusedTitle||entrance|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
     index===0?'Cover reel + résumé':venue&&chapter.films.length?'View '+chapter.films.length+' films':chapter.name)
   return <>
@@ -90,10 +101,11 @@ function Controls({journey:j}) {
         View {films.find(f=>f.id===film).title}
       </button>)}
     </section>}
-    {walking&&(j.zone!==0||j.spot)&&<button className="return mono" onClick={j.backToStudio}><ArrowLeft size={14}/>{j.locked?'B · ':''}Studio</button>}
+    {walking&&j.cabin==='choose'&&<FloorPanel journey={j}/>}
+    {walking&&!j.cabin&&(j.zone!==0||j.spot)&&<button className="return mono" onClick={j.backToStudio}><ArrowLeft size={14}/>{j.locked?'B · ':''}Studio</button>}
     {j.scoping&&<div className="eyepiece" aria-hidden="true"/>}
     {show&&<CollectionIntro key={index} j={j}/>}
-    {walking?(show?null:<div className={'finder'+(j.focus>=0?' engaged':'')}>
+    {walking?(show||j.cabin==='choose'?null:<div className={'finder'+(j.focus>=0?' engaged':'')}>
       {!j.scoping&&<i/>}
       {j.focus>=0&&<button onClick={j.activate} className="mono"><kbd>E</kbd>{prompt} <ArrowUpRight size={14}/></button>}
     </div>):<>

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { chapters } from '../data/catalog.mjs'
 import { filmScreen } from '../world/filmScreen.js'
 import { concrete } from '../studio/materials.js'
-import { archive, piers } from './cathedralPath.mjs'
+import { archive, piers, choirLift } from './cathedralPath.mjs'
 
 const {PI,sin,cos,hypot}=Math
 const tau=2*PI,sides=[-1,1]
@@ -611,62 +611,30 @@ function screenings(scene,kit,invalidate){
     plaque(scene,at(0,-h/2-.193,.003),yaw,w-.05,.285,film.title,'LIFE TEEN  /  SUMMER 2026').userData.film=film.id
   })
 }
-function lift(scene,kit){
-  const {box}=kit
-  box(blackOak,[0,1.513,25.07],[3.34,3.032,.197])
-  box(blackOak,[0,3.081,23.79],[3.34,.158,2.549])
-  box(lamp,[0,2.987,23.79],[1.353,.027,1.296])
-  box(oak,[0,-.013,23.86],[3.02,.042,2.55])
-  plaque(scene,[0,1.79,24.91],PI,1.93,.38,'Return to the studio','GROUND FLOOR')
-  plaque(scene,[0,3.331,22.494],PI,2.89,.517,'Studio','LIFT  /  GROUND FLOOR')
-  const veneer=painted(384,832,(c,w,h)=>{
-    const light=c.createLinearGradient(0,0,0,h)
-    light.addColorStop(0,'#39180a');light.addColorStop(.32,'#925c31')
-    light.addColorStop(.62,'#61351c');light.addColorStop(1,'#1f0d09')
-    c.fillStyle=light;c.fillRect(0,0,w,h)
-    c.strokeStyle='#1306031c';c.lineWidth=1.2
-    for(let i=0;i<488;i++){
-      const x=(i*13.27)%w
-      c.beginPath();c.moveTo(x,0)
-      c.bezierCurveTo(x+12*sin(x*.13),h*.25,x-8*cos(x*.134),h*.7,x,h);c.stroke()
-    }
-    c.strokeStyle='#deb57d'
-    for(const d of [36,44]){
-      c.beginPath();c.moveTo(d,h-43);c.lineTo(d,306)
-      c.quadraticCurveTo(d,173,w*.5,2*d);c.quadraticCurveTo(w-d,173,w-d,306)
-      c.lineTo(w-d,h-43);c.closePath();c.stroke()
-    }
-    c.translate(w*.5,h*.51)
-    for(let i=0;i<12;i++){
-      c.rotate(PI/6);c.beginPath();c.ellipse(48,0,44,9,0,0,tau);c.stroke()
-    }
-    for(const r of [97,102]){c.beginPath();c.arc(0,0,r,0,tau);c.stroke()}
-  })
-  const panelMat=new T.MeshBasicMaterial({map:veneer})
-  const trimMat=new T.MeshBasicMaterial({color:0xc4934b})
-  const leaves=[]
+
+// A pointed arch and six-petal rosette repeat the stained glass motif
+// above the through-car's moving doors.
+function liftLanding(scene,kit){
+  const {box,post,arch,ball,ring}=kit
+  const z=choirLift.front
+  box(blackOak,[0,2.862,z-.182],[2.83,.624,.16])
+  box(brass,[0,2.573,z-.273],[2.72,.046,.024])
+  plaque(scene,[0,2.867,z-.276],PI,2.38,.436,'Studio','LIFT  /  GROUND FLOOR')
   for(const s of sides){
-    box(walnut,[1.541*s,1.503,23.79],[.124,3.02,2.56])
-    box(brass,[1.411*s,1.04,23.79],[.089,.078,2.51])
-    box(bronze,[1.484*s,1.541,22.613],[.216,3.081,.257])
-    box(lamp,[1.379*s,1.568,22.732],[.031,2.984,.026])
-    const leaf=new T.Group()
-    for(const [mat,x,w,z] of [[panelMat,0,1.399,0],[trimMat,-.655,.034,.056],[trimMat,.629,.022,.056]]){
-      const panel=new T.Mesh(new T.BoxGeometry(w,3.028,z===0?.099:.018),mat)
-      panel.position.set(s*x,1.516,z)
-      leaf.add(panel)
-    }
-    leaves.push(leaf)
-    scene.add(leaf)
+    box(bronze,[s*1.305,1.288,z-.182],[.21,2.576,.16])
+    box(lamp,[s*1.226,1.283,z-.27],[.018,2.508,.024])
+    post(ivory,s*1.339,z-.285,.12,3.088,.081)
+    for(const h of [.15,.285,2.553,3.093])post(brass,s*1.339,z-.285,h-.038,h+.038,.098)
+    box(ivory,[s*1.34,.09,z-.277],[.231,.18,.215])
   }
-  let entered=null
-  return (z,t,reduced)=>{
-    if(z>23.7&&entered===null)entered=t
-    if(z<22)entered=null
-    const arrival=reduced?1:entered===null?0:T.MathUtils.smoothstep(t-entered,.12,.93)
-    const gap=T.MathUtils.smoothstep(z,20.73,21.99)*Math.max(arrival,1-T.MathUtils.smoothstep(z,23.14,24.1))
-    leaves.forEach((leaf,i)=>leaf.position.set(sides[i]*(.699+gap*1.42),0,22.67))
+  arch(ivory,0,z-.261,3.119,1.382,1.756,.173)
+  arch(brass,0,z-.351,3.119,1.317,1.674,.038)
+  ring(brass,[0,3.719,z-.188],.325)
+  for(let j=0;j<6;j++){
+    const a=j*PI/3
+    ring(bronze,[.214*cos(a),3.719+.214*sin(a),z-.198],.108)
   }
+  ball(brass,[0,3.719,z-.196],.094)
 }
 
 export function createCathedral(mobile,invalidate){
@@ -679,11 +647,10 @@ export function createCathedral(mobile,invalidate){
   envelope(scene,kit,rose,lights)
   sanctuary(kit)
   screenings(scene,kit,invalidate)
-  const doors=lift(scene,kit)
+  liftLanding(scene,kit)
   kit.flush()
   dust(scene,mobile,clock)
-  return {scene,update(t,reduced,camera){
+  return {scene,update(t,reduced){
     clock.value=reduced?0:t
-    doors(camera.position.z,t,reduced)
   }}
 }
