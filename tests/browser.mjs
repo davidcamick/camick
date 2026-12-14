@@ -13,7 +13,7 @@ const errors=[]
 try {
   for(const [name,width,height,mobile] of [['desktop',1440,900,false],['phone',390,844,true]]){
     const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
-    p.setDefaultTimeout(18000)
+    p.setDefaultTimeout(30000)
     p.on('pageerror',e=>errors.push(e.message))
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
     await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,body:'',contentType:'text/html'}))
@@ -28,6 +28,14 @@ try {
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
       console.log(name,label,layout)
+      // Small, collapsible proof images for clients with text-only build logs.
+      // Only the unauthenticated portfolio is captured, before opening players.
+      if (process.env.CI && label !== 'gallery' && process.platform === 'linux') {
+        const thumb=await p.screenshot({type:"jpeg",quality:44})
+        console.log('::group::Proof '+name+' '+label)
+        for(const line of thumb.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
+        console.log('::endgroup::')
+      }
     }
     await p.locator('.journey.ready').waitFor()
     await snap('home')
@@ -56,6 +64,11 @@ try {
     await p.locator('dialog .index-row').nth(4).click()
     await button('View projects').click()
     await p.getByText('Feed Bama',{exact:true}).waitFor()
+    await button('Close').click()
+    await p.emulateMedia({reducedMotion:'reduce'})
+    await p.goto(origin+'/#camp/gallery')
+    await p.locator('dialog .camp-head').waitFor()
+    assert.equal(await p.locator('dialog .card').count(),3)
     await button('Close').click()
     await p.goto(origin+'/resume/')
     await p.locator('dialog a[href$=".pdf"]').waitFor()

@@ -85,3 +85,14 @@ test('all locations resolve and old portfolio links still work',()=>{
   assert.deepEqual(address('/contact'),[0,'contact'])
   assert.deepEqual(address('/missing'),[0,''])
 })
+
+test('the transition truss has finite normals, vertices and bounds',async()=>{
+  const {gantry}=await import('../src/world/sets.js')
+  const structure=gantry()
+  for(const attr of Object.values(structure.attributes)){
+    assert.ok(attr.array.every(Number.isFinite))
+  }
+  structure.computeBoundingSphere()
+  assert.ok(structure.boundingSphere.radius>4 && structure.boundingSphere.radius<6)
+  structure.dispose()
+})

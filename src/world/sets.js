@@ -1,4 +1,4 @@
-import { asset } from '../data/asset'
+import { asset } from '../data/asset.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chapters } from '../data/catalog.mjs'
@@ -61,12 +61,12 @@ function dust(scene) {
 
 // Aluminum lighting trusses in the transition bays. Merge all braces to
 // submit the entire structure as one mesh, repeated along the track.
-function gantry() {
+export function gantry() {
   const pieces=[]
   const vec=(x,y,z)=>new T.Vector3(x,y,z)
   const bar=(a,b,r=.034)=>{
     const axis=b.clone().sub(a)
-    const geo=new T.CylinderGeometry(r,r,axis.length,7)
+    const geo=new T.CylinderGeometry(r,r,axis.length(),7)
     geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),axis.normalize()))
     const middle=a.clone().lerp(b,.5)
     pieces.push(geo.translate(middle.x,middle.y,middle.z))
@@ -91,7 +91,7 @@ function gantry() {
   return result
 }
 
-export function scenery(scene) {
+export function scenery(scene, invalidate) {
   const haloMap=halo(), particles=dust(scene)
   const boxes=new T.BoxGeometry(), plane=new T.PlaneGeometry()
   const truss=gantry()
@@ -149,6 +149,7 @@ export function scenery(scene) {
         screen.material.map=map
         screen.material.color.setHex(0xeeeeee)
         screen.material.needsUpdate=true
+        invalidate()
       })
       map.colorSpace=T.SRGBColorSpace
       maps.push(map)

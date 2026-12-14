@@ -44,7 +44,7 @@ const fragmentShader = `
     gl_FragColor=vec4(col,1.);
   }`
 
-export function landscape(scene, onReady) {
+export function landscape(scene, onReady, invalidate) {
   const v = value => ({ value })
   const uniforms = {
     a:v(null), b:v(null), aspects:v(new T.Vector2()), travel:v(new T.Vector2()),
@@ -72,7 +72,8 @@ export function landscape(scene, onReady) {
         // The display-referred plates are the final grade. Only geometry goes
         // through the renderer's lighting/tone mapping pipeline.
         maps.set(id, map)
-      }, undefined, () => maps.delete(id))
+        invalidate()
+      }, undefined, () => { maps.set(id, false); invalidate() })
     }
     if (!hdr.has(i)) {
       hdr.set(i,null)
@@ -80,6 +81,7 @@ export function landscape(scene, onReady) {
         if (disposed) return map.dispose()
         map.mapping = T.EquirectangularReflectionMapping
         hdr.set(i, map)
+        invalidate()
       })
     }
     return maps.get(id)
@@ -87,7 +89,7 @@ export function landscape(scene, onReady) {
   function frame(at, aspect, time, x, lift, yaw, zoom, pulse) {
     const portrait = aspect <= .8
     const i=Math.floor(at), j=Math.min(i+1,max), active=Math.round(at)
-    const A=load(i,portrait), B=at>i || A ? load(j,portrait) : null
+    const A=load(i,portrait), B=at>i || (A && !navigator.connection?.saveData) ? load(j,portrait) : null
     if (!A && !B) return
     if (A && active>0 && !navigator.connection?.saveData) load(active-1,portrait)
     if (hdr.get(active)) scene.environment = hdr.get(active)

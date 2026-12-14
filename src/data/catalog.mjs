@@ -84,4 +84,3 @@ export const projects = [
 export const films = [reel, ...chapters.flatMap(chapter => chapter.films)]
 export const indexOfFilm = film => Math.max(0, chapters.findIndex(chapter => chapter.films.includes(film)))
 export const padded = n => String(n).padStart(2, '0')
-

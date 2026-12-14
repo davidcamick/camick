@@ -7,13 +7,13 @@ import { spacing, clamp } from './route.mjs'
 const palette=[0xffbd72,0xff7759,0xf559c7,0xffb660,0x6cdeff,0xffdb9a].map(c=>new T.Color(c))
 const {damp,lerp}=T.MathUtils
 
-export function createWorld(canvas, onReady, onError) {
+export function createWorld(canvas, onReady, onError, invalidate) {
   const renderer=new T.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:'high-performance'})
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(52,1,.08,90)
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=.95
   renderer.setClearColor(0x000000,0)
-  const land=landscape(scene,onReady), sets=scenery(scene), player=createCharacter()
+  const land=landscape(scene,onReady,invalidate), sets=scenery(scene,invalidate), player=createCharacter()
   const sky=new T.HemisphereLight(0xd6e7ff,0xa07767,1.45)
   const sun=new T.DirectionalLight(0xffbb70,4.2)
   const bounce=new T.PointLight(0xff8933,7.5,10,2)

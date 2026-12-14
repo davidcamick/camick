@@ -85,8 +85,8 @@ function Controls({journey:j}) {
         {index===max?<ArrowUp size={15}/>:<i className="mouse"/>}
         <span>{index===max?'Back to start':<><span className="scroll-word">Scroll</span><span className="swipe-word">Swipe</span> to fly</>}</span>
       </button>}
-      {j.graphics!=='fallback'&& <button className="walk-toggle mono" aria-pressed={walking} onClick={()=>mode(!walking)}>
-        {walking?<><X size={16}/>Exit walk</>:<><span className="keys">{[...'WASD'].map(k=><kbd key={k}>{k}</kbd>)}</span><Gamepad2 className="gamepad" size={21}/><span>Walk</span></>}
+      {j.graphics!=='fallback'&& <button className="walk-toggle mono" aria-label={walking?"Exit walk":"Walk"} aria-pressed={walking} onClick={()=>mode(!walking)}>
+        {walking?<><X size={16}/>Exit walk</>:<><span className="keys" aria-hidden="true">{[...'WASD'].map(k=><kbd key={k}>{k}</kbd>)}</span><Gamepad2 className="gamepad" size={21}/><span>Walk</span></>}
       </button>}
       {j.graphics==='fallback'&&<button className="walk-toggle mono" onClick={()=>open('menu')}>All work <ArrowUpRight size={15}/></button>}
     </footer>

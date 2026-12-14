@@ -37,7 +37,7 @@ export function useJourney(canvas) {
     clearInput(s)
     s.walking=enable; setWalking(enable)
     if(!enable)s.to=s.index
-    else { s.yaw=0; s.at=s.index; s.x=0 }
+    else { s.yaw=0; s.at=s.to; s.x=0 }
     s.invalidate=true
   }
   function go(i,method='pushState') {
@@ -81,7 +81,7 @@ export function useJourney(canvas) {
     }
     import('./world/engine').then(({createWorld})=>{
       if(disposed)return
-      s.world=createWorld(node,()=>setGraphics('ready'),()=>failure())
+      s.world=createWorld(node,()=>setGraphics('ready'),()=>failure(),invalidate)
       invalidate()
     }).catch(failure)
     function tick(t) {
@@ -89,7 +89,7 @@ export function useJourney(canvas) {
       raf=requestAnimationFrame(tick)
       const dt=clamp((t-last)/1000,.001,.065); last=t
       if(document.hidden || (s.page && !s.invalidate && s.drew && !s.waiting))return
-      const moving=s.keys.size || s.stickX || s.stickY
+      const moving=s.keys.size || s.stickX || s.stickY || s.speed>0
       if(s.reduced && !moving && s.drew && !s.invalidate && !s.waiting)return
       if(s.walking) {
         const pressed=k=>Number(s.keys.has('Key'+k))
@@ -175,7 +175,7 @@ export function useJourney(canvas) {
       for(const [name,listener] of Object.entries(events))window.removeEventListener(name,listener)
       document.removeEventListener('visibilitychange',visibility)
       query.removeEventListener('change',preference)
-      s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
+      s.drew=false;s.invalidate=true;s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
     }
   },[])
   return {index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s}
