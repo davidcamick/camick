@@ -1,15 +1,16 @@
 import React from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { asset } from './data/asset'
+import { aboutPhotos } from './data/photos.mjs'
 import './artistCredits.css'
 
-
+const photo=aboutPhotos.find(p=>p.id==='live')
 
 // Only the six artists with a film in this set lead to playback.
 export default function ArtistCredits({chapter,select,back}){
   return <section className="artist-credits" aria-labelledby="artists-title">
     <header className="credits-cover">
-      <img src={asset(chapter.films[0].poster)} alt=""/>
+      <img src={asset(photo.src)} alt={photo.alt}/>
       <button onClick={back}><ArrowLeft size={16}/>Back to film</button>
       <h2 id="artists-title" tabIndex={-1}>Artists I’ve<br/>worked with</h2>
     </header>

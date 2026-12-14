@@ -198,9 +198,10 @@ export function social(invalidate=()=>{},tall=false) {
     image.onerror=release
     image.src=asset(path)
   }
-  fill(panel,'/assets/other assets/hero-me.jpg',(ctx,image)=>{
+  fill(panel,'/assets/about/camera.webp',(ctx,image)=>{
     circle(ctx,264,478,161);ctx.clip()
-    ctx.drawImage(image,431,486,438,438,103,317,322,322)
+    const side=image.naturalWidth*.84
+    ctx.drawImage(image,side*.095,image.naturalHeight*.51-side/2,side,side,103,317,322,322)
   })
   const tiles=account.work.map((id,i)=>{
     const surfaceMap=surface(528,297)

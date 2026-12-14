@@ -1,0 +1,44 @@
+/* Keep a steady frame as the contact sheet moves between portrait and
+   landscape. The team photo always shows the full width of the group. */
+.description.bio{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3.5vw,54px)}
+.about-photos{display:grid;gap:10px;min-width:0;user-select:none}
+.panel .photo-frame{
+  width:100%;height:clamp(208px,min(42dvh,38vw),422px);position:relative;isolation:isolate;
+  border-radius:14px;overflow:hidden;background:#0f1114;cursor:zoom-in;touch-action:pan-y pinch-zoom
+}
+.panel .photo-frame:active{transform:none}
+.photo-frame img,.photo-strip img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.photo-frame span{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;position:absolute;
+  right:10px;top:10px;height:36px;min-width:36px;padding:0 9px;color:white;font-size:13px;
+  border-radius:20px;background:#0e0f12a1;border:1px solid #fff4;backdrop-filter:blur(12px)
+}
+.about-photos[data-photo="crew"] .photo-frame::before,.bio-expanded .photo-frame::before{
+  content:'';position:absolute;inset:-20px;z-index:-1;background:var(--photo-backdrop) center/cover;
+  filter:blur(24px);opacity:.28
+}
+.about-photos[data-photo="crew"] .photo-frame img,.bio-expanded .photo-frame img{
+  object-fit:contain;object-position:center!important
+}
+.photo-caption{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:center}
+.photo-caption .round{height:44px;width:44px}
+.photo-caption .mono{color:var(--amber);font-size:10px;letter-spacing:.08em;display:block;margin-bottom:3px}
+.photo-caption strong{display:block;font-size:15px;letter-spacing:-.02em;font-weight:500}
+.photo-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.photo-strip button{height:clamp(44px,6.2dvh,62px);overflow:hidden;border-radius:7px;position:relative}
+.photo-strip button::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #fff3;background:#08090a65;transition:background .24s}
+.photo-strip button:hover::after{background:transparent}
+.photo-strip button[aria-current]::after{background:transparent;box-shadow:inset 0 0 0 2px var(--amber),inset 0 0 0 3px #0e0f11}
+@media(max-width:760px){
+  .description.bio{grid-template-columns:minmax(0,1fr);gap:18px;padding:0}
+  .about-photos{grid-row:1;gap:8px}
+  .panel .photo-frame{height:clamp(178px,min(69vw,29dvh),340px)}
+  .pane-camp .bio h2{margin:9px 0 13px}
+}
+.description.bio-expanded{grid-template-columns:minmax(0,1fr);padding:0}
+.bio-expanded .photo-frame{height:max(156px,calc(88dvh - 235px));cursor:zoom-out}
+.bio-expanded :is(.photo-caption,.photo-strip){width:min(100%,425px);justify-self:center}
+@media(max-height:540px) and (orientation:landscape){
+  .bio-expanded .photo-frame{height:calc(100dvh - 149px)}
+  .bio-expanded .photo-strip{display:none}
+}

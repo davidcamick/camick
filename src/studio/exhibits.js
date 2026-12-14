@@ -10,7 +10,7 @@ import { chapters, padded, projects } from '../data/catalog.mjs'
 const selections = [
   [['bama-cinematic', .62], ['fsu-static', .5], ['uga-bama-wake-up', .50]],
   [['fetty-wap', .53], ['tee-grizzley', .5], ['congress', .5]],
-  [['byx-rush', .51], ['gta-two-dimes', .5], ['dimes-baby', .60]]
+  [['byx-rush', .51], ['gta-two-dimes', .5], ['dimes-baby', .50]]
 ]
 const ink = '#191916'
 const paper = '#faf5e9'
@@ -172,8 +172,8 @@ function hang(group, prints, invalidate) {
 function portrait(group, invalidate) {
   const chapter = chapters[5]
   hang(group, [{
-    src: '/assets/other assets/hero-me.jpg', x: -1.14, y: 1.68, w: 1.56, h: 2.34,
-    focus: .49, centerY: .466, zoom: 1.86
+    src: '/assets/about/camera.webp', x: -1.14, y: 1.68, w: 1.56, h: 2.34,
+    focus: .5, centerY: .51, zoom: 1.08
   }], invalidate)
   const map = canvas(1152, 1152, 'About David · wall lettering')
   const ctx = map.image.getContext('2d')

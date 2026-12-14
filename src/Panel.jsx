@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagram, Mail, Info, ChevronDown, Phone } from 'lucide-react'
 import { asset } from './data/asset'
 import { chapters, films, reel, projects, padded, email, instagram, resume } from './data/catalog.mjs'
-
 import ArtistCredits from './ArtistCredits'
 
-const portrait = '/assets/other assets/hero-me.jpg'
+import AboutPhotos from './AboutPhotos'
+import { aboutPhotos } from './data/photos.mjs'
+
+const portrait = aboutPhotos[0].src
 
 function ContactLinks() {
   return <div className="contact-links">
@@ -82,18 +84,19 @@ function Footer({j}) {
 function Profile({j}) {
   const {index,chapter:c}=j
   const about=c.id==='camp'
+  const [expanded,setExpanded]=useState(false)
   return <>
-    <div className={'description '+(about?'bio':'')}>
-      <div>
+    <div className={'description '+(about?'bio':'')+(expanded?' bio-expanded':'')}>
+      <div hidden={expanded}>
         <div className="eyebrow mono">{padded(index)} / {padded(chapters.length-1)} <i/>{c.category}</div>
         <h2>{c.title}</h2>
         <p>{c.intro}</p><p>{c.detail}</p>
         {about && <ContactLinks/>}
       </div>
-      {about && <img className="self" src={asset(portrait)} alt="David Camick with his camera"/>}
+      {about && <AboutPhotos expanded={expanded} setExpanded={setExpanded}/>}
     </div>
     {c.id==='lab' && <Software/>}
-    <Footer j={j}/>
+    {!expanded && <Footer j={j}/>}
   </>
 }
 
