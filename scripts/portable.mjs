@@ -13,11 +13,12 @@ const data={}
 for (const path of files) data[path]=[mime[extname(path)],(await readFile('dist'+path)).toString('base64')]
 const {outputFiles}=await build({
   entryPoints:['src/main.jsx'],bundle:true,format:'iife',write:false,minify:true,
-  outfile:'bundle.js',external:['*.css'],define:{'process.env.NODE_ENV':'"production"'}
+  outfile:'bundle.js',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'}
 })
 const cssName=(await readdir('dist/assets')).find(f=>f.endsWith('.css'))
 const css=await readFile('dist/assets/'+cssName,'utf8')
 const script=outputFiles[0].text.replace(/<\/script/ig,'<\\/script')
+if(script.includes('./index.css')) throw new Error('Unexpected external CSS import in review build')
 const init=`window.__camickFiles={};
 for(const [key,[type,body]] of Object.entries(${JSON.stringify(data)})){
   window.__camickFiles[key]=URL.createObjectURL(new Blob([Uint8Array.from(atob(body),c=>c.charCodeAt(0))],{type}))
