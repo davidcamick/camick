@@ -1,0 +1,87 @@
+export const email = 'david@camick.org'
+export const resume = '/assets/other assets/David Camick - Resume 2026 (Video).pdf'
+export const instagram = 'https://instagram.com/davidcamick'
+
+function drive(id, title, key, duration, note, preview = false) {
+  const url = 'https://drive.google.com/file/d/' + key
+  const base = '/assets/portfolio/' + id
+  return { id, title, duration, note, poster: base + '-sm.webp', preview: preview ? base + '-preview.mp4' : null,
+    embed: url + '/preview', href: url + '/view', provider: 'Google Drive' }
+}
+
+function mission(number, key) {
+  return {
+    id: 'covecrest-' + number, title: 'Covecrest • Week ' + number, note: 'Life Teen summer camp, 2026',
+    poster: 'https://i.ytimg.com/vi/' + key + '/hqdefault.jpg',
+    embed: 'https://www.youtube-nocookie.com/embed/' + key + '?playsinline=1&autoplay=1',
+    href: 'https://www.youtube.com/watch?v=' + key, provider: 'YouTube'
+  }
+}
+
+// Swap this single entry when the 2027 film is released. Keep the edition separate.
+export const reel = drive('cover-reel', '2025 cover reel', '1W6gNDy5tgLfgEZT6KZJ6igLquwW3gAHJ', '1:14',
+  'My previous reel, while I cut the 2027 edition.', true)
+
+export const chapters = [
+  { id: 'overlook', name: 'The overlook', title: 'Camick', category: 'Portfolio', films: [] },
+  {
+    id: 'football', name: 'Alabama Football', title: 'Alabama Football', category: 'Sports',
+    intro: 'I travel with Alabama Football, shooting from the sidelines and making films for the team. Some stay in the building. The ones you see here went out to the fans.',
+    detail: 'I also cut several short reels each game. Together, they’ve earned more than 5 million impressions.',
+    films: [
+      drive('bama-cinematic', '2025 season cinematic', '1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe', '3:07', 'Alabama Football • Edit, sound design and initial color'),
+      drive('uga-bama-wake-up', 'Wake Up', '1LkjL_mWBcwKzbP9ne7vN7xjEDhSvmnfB', '0:16', 'Alabama vs. Georgia • Gameday animation'),
+      drive('revenge', 'Revenge', '161jqiYb439pP4qnf8kUWEfzrjzxVbno6', '0:54', 'Alabama vs. Vanderbilt • Delivered eight hours after the final whistle'),
+      drive('fsu-static', 'Florida State at Alabama', '1rj0yskZpCcBfFQWovDzlkknkQLjo_mPq', '1:11', 'A game day from the stands to the sideline', true),
+    ],
+  },
+  {
+    id: 'live', name: 'Live & events', title: 'Live & events', category: 'Performance',
+    intro: 'I’m the contracted head of video at Two Dimes Bama. I also film shows and events for venues and fraternities in and around Tuscaloosa.',
+    detail: 'I love the second before the drop, when the whole room knows what’s coming.',
+    films: [
+      drive('matroda', 'Matroda', '1yK0OMMvNl61dNj7GYEw_zWXDlhXxunJI', '0:25', 'Two Dimes Bama • DJ set'),
+      drive('villa-vlog-dimes', 'Villa', '1ILztWqZFFH5S3GLYFzw2ila57E85xhy3', '0:39', 'Two Dimes Bama • Vlog'),
+      drive('fetty-wap', 'Fetty Wap', '1atHEhl5HSrl0ULOfwXM4mycElXqCafsN', '0:24', 'Mercedes-Benz Amphitheater • Live performance', true),
+      drive('madds', 'MADDS', '12LNULbz_as1YAdogrqRdq5Adf-Egx4Bn', '0:28', 'DJ set • Live recap'),
+      drive('tee-grizzley', 'Tee Grizzley', '1JQWdotuFnOFC0-nuIQadpSaun3AToz4T', '0:28', 'Live performance'),
+      drive('congress', 'Congress the Band', '19ZFABxsjsf7ILl6vrZEie0luYpVa1yFF', '0:32', 'Outdoor concert'),
+      drive('fsu-dimes', 'FSU night', '1Z95vV89XyWe5j0GZzfOD0muDPP495pca', '0:17', 'Two Dimes Bama • Night recap'),
+    ],
+  },
+  {
+    id: 'films', name: 'Original films', title: 'Original films', category: 'Shorts & campaigns',
+    intro: 'A rush film, a video game brought to life and a trailer for a movie that doesn’t exist.',
+    detail: 'These are the shoots where I get to start with a blank script.',
+    films: [
+      drive('byx-rush', 'Fall rush 2026', '1ta7bRjpohKxJKgNEBQ9zKhAdbKGYiHp7', '1:19', 'The BYX incoming class grew by over 20%. Several new members found the fraternity through this film.'),
+      drive('gta-two-dimes', 'GTA 6 in real life', '1O2_2fqYlkP0dcxTyzsnp_ZuOXmkYfpxL', '0:29', 'I scripted, shot and edited this Two Dimes short. It passed 200,000 views.', true),
+      drive('dimes-baby', 'Dimes Baby', '1MSuCyirlPyrBfdzI0vifjwt67Mkaqj_q', '1:01', 'A fictional Halloween trailer for Two Dimes. I wrote the story and script, filmed it and cut the trailer.'),
+    ],
+  },
+  {
+    id: 'lab', name: 'Development', title: 'Development', category: 'Apps & websites',
+    intro: 'I build apps and websites. Three of the tools I’ve built have made it into my own workflow with Alabama Football.',
+    detail: 'Two of them live inside Premiere Pro, right where I need them when a game ends.',
+    films: [],
+  },
+  {
+    id: 'camp', name: 'About me', title: 'David Camick', category: 'Faith & medicine',
+    intro: 'I grew up near Atlanta. Now I’m a public health major on the pre-med track at the University of Alabama. I plan to become a pediatric endocrinologist.',
+    detail: 'My Catholic faith is central to my life. In the summer of 2026 I served as a missionary at Camp Covecrest, filming these weekly recaps for Life Teen.',
+    films: [mission(5, 'KSJEu_uuHrU'), mission(6, 'jGfBfLwuF_Q'), mission(10, 'pWeLlF1uia0')],
+  }
+]
+
+export const projects = [
+  ['Feed Bama', 'Premiere Pro', 'I can take a full football broadcast, find individual plays and pull them into a sequence as subclips organized by quarter.'],
+  ['Bama Line', 'Premiere Pro', 'I sync footage from our camera operators so I can cut to another angle of the same play without searching through every camera card.'],
+  ['Soar', 'iPhone + Apple Watch', 'I built a training log for jumpers like me. It tracks jump sessions and dunk attempts from the wrist.', 'https://apps.apple.com/us/app/soar-jump-smarter/id6761139163'],
+  ['Shop Ahead', 'River Pitch • 2025', 'My team won first place in our division at the Tuscaloosa River Pitch business competition.', 'https://aei.culverhouse.ua.edu/river-pitch-competition/2025-winners/'],
+  ['SentinelSupply', 'UA Innovate • Hackathon', 'My teammate and I placed with a full-stack app that combines field reports and inventory data to flag supply shortages.'],
+]
+
+export const films = [reel, ...chapters.flatMap(chapter => chapter.films)]
+export const indexOfFilm = film => Math.max(0, chapters.findIndex(chapter => chapter.films.includes(film)))
+export const padded = n => String(n).padStart(2, '0')
+

@@ -1,362 +1,165 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import './panel.css';
 
-/* ══════════════════════════════════════════════════════════════
-   BROADCAST HUD — design tokens
-   Channels stored space-separated so Tailwind alpha modifiers work.
-   ══════════════════════════════════════════════════════════════ */
-:root {
-  --rgb-bg:      11 14 19;    /* #0B0E13  deck black          */
-  --rgb-panel:   19 25 35;    /* #131923  panel                */
-  --rgb-panel-2: 28 34 48;    /* #1C2230  raised panel         */
-  --rgb-line:    58 68 86;    /* #3A4456  hairline / rule      */
-  --rgb-text:   232 237 245;  /* #E8EDF5  primary type         */
-  --rgb-muted:  138 148 166;  /* #8A94A6  secondary type       */
-  --rgb-cue:      0 229 255;  /* #00E5FF  cue / playhead       */
-  --rgb-rec:    255  45  59;  /* #FF2D3B  REC bug / live       */
-  --rgb-amber:  255 184   0;  /* #FFB800  add-ons / warnings   */
-
-  --hud-gutter: 1.25rem;
-  --timeline-h: 4.5rem;
-
-  /* Safe-area aware bottom inset for the timeline scrubber */
-  --sa-bottom: env(safe-area-inset-bottom, 0px);
+:root{--paper:#fbf8f0;--amber:#ffad55;--line:#ffffff42;--gutter:clamp(23px,3.65vw,78px);--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:var(--paper);-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+html,body,#root{height:100%;overscroll-behavior:none;overflow:hidden}
+h1,h2,h3,p{margin:0}
+button,a{border:0;padding:0;background:none;color:inherit;font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:color .24s,background-color .24s,border-color .24s,transform .32s var(--ease)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:5px}
+svg{flex-shrink:0}
+button:active,a:active{transform:scale(.97)}
+.skip{position:absolute;top:-100px;left:8px;background:#101719;padding:15px;z-index:20}
+.skip:focus{top:8px}
+.mono{font:500 11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.095em}
+.journey{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:220px;overflow:hidden;touch-action:pinch-zoom;user-select:none;--top:max(env(safe-area-inset-top),4.2vh);--base:max(calc(env(safe-area-inset-bottom) + 10px),3.8vh)}
+.stage,.grade,.backdrop,.backdrop img,.grain{position:absolute;inset:0;width:100%;height:100%;display:block}
+.backdrop img{object-fit:cover;object-position:50% 64%}
+.stage{opacity:0;transition:opacity .55s}
+.ready .stage{opacity:1}
+.grade,.grain{pointer-events:none}
+.grade{background:linear-gradient(180deg,#04080b70,transparent 23%,transparent 68%,#04070abd 97%,#04070ae0),radial-gradient(ellipse at 51% 51%,transparent 42%,#080a0d52 100%)}
+.chapter .grade{background:linear-gradient(#05060999,#07081059 31%,transparent 56%,#05070c0d 67%,#05070cdd 98%),radial-gradient(ellipse,transparent 40%,#0005)}
+.grain{opacity:.105;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='176'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='black' filter='url(%23n)' opacity='.8' d='M0 0h176v176H0z'/%3E%3C/svg%3E")}
+.topbar,.bottom{position:absolute;left:max(var(--gutter),env(safe-area-inset-left));right:max(var(--gutter),env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;z-index:3;pointer-events:none}
+.topbar{top:var(--top)}
+.topbar button,.bottom button,.stick{pointer-events:auto}
+.brand{gap:19px;height:44px}
+.brand span{border-left:1px solid #eee7;padding:3px 0 3px 19px;letter-spacing:.12em}
+.brand b{font-weight:500;color:var(--amber)}
+.top-actions,.wave,.sound,.menu-button,.place,.walk-toggle,.keys,.roles,.scroll-tip{display:flex;align-items:center}
+.top-actions{gap:clamp(23px,2.4vw,46px)}
+.sound{height:44px}
+.wave{gap:2.5px;height:18px}
+.wave i{width:1.5px;border-radius:1px;background:currentColor}
+.sound[aria-pressed=true] .wave i{background:var(--amber);animation:beat .81s ease-in-out infinite alternate}
+@keyframes beat{from{transform:scaleY(.28)}to{transform:scaleY(1.25)}}
+.menu-button,.secondary,.round{border:1px solid #fff6;background:#10121454;backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
+.menu-button{gap:15px;height:44px;padding:0 20px;border-radius:50px}
+.menu-button i{width:19px;height:7px;border-block:1.5px solid currentColor}
+.heading{position:absolute;left:0;width:100%;text-align:center;pointer-events:none;transform:translateY(-50%);text-shadow:0 1px 20px #09151c66}
+.intro{top:32.3%}
+.wordmark{display:flex;align-items:center;flex-direction:column}
+.given{display:flex;align-items:center;gap:1.2em;text-transform:uppercase;letter-spacing:.65em;font-size:clamp(13px,min(1.3vw,2.25vh),26px);font-weight:600;margin-bottom:clamp(14px,2.5vh,36px);animation:rise .86s var(--ease) both}
+.given:before,.given:after{content:'';width:2.2em;height:1px;background:#f6edde8c}
+.given:before{margin-right:.65em}
+.wordmark svg{width:min(65.5vw,109vh);height:auto;filter:drop-shadow(0 4px 17px #0001);animation:logo-in 1.25s var(--ease) both}
+.roles{margin:clamp(15px,2.7vh,41px) auto 0;justify-content:center;gap:clamp(15px,1.75vw,36px);font-size:clamp(11px,min(.94vw,1.7vh),17px);font-weight:500;letter-spacing:.22em;text-transform:uppercase;animation:rise 1s .13s var(--ease) both}
+.roles svg{color:var(--amber)}
+.actions{position:absolute;left:0;right:0;top:83.7%;display:flex;align-items:center;justify-content:center;gap:13px;transform:translateY(-50%);pointer-events:none}
+.actions button{pointer-events:auto;animation:rise .88s .09s var(--ease) backwards}
+.actions button:nth-child(2){animation-delay:.16s}
+.pill{white-space:nowrap;border-radius:100px;padding:0 clamp(23px,2.05vw,36px);height:clamp(51px,6.3vh,64px);font-size:clamp(14px,1.02vw,17px);font-weight:600;letter-spacing:-.02em;gap:14px}
+.primary{color:#101315;background:var(--paper);border:1px solid transparent;box-shadow:0 6px 30px #0002}
+.secondary{background:#1513126b;min-width:142px}
+.round{border-radius:50%;height:46px;width:46px;flex-shrink:0}
+.bottom{bottom:var(--base);height:42px}
+.place{gap:12px;text-shadow:0 1px 6px #0009}
+.live-dot{background:var(--amber);height:6px;width:6px;box-shadow:0 0 13px #ffaa44;border-radius:50%}
+.place time{color:#c5c5c3;letter-spacing:.05em;padding-left:13px;border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
+.scroll-tip{position:absolute;left:50%;translate:-50% 0;gap:11px;height:44px;color:#eee;white-space:nowrap}
+.mouse{border:1.4px solid;border-radius:9px;width:14px;height:21px;display:grid;justify-content:center}
+.mouse:before{content:'';display:block;width:2px;height:5px;background:currentColor;border-radius:1px;margin-top:4px;animation:travel 1.95s infinite}
+@keyframes travel{0%,20%{transform:translateY(0);opacity:1}85%,100%{transform:translateY(5px);opacity:0}}
+.walk-toggle{margin-left:auto;gap:14px;height:44px}
+.keys{gap:3px}
+kbd{display:grid;place-items:center;border:1px solid #fff8;border-radius:4px;font:11px var(--mono);width:23px;height:23px;letter-spacing:0;background:#fff1}
+.waypoints{position:absolute;right:calc(var(--gutter) - 8px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column}
+.waypoints button{width:48px;height:29px;position:relative;justify-content:flex-end;padding-right:8px}
+.waypoints i{width:13px;height:2px;background:#fff9;box-shadow:0 1px 4px #0003;transition:width .4s var(--ease),background .4s}
+.waypoints button[aria-current] i,.waypoints button:hover i{width:30px;background:var(--amber)}
+.waypoints span{position:absolute;right:52px;white-space:nowrap;opacity:0;transition:.28s;translate:6px 0;pointer-events:none;background:#0b1015cd;padding:7px 12px;border-radius:4px}
+.waypoints button:is(:focus-visible,:hover) span{opacity:1;translate:0}
+.inner{top:28.3%}
+.eyebrow{display:inline-flex;align-items:center;gap:15px;color:#ffbc77;font-size:12px;letter-spacing:.15em}
+.eyebrow i{width:31px;height:1px;background:currentColor;opacity:.7}
+.inner .eyebrow{color:var(--paper);animation:rise .6s .1s var(--ease) both}
+.inner h1{text-transform:uppercase;font-size:min(7.7vw,13.2vh);letter-spacing:-.067em;margin-top:2.4vh;font-weight:900;line-height:.9;animation:logo-in .85s var(--ease) both}
+.walking .heading{top:21%;scale:.76;transform-origin:top center;opacity:.88}
+.walking .actions{top:81%}
+.stick,.swipe-word,.gamepad,.stick-label{display:none}
+@keyframes logo-in{from{transform:translateY(16px) scale(.947);opacity:0;filter:blur(7px)}to{transform:translateY(0) scale(1);opacity:1;filter:blur(0)}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(hover:hover){
+  .primary:hover{background:#ffbc75;transform:translateY(-3px)}
+  .secondary:hover,.round:hover,.menu-button:hover{background:#fffc;border-color:transparent;color:#101214;transform:translateY(-2px)}
+  .sound:hover,.walk-toggle:hover,.scroll-tip:hover{color:var(--amber)}
+  .walk-toggle:hover kbd{border-color:var(--amber)}
 }
-
-@media (min-width: 768px) {
-  :root {
-    --hud-gutter: 3rem;
-    --timeline-h: 5rem;
-  }
+@media(max-width:1000px){
+  .place time{display:none}
+  .wordmark svg{width:min(75vw,108vh)}
+  .roles{letter-spacing:.18em}
+  .move-hint{font-size:10px}
 }
-
-* {
-  -webkit-tap-highlight-color: transparent;
+@media(max-width:760px),(pointer:coarse){
+  .keys,.scroll-word,.move-hint{display:none}
+  .gamepad,.swipe-word{display:inline-block}
+  .stick{display:grid;place-items:center;position:absolute;bottom:4px;left:2px;border-radius:50%;width:96px;height:96px;background:#1118;backdrop-filter:blur(10px);border:1px solid #fff6;touch-action:none}
+  .stick i{width:40px;height:40px;border-radius:50%;background:#fff9;border:1px solid #fffd}
+  .stick-label{display:flex;align-items:center;gap:8px;position:absolute;bottom:calc(var(--base) + 111px);left:var(--gutter);font-size:9px}
+  .walking .actions{top:39%}
+  .walking .heading{top:20%}
 }
-
-html {
-  scroll-behavior: smooth;
-  /* Never let a full-bleed layer create a sideways scroll on a phone */
-  overflow-x: hidden;
+@media(max-width:760px){
+  .journey{--top:max(calc(env(safe-area-inset-top) + 12px),2.8svh);--base:max(calc(env(safe-area-inset-bottom) + 5px),2.8svh)}
+  .brand{gap:12px}.brand img{width:45px}.brand span{padding-left:12px;font-size:9px}
+  .top-actions{gap:14px}
+  .sound{width:38px}.sound>span:last-child{display:none}
+  .menu-button{height:40px;padding:0 16px;gap:11px}
+  .mono{font-size:10px}
+  .menu-button i{width:16px}
+  .wordmark svg{width:min(89vw,108vh)}
+  .given{font-size:13px;margin-bottom:2.2vh}
+  .intro{top:30%}
+  .roles{font-size:clamp(9px,2.44vw,12px);gap:clamp(9px,3.2vw,18px);letter-spacing:.145em;margin-top:2.35vh}
+  .roles svg{width:8px}
+  .waypoints{right:10px;top:53%}
+  .waypoints button{height:25px;width:36px}
+  .waypoints i{width:7px}
+  .waypoints button[aria-current] i,.waypoints button:hover i{width:17px}
+  .waypoints span{display:none}
+  .actions{top:83.3%;gap:10px}
+  .pill{font-size:14px;height:51px;padding:0 22px;gap:11px}
+  .secondary{min-width:0}
+  .inner{top:27%}
+  .inner h1{font-size:clamp(39px,12vw,85px);max-width:88%;margin:2vh auto 0}
+  .inner .eyebrow{font-size:10px}
+  .place{font-size:9px;gap:7px}
+  .place .live-dot{width:4px;height:4px}
+  .walk-toggle{gap:7px}
+  .scroll-tip{gap:7px}
+  .mouse{height:17px;width:11px}
 }
-
-body {
-  background-color: rgb(var(--rgb-bg));
-  color: rgb(var(--rgb-text));
-  font-family: 'Archivo', system-ui, sans-serif;
-  font-variation-settings: 'wdth' 100;
-  overscroll-behavior-y: none;
-  -webkit-font-smoothing: antialiased;
+@media(max-width:500px){
+  .place{display:none}
+  .scroll-tip{left:0;translate:0}
+  .intro{top:29%}
+  .walking .heading{top:20%}
+  .walking .actions{top:39%}
 }
-
-::selection {
-  background: rgb(var(--rgb-cue) / 0.28);
-  color: rgb(var(--rgb-text));
+@media(max-width:370px){.brand span{display:none}.pill{padding:0 15px;font-size:13px;gap:8px}.actions{gap:8px}}
+@media(max-height:560px) and (orientation:landscape){
+  .journey{--top:10px;--base:6px}
+  .brand span,.place time,.sound>span:last-child,.keys,.move-hint{display:none}
+  .gamepad{display:block}
+  .top-actions{gap:13px}
+  .brand img{width:39px}
+  .menu-button{height:35px;font-size:10px}
+  .given{font-size:10px;margin-bottom:8px}
+  .intro{top:31%}
+  .wordmark svg{width:88vh}
+  .roles{font-size:9px;gap:11px;margin-top:10px}
+  .pill,.round{height:40px;font-size:12px;padding:0 18px}
+  .round{width:40px}
+  .actions,.walking .actions{top:82%}
+  .walking .intro{top:24%}
+  .bottom{height:32px}
+  .scroll-tip{display:none}
+  .waypoints button{height:22px}
+  .inner h1{font-size:min(8vw,12vh)}
+  .stick{scale:.75;transform-origin:bottom left}
+  .stick-label{display:none}
 }
-
-/* Thin HUD scrollbar — visible, but in the language of the design.
-   (The old build hid scrollbars entirely, which removed a real
-   affordance on desktop for no design gain.) */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: rgb(var(--rgb-bg));
-}
-::-webkit-scrollbar-thumb {
-  background: rgb(var(--rgb-line));
-  border-radius: 0;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--rgb-cue) / 0.6);
-}
-html {
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--rgb-line)) rgb(var(--rgb-bg));
-}
-
-/* ══════════════════════════════════════════════════════════════
-   TYPE
-   Archivo is a variable font with a width axis (62–125). Condensed
-   heavy = broadcast lower-third. Expanded = station ident.
-   ══════════════════════════════════════════════════════════════ */
-@layer components {
-  .t-display {
-    font-family: 'Archivo', system-ui, sans-serif;
-    font-variation-settings: 'wdth' 68, 'wght' 800;
-    letter-spacing: -0.02em;
-    line-height: 0.86;
-    text-transform: uppercase;
-  }
-
-  .t-wide {
-    font-family: 'Archivo', system-ui, sans-serif;
-    font-variation-settings: 'wdth' 118, 'wght' 600;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-  }
-
-  .t-mono {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-variation-settings: normal;
-    letter-spacing: 0.06em;
-  }
-
-  .t-label {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 0.625rem;
-    line-height: 1;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    font-weight: 500;
-  }
-
-  /* ── Panels & chrome ─────────────────────────────────────── */
-  .hud-panel {
-    background: rgb(var(--rgb-panel) / 0.72);
-    border: 1px solid rgb(var(--rgb-line) / 0.55);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-  }
-
-  /* Crop marks — the four corner brackets on a framing chart */
-  .hud-brackets {
-    position: relative;
-  }
-  .hud-brackets::before,
-  .hud-brackets::after {
-    content: '';
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border: 1px solid rgb(var(--rgb-cue) / 0.55);
-    pointer-events: none;
-  }
-  .hud-brackets::before {
-    top: -1px;
-    left: -1px;
-    border-right: 0;
-    border-bottom: 0;
-  }
-  .hud-brackets::after {
-    bottom: -1px;
-    right: -1px;
-    border-left: 0;
-    border-top: 0;
-  }
-
-  /* Sprocket holes — film edge on clip cards */
-  .film-perf {
-    background-image: radial-gradient(
-      circle at 50% 50%,
-      rgb(var(--rgb-bg)) 0 38%,
-      transparent 39%
-    );
-    background-size: 14px 100%;
-    background-repeat: repeat-x;
-  }
-}
-
-@layer utilities {
-  /* Dynamic viewport height — avoids the iOS URL-bar jump that
-     100vh causes when Safari's chrome collapses on scroll. */
-  .h-dscreen {
-    height: 100vh;
-    height: 100dvh;
-  }
-  .min-h-dscreen {
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-
-  .px-gutter {
-    padding-left: var(--hud-gutter);
-    padding-right: var(--hud-gutter);
-  }
-
-  /* Keeps content clear of the fixed bottom timeline + home indicator */
-  .pb-timeline {
-    padding-bottom: calc(var(--timeline-h) + var(--sa-bottom) + 1.5rem);
-  }
-
-  .text-balance {
-    text-wrap: balance;
-  }
-}
-
-/* ══════════════════════════════════════════════════════════════
-   SIGNAL TEXTURE — scanlines + grain, sitting above content but
-   fully click-through.
-   ══════════════════════════════════════════════════════════════ */
-.fx-scanlines::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0 2px,
-    rgb(0 0 0 / 0.14) 2px 3px
-  );
-  mix-blend-mode: multiply;
-  opacity: 0.45;
-}
-
-.fx-grain::before {
-  content: '';
-  position: fixed;
-  inset: -50%;
-  z-index: 59;
-  pointer-events: none;
-  opacity: 0.16;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
-  animation: grain-drift 900ms steps(3) infinite;
-}
-
-@keyframes grain-drift {
-  0%   { transform: translate(0, 0); }
-  33%  { transform: translate(-3%, 2%); }
-  66%  { transform: translate(2%, -3%); }
-  100% { transform: translate(0, 0); }
-}
-
-/* Vignette so full-bleed footage never fights the type */
-.fx-vignette::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at center,
-    transparent 40%,
-    rgb(var(--rgb-bg) / 0.55) 100%
-  );
-}
-
-/* ══════════════════════════════════════════════════════════════
-   MOTION
-   ══════════════════════════════════════════════════════════════ */
-@keyframes rec-pulse {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.25; }
-}
-
-@keyframes bar-wipe {
-  from { transform: scaleX(0); }
-  to   { transform: scaleX(1); }
-}
-
-@keyframes signal-flicker {
-  0%, 100%   { opacity: 1; }
-  92%        { opacity: 1; }
-  93%        { opacity: 0.4; }
-  94%        { opacity: 1; }
-  97%        { opacity: 0.7; }
-  98%        { opacity: 1; }
-}
-
-@keyframes ticker-run {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
-}
-
-/* Hero entrance. `both` fill mode means the reduced-motion override below
-   (which collapses duration to ~0) still lands on the final frame. */
-@keyframes hud-rise {
-  from { transform: translateY(110%); }
-  to   { transform: translateY(0); }
-}
-
-@keyframes hud-fade {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* ══════════════════════════════════════════════════════════════
-   TITLE SEQUENCE
-   The opening beats, in order: the shutter opens to a scope frame,
-   the plate settles up from black, the name lands, the frame opens
-   out to full height.
-   All transform/opacity so the whole thing stays on the compositor.
-   ══════════════════════════════════════════════════════════════ */
-
-/* Letterbox: closed → scope bars → open. Anchored at each edge so
-   scaleY reads as the bar retracting rather than shrinking in place. */
-@keyframes letterbox {
-  0%   { transform: scaleY(1); }
-  40%  { transform: scaleY(0.11); }
-  68%  { transform: scaleY(0.11); }
-  100% { transform: scaleY(0); }
-}
-
-/* Plate settling: a slow push-in coming up out of black */
-@keyframes intro-settle {
-  from { transform: scale(1.18); filter: brightness(0.12); }
-  to   { transform: scale(1);    filter: brightness(1); }
-}
-
-/* Single-frame bloom as the name lands. Kept low — this sits over the whole
-   hero, so anything near half opacity reads as a white-out, not a flash. */
-@keyframes title-flash {
-  0%   { opacity: 0; }
-  9%   { opacity: 0.26; }
-  100% { opacity: 0; }
-}
-
-/* Cue rule drawn under the name */
-@keyframes cue-sweep {
-  0%   { transform: scaleX(0); opacity: 1; }
-  62%  { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(1); opacity: 0.4; }
-}
-
-/* Viewfinder marks snapping to the frame, then releasing */
-@keyframes mark-snap {
-  0%   { opacity: 0; transform: scale(1.6); }
-  30%  { opacity: 1; transform: scale(1); }
-  72%  { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1); }
-}
-
-/* Split-flap. Both halves pivot on the card's centre line, which is what
-   makes it read as one physical flap rather than two sliding panels. */
-@keyframes flap-out {
-  from { transform: rotateX(0deg); }
-  to   { transform: rotateX(-90deg); }
-}
-
-@keyframes flap-in {
-  from { transform: rotateX(90deg); }
-  to   { transform: rotateX(0deg); }
-}
-
-.anim-rec { animation: rec-pulse 1.4s ease-in-out infinite; }
-.anim-flicker { animation: signal-flicker 6s linear infinite; }
-.anim-rise { animation: hud-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.anim-fade { animation: hud-fade 0.75s cubic-bezier(0.16, 1, 0.3, 1) both; }
-
-/* ══════════════════════════════════════════════════════════════
-   REDUCED MOTION — strip the decorative layers entirely rather
-   than just slowing them down.
-   ══════════════════════════════════════════════════════════════ */
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-  .fx-grain::before {
-    display: none;
-  }
-  .fx-scanlines::after {
-    opacity: 0.25;
-  }
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

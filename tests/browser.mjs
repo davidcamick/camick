@@ -1,0 +1,69 @@
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+import { mkdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+// Isolated build smoke tests. Never send traffic to the live portfolio, social
+// profiles, or third-party film providers during continuous integration.
+const server=await preview({preview:{host:'127.0.0.1',port:4173,strictPort:true}})
+const origin='http://127.0.0.1:4173'
+const browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+await mkdir('review',{recursive:true})
+const errors=[]
+try {
+  for(const [name,width,height,mobile] of [['desktop',1440,900,false],['phone',390,844,true]]){
+    const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
+    p.setDefaultTimeout(18000)
+    p.on('pageerror',e=>errors.push(e.message))
+    p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,body:'',contentType:'text/html'}))
+    await p.goto(origin)
+    const button=text=>p.getByRole('button',{name:text,exact:true})
+    const snap=async label=>{
+      await p.waitForTimeout(1550)
+      const layout=await p.evaluate(()=>[...document.querySelectorAll('main > .heading, main > .actions > button, main > header button,dialog[open] h2')].filter(el=>el.offsetWidth>0).map(el=>{
+        const b=el.getBoundingClientRect()
+        return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
+      }))
+      for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
+      await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
+      console.log(name,label,layout)
+    }
+    await p.locator('.journey.ready').waitFor()
+    await snap('home')
+    await button('Explore').click()
+    await button('View 4 films').waitFor()
+    await snap('football')
+    await button('View 4 films').click()
+    assert.equal(await p.locator('dialog .card').count(),4)
+    await snap('gallery')
+    await p.locator('dialog .card').first().click()
+    await p.locator('iframe[src*="1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe"]').waitFor()
+    await button('Close').click()
+    if(mobile){
+      await button('Walk').tap()
+      await p.locator('[data-stick]').waitFor()
+      await button('Exit walk').tap()
+    }else{
+      await p.keyboard.down('w')
+      await button('Exit walk').waitFor()
+      await p.keyboard.up('w')
+      await p.keyboard.press('Escape')
+      await p.mouse.wheel(0,600)
+      await button('View 7 films').waitFor()
+    }
+    await button('Menu').click()
+    await p.locator('dialog .index-row').nth(4).click()
+    await button('View projects').click()
+    await p.getByText('Feed Bama',{exact:true}).waitFor()
+    await button('Close').click()
+    await p.goto(origin+'/resume/')
+    await p.locator('dialog a[href$=".pdf"]').waitFor()
+    await p.close()
+  }
+  assert.deepEqual(errors,[])
+} finally {
+  if(errors.length)console.log(errors)
+  await browser.close()
+  await new Promise(r=>server.httpServer.close(r))
+}

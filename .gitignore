@@ -6,3 +6,5 @@ dist
 
 # Video masters — kept locally, never deployed or committed
 masters/
+
+review/
