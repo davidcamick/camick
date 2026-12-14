@@ -201,7 +201,8 @@ try {
     if(!mobile){
       // Walk to an actual projection in mouse-look mode. Opening a film
       // should release the cursor. WASD must reacquire it on every return.
-      const look=()=>p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'),null,{timeout:13000})
+      const look=()=>p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas')&&
+        document.querySelector('.move-hint')?.textContent.includes('Mouse look'),null,{timeout:13000})
       await p.keyboard.down('w')
       await look()
       await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[1])<2.35,null,{timeout:28000})
@@ -217,10 +218,18 @@ try {
         await button('Exit walk').waitFor()
         await p.keyboard.press(key)
         await look()
+        const yaw=Number((await canvas.getAttribute('data-pose')).split(',')[2])
+        const dx=key==='s'?12:-12
+        await canvas.dispatchEvent('mousemove',{movementX:dx,movementY:0,bubbles:true})
+        await p.waitForFunction(goal=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-goal)<.004,
+          yaw-dx*.00215,{timeout:12000})
       }
       console.log('WASD restored mouse look after closing the film twice')
       await p.evaluate(()=>document.exitPointerLock())
-      await button('Full tour').waitFor()
+      await p.waitForFunction(()=>!document.pointerLockElement,null,{timeout:12000})
+      console.log('Museum after mouse release',await p.evaluate(()=>[location.hash,document.querySelector('main').className,
+        document.querySelector('.move-hint')?.textContent,document.querySelector('.replay')?.textContent]))
+      await button('Full tour').waitFor({timeout:12000})
       await button('Go to The slate').click()
       await snap('slate')
       await button('Go to Fall rush 2026').click()

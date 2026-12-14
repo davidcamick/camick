@@ -23,7 +23,12 @@ function requestLook(s,node){
   const ticket={}
   s.lockRequest=ticket
   const failed=()=>{if(s.lockRequest===ticket)s.lockRequest=null}
-  try{node.requestPointerLock()?.catch(failed)}catch{failed()}
+  // The promise can resolve before pointerlockchange is delivered. Remember
+  // the grant even if the user releases it before that queued event runs.
+  const granted=()=>{
+    if(s.lockRequest===ticket&&document.pointerLockElement===node)s.captured=true
+  }
+  try{node.requestPointerLock()?.then(granted,failed)}catch{failed()}
 }
 function unlock(s){
   // A late pointerlockchange after a film opens mustn't end the walk.
