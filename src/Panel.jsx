@@ -3,6 +3,8 @@ import { ArrowLeft, ArrowUpRight, ArrowRight, Download, Play, Pause, X, Instagra
 import { asset } from './data/asset'
 import { chapters, films, reel, projects, padded, email, instagram, resume } from './data/catalog.mjs'
 
+import ArtistCredits from './ArtistCredits'
+
 const portrait = '/assets/other assets/hero-me.jpg'
 
 function ContactLinks() {
@@ -186,20 +188,39 @@ function Showcase({j,playing}) {
   const {chapter:c}=j
   const list=c.films
   const [details,setDetails]=useState(false)
+  const [credits,setCredits]=useState(false)
   const active=list.findIndex(f=>f.id===playing?.id)
   const [selected,setSelected]=useState(()=>Math.max(0,active,list.findIndex(f=>f.id===j.selectedFilm)))
   const pos=active>=0?active:selected
   const film=list[pos]
   const touch=useRef(null), holder=useRef(null)
+  const showCredits=()=>{
+    // Unmount the remote player to stop the soundtrack while reading.
+    if(playing)j.open('gallery')
+    setSelected(pos)
+    setDetails(false)
+    setCredits(true)
+  }
   const step=to=>{
+    if(c.additionalArtists&&!credits&&to===list.length)return showCredits()
     const index=(to+list.length)%list.length
-    if(index===pos)return
+    if(index===pos&&!credits)return
     const panel=holder.current?.closest('.panel-content')
     if(panel)panel.scrollTop=0
+    setCredits(false)
     setDetails(false)
     setSelected(index)
     if(playing)j.open(list[index].id)
   }
+  const move=direction=>step(credits?(direction<0?pos:0):pos+direction)
+  const previousCredits=useRef(false)
+  useEffect(()=>{
+    if(credits===previousCredits.current)return
+    previousCredits.current=credits
+    const panel=holder.current?.closest('.panel-content')
+    if(panel)panel.scrollTop=0
+    holder.current?.querySelector(credits?'.artist-credits h2':'.showcase-play')?.focus({preventScroll:true})
+  },[credits])
   // Keep the same selection when returning from a deep-linked player.
   useEffect(()=>{
     if(active>=0){setSelected(active);setDetails(false)}
@@ -213,7 +234,7 @@ function Showcase({j,playing}) {
     if(e.altKey||e.metaKey||e.ctrlKey||e.repeat)return
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       e.preventDefault()
-      step(pos+(e.key==='ArrowRight'?1:-1))
+      move(e.key==='ArrowRight'?1:-1)
     }
   }
   useEffect(()=>{
@@ -226,11 +247,12 @@ function Showcase({j,playing}) {
     if(!start||e.changedTouches.length!==1)return
     const {clientX,clientY}=e.changedTouches[0]
     const dx=clientX-start.clientX,dy=clientY-start.clientY
-    if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)step(pos+(dx<0?1:-1))
+    if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)move(dx<0?1:-1)
   }
-  return <article ref={holder} className="showcase" data-film={film.id}>
-    <div className="showcase-main" onTouchStart={e=>{touch.current=e.touches.length===1?e.touches[0]:null}}
-        onTouchEnd={swipe} onTouchCancel={()=>{touch.current=null}}>
+  return <article ref={holder} className="showcase" data-film={credits?undefined:film.id}
+      onTouchStart={e=>{touch.current=e.touches.length===1?e.touches[0]:null}}
+      onTouchEnd={swipe} onTouchCancel={()=>{touch.current=null}}>
+    {credits?<ArtistCredits chapter={c} select={step} back={()=>step(pos)}/>:<div className="showcase-main">
       <div className="screen feature-screen" key={'frame-'+film.id}>
         {playing?<Embed film={film}/>:<Poster film={film} play={()=>j.open(film.id)}/>}
       </div>
@@ -248,6 +270,10 @@ function Showcase({j,playing}) {
         <div id="collection" className="collection" hidden={!details||!!playing}>
           <p>{c.intro}</p><p>{c.detail}</p>
         </div>
+        {c.additionalArtists&&<button className="artist-link" aria-label="Artist credits" onClick={showCredits}>
+          <span>Artist credits{!playing&&<small>{c.additionalArtists.join(', ')} & more</small>}</span>
+          <ArrowRight size={17}/>
+        </button>}
       </div>
       <nav className="film-nav" aria-label="Browse films">
         <button className="round" aria-label="Previous film" onClick={()=>step(pos-1)}><ArrowLeft size={20}/></button>
@@ -257,7 +283,7 @@ function Showcase({j,playing}) {
             aria-current={i===pos?'true':undefined}><i/></button>)}</div>
         <button className="round" aria-label="Next film" onClick={()=>step(pos+1)}><ArrowRight size={20}/></button>
       </nav>
-    </div>
+    </div>}
   </article>
 }
 

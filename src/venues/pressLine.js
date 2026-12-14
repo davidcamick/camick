@@ -4,12 +4,13 @@
 // operator, cable case and folding workbench don't each cost a draw call.
 import * as T from 'three'
 import { yard, plays } from './drive.mjs'
+import { crimson, scriptA } from './alabamaMark.js'
 
 const {sin,cos,PI,sqrt}=Math
-const ink=0x19191d,steel=0x838389,crimson=0x9d1326,sun=0xff7500,ivory=0xe9e4db
+const ink=0x19191d,steel=0x838389,homeKit=0x9d1326,sun=0xff7500,ivory=0xe9e4db
 const signs=[-1,1]
 
-export function pressLine(root,stone,lights,mobile,batch,surface,type,scriptA){
+export function pressLine(root,stone,lights,mobile,batch,surface,type){
   let seed=25032
   const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
   const choose=list=>list[Math.floor(rand()*list.length)]
@@ -21,7 +22,7 @@ export function pressLine(root,stone,lights,mobile,batch,surface,type,scriptA){
     ctx.fillStyle='#101018';ctx.fillRect(x+6,5,90,118)
     type(ctx,String(5+5*i),x+51,66,75,69,'#ffe76a')
   }
-  ctx.fillStyle='#7e0b24';ctx.fillRect(0,128,1024,128)
+  ctx.fillStyle=crimson;ctx.fillRect(0,128,1024,128)
   scriptA(ctx,88,192,98,'white')
   type(ctx,'ALABAMA',569,194,676,68)
   ctx.fillStyle='#fc6604';ctx.fillRect(0,256,1024,128)
@@ -51,7 +52,7 @@ export function pressLine(root,stone,lights,mobile,batch,surface,type,scriptA){
   // Team work areas, equipment trunks with hardware, bench fans, coolers,
   // and folded sideline shelters just behind the coaches' areas.
   for(const s of signs){
-    const dye=s===1?crimson:sun
+    const dye=s===1?homeKit:sun
     for(let mark=-9;mark<=9;mark++){
       const k=9-Math.abs(mark)
       const x=25.92*s,z=mark*yard*5

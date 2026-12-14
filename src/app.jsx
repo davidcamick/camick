@@ -2,6 +2,7 @@ import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, ScanLine, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
 import { chapters, padded, instagram, profile, films } from './data/catalog.mjs'
+import { scriptPath, scriptViewBox, crimson } from './venues/alabamaMark.js'
 import { gameState } from './venues/drive.mjs'
 import { cuts, isVenue } from './venues/routes.mjs'
 import { max } from './world/route.mjs'
@@ -47,14 +48,15 @@ function Broadcast({state}){
     return ()=>clearInterval(id)
   },[state])
   return <div className="game-clock mono" aria-label="Simulated game">
-    <span>ALA <b>{play.bama}</b></span><span>TEN <b>{play.tennessee}</b></span>
+    <span style={{background:crimson}}><svg className="tide-mark" aria-label="Alabama" role="img" viewBox={scriptViewBox}>
+      <path d={scriptPath} fill="currentColor"/></svg><b>{play.bama}</b></span><span>TEN <b>{play.tennessee}</b></span>
     <span>Q4　{play.clock}</span><span>{play.down}</span>
   </div>
 }
 function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
   const venue=isVenue(index)
-  const sceneTitle=j.spot||chapter.name
+  const sceneTitle=j.touring&&!j.replaying?chapter.name:j.spot||chapter.name
   const prompt=j.focus===8?'Watch game':j.focusedTitle|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
     index===0?'Cover reel + résumé':venue?'View '+chapter.films.length+' films':chapter.name)
   return <>
@@ -104,18 +106,18 @@ function Controls({journey:j}) {
         <a className="pill primary" href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>@davidcamick <ArrowUpRight size={16}/></a></>:!index?<><button className="pill primary" onClick={()=>open('reel')}><Play size={16} fill="currentColor" strokeWidth={1.8}/>Cover reel + résumé</button>
         <button className="pill secondary" disabled={j.graphics==="loading"} onClick={()=>j.graphics==="fallback"?open("menu"):mode(true,true)}>Explore <Footprints size={17}/></button></>:
         <><button className="round" aria-label="Previous location" onClick={()=>go(index-1)}><ChevronLeft size={20}/></button>
-        <button className="pill primary" onClick={()=>open('gallery')}>{index===4?'View projects':index===5?'About me':index===6?'Life Teen films':'View '+chapter.films.length+' films'} <ArrowUpRight size={18}/></button>
+        <button className={'pill primary'+(!j.touring&&!j.following?' view-ready':'')} onClick={()=>open('gallery')}>{index===4?'View projects':index===5?'About me':index===6?'Life Teen films':'View '+chapter.films.length+' films'} <ArrowUpRight size={18}/></button>
         <button className="round" aria-label={index===max?'Back to start':'Next location'} onClick={()=>go(index===max?0:index+1)}>{index===max?<ArrowUp size={18}/>:<ChevronRight size={20}/>}</button></>}
     </div>
     <Waypoints index={index} go={go}/></>}
     {!walking&&venue&&j.graphics==='ready'&& <button onClick={j.touring?j.finish:j.replay} className="replay mono">
-      {j.touring?<><SkipForward size={14}/>Skip tour</>:<><RotateCcw size={14}/>Replay tour</>}
+      {j.touring?<><SkipForward size={14}/>{j.replaying?'Skip tour':'Skip'}</>:<><RotateCcw size={14}/>Full tour</>}
     </button>}
     <footer className="bottom">
       {walking?<><Stick s={j.state}/><span className="move-hint mono">WASD move &nbsp; / &nbsp; {j.locked?"Mouse":"Drag"} look &nbsp; / &nbsp; Shift run &nbsp; / &nbsp; Esc exit</span></>:<Location/>}
       {!walking && <button className="scroll-tip mono" onClick={()=>go(index===max?0:index+1)}>
         {index===max?<ArrowUp size={15}/>:<i className="mouse"/>}
-        <span>{index===max?'Back to start':<><span className="scroll-word">Scroll</span><span className="swipe-word">Swipe</span> to tour</>}</span>
+        <span>{index===max?'Back to start':<><span className="scroll-word">Scroll</span><span className="swipe-word">Swipe</span> to browse</>}</span>
       </button>}
       {j.graphics!=='fallback'&& <button className="walk-toggle mono" aria-label={walking?"Exit walk":"Walk"} aria-pressed={walking} onClick={()=>walking?j.leaveWalk():mode(true,true)}>
         {walking?<><X size={16}/>Exit walk</>:<><span className="keys" aria-hidden="true">{[...'WASD'].map(k=><kbd key={k}>{k}</kbd>)}</span><Gamepad2 className="gamepad" size={21}/><span>Walk</span></>}

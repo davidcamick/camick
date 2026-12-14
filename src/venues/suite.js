@@ -5,6 +5,7 @@ import { filmScreen } from '../world/filmScreen.js'
 import { suiteScreens } from './suitePath.mjs'
 import { suiteLight } from './suiteLight.js'
 import { gameState } from './drive.mjs'
+import { crimson, roundel, scriptA } from './alabamaMark.js'
 
 // Interior finishes reference the Founders suite at Bryant-Denny.
 // https://alsd.com/content/bryant-denny-stadium
@@ -98,13 +99,6 @@ function letter(c,text,x,y,size,max,ink='#ffeac3',tracking=0,font='Arial'){
   c.textBaseline='middle'
   c.fillText(text,x,y,max)
 }
-function logo(c,x,y,size,ink){
-  c.save()
-  c.translate(x-size*.5,y-size*.5);c.scale(size,size)
-  c.fillStyle=ink
-  c.fill(new Path2D('M.05 .41 C.02 .15 .61 .01 .84 .028 C.95 .076 .79 .119 .77 .286 C.68 .75 .699 .924 .936 .77 C.77 1.089 .515 1.018 .598 .646 L.434 .646 C.043 1.23 -.069 .879 .099 .719 C.055 .932 .251 .784 .34 .641 C.237 .642 .237 .537 .344 .455 L.318 .524 L.422 .531 C.524 .375 .633 .263 .738 .108 C.464 .169 .018 .443 .295 .295 C.169 .469 .065 .502 .05 .41 M.515 .532 L.616 .534 L.692 .272Z'),'evenodd')
-  c.restore()
-}
 function panel(root,name,text,x,y,z,angle,width,height,power=1.2,space=6){
   artwork(root,name,width,height,x,y,z,angle,(c,w,h)=>{
     letter(c,text,w*.5,h*.56,h*.75,w*.99,'#ffe5bc',space)
@@ -134,10 +128,11 @@ function scoreStrip(root,b){
       const block=(x,color,name,score)=>{
         c.fillStyle=color;c.fillRect(x,0,302,h)
         c.fillStyle='#0004';c.fillRect(x+201,0,101,h)
-        letter(c,name,x+100,h*.534,33,173,'#fff',1)
+        if(name==='ALABAMA')scriptA(c,100,h/2,h*.76,'#fff')
+        else letter(c,name,x+100,h*.534,33,173,'#fff',1)
         letter(c,String(score),x+252,h*.527,63,84,'#fff')
       }
-      block(0,'#9f1131','ALABAMA',g.bama)
+      block(0,crimson,'ALABAMA',g.bama)
       block(302,'#c35604','TENNESSEE',g.tennessee)
       letter(c,'Q4',661,h*.55,32,74,'#d4cabc',1)
       letter(c,g.clock,776,h*.54,50,142,'#ffdc9c',0,'monospace')
@@ -237,15 +232,15 @@ function hall(root,b){
         const g=c.createLinearGradient(0,0,w,h)
         g.addColorStop(0,'#70152a');g.addColorStop(.66,'#460e1b');g.addColorStop(1,'#200914')
         c.fillStyle=g;c.fillRect(0,0,w,h)
-        logo(c,521,433,894,'#ffb38020')
         c.strokeStyle='#c39f6d';c.lineWidth=3
         c.strokeRect(23,23,w-46,h-46)
         for(let m=0;m<49;m++){
           c.beginPath();c.moveTo(-4,155+m*8);c.bezierCurveTo(235,86+m*12,628,844-m*5,1034,230+m*13);c.strokeStyle='#e9cd8d18';c.stroke()
         }
-        letter(c,'NATIONAL CHAMPIONS',512,235,40,878,'#f6d1a5',9)
-        letter(c,t,512,486,138,874,'#fff8ee',0,'Georgia')
-        letter(c,'THE UNIVERSITY OF ALABAMA',512,756,23,882,'#f6d1a5',8)
+        roundel(c,512,216,248)
+        letter(c,'NATIONAL CHAMPIONS',512,428,40,878,'#f6d1a5',9)
+        letter(c,t,512,602,138,874,'#fff8ee',0,'Georgia')
+        letter(c,'THE UNIVERSITY OF ALABAMA',512,805,23,882,'#f6d1a5',8)
       },.68)
     }
   }
@@ -287,8 +282,11 @@ function displays(root,b,invalidate){
       for(let x=-1240;x<w;x+=18){
         c.beginPath();c.moveTo(x,0);c.lineTo(x+1240,h);c.lineWidth=4;c.strokeStyle='#f4d8a608';c.stroke()
       }
-      logo(c,520,561,687,'#f7e9d0')
-      letter(c,'CRIMSON  TIDE',526,1030,45,759,'#e4ad7c',17)
+      if(s>0)roundel(c,w/2,h/2,834)
+      else {
+        scriptA(c,w/2,545,749,'#fff')
+        letter(c,'CRIMSON  TIDE',w/2,1030,45,759,'#e4ad7c',17)
+      }
     },.72)
   }
   suiteScreens.forEach(([s,z],i)=>{

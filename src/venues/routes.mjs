@@ -12,8 +12,8 @@ export const cuts=[[],suiteCuts,clubCuts,museumCuts]
 export const gateZ=i=>(i-2)*6.9
 export const tracks=[null,suiteTrack,clubTrack,museumTrack]
 const keys=['x','z','yaw','pitch','eye','roll']
-export function shot(zone,t){
-  const line=tracks[zone]
+export const shot=(zone,t)=>sampleTrack(tracks[zone],t)
+function sampleTrack(line,t){
   let n=1
   while(n<line.length-1 && line[n][0]<t)n++
   const a=line[n-1],b=line[n],prev=line[max(0,n-2)],next=line[min(n+1,line.length-1)]
@@ -28,6 +28,73 @@ export function shot(zone,t){
 }
 export function endpoint(i,portrait){
   return isVenue(i)?shot(i,Infinity):makePose(i,portrait)
+}
+
+// Scrolling uses one move per chapter. Keep the last frame and its clock
+// identical to the long replay, so walking and the close-up lens start
+// in the same spot regardless of how someone arrived.
+const arrivals=[null,[
+  [0, .04,11.7, .005,.04,1.55,0],
+  [.91,-.06,7.07,-.004,-.044,1.61,0],
+  [1.54,-.04,4.36,-.006,-.132,1.7,0],
+  [2.2,...suiteTrack.at(-1).slice(1)]
+],[
+  [0,14.86,-14.83,1.62,.02,2.79,0],
+  [.86,8.24,-14.80,1.91,.045,2.84,.004],
+  [1.51,3.38,-14.69,2.52,-.04,2.98,.005],
+  [2.08,.21,-14.83,3.12,-.048,3.07,.002],
+  [2.52,...clubTrack.at(-1).slice(1)]
+],[
+  [0,0,8.35,0,.025,1.57,0],
+  [1.02,...museumTrack.at(-1).slice(1)]
+]]
+
+export function browse(start,zone,dest,portrait,fade=0){
+  const before={...start},end=endpoint(dest,portrait)
+  const facing=cos(end.yaw-start.yaw),distance=hypot(start.x-end.x,start.z-end.z)
+  const track=arrivals[dest]
+  // Reversing before a scene change should bring the current view straight
+  // back, without restarting the arrival or resetting the game clock.
+  if(zone===(track?dest:0)&&distance<.001&&facing>.99999&&abs(end.pitch-start.pitch)<.001){
+    const duration=.15
+    return {duration,sample(time,s){
+      s.zone=zone;s.pose={...end};s.shotTime=null
+      s.progress=clamp(time/duration,0,1)
+      s.cut=fade*(1-smooth(s.progress))
+    }}
+  }
+  // Avoid a long trip around the studio divider or a rapid 180° pan.
+  // Start a little behind each print, respecting the workstation and bench.
+  let dolly,swap=.16*(1-fade)
+  if(!track){
+    if(!zone&&facing>.35&&distance<5)dolly=plan(before,dest,portrait)
+    if(dolly?.duration<=1.65)swap=0
+    else{
+      const from={...end}
+      move(from,1.35*sin(end.yaw),1.35*cos(end.yaw))
+      dolly=plan(from,dest,portrait)
+    }
+  }
+  const duration=swap+(track?track.at(-1)[0]:min(1.1,dolly.duration))
+  function sample(time,s){
+    const t=clamp(time,0,duration)
+    s.progress=t/duration
+    s.shotTime=null
+    if(t<swap){
+      s.zone=zone;s.pose={...before};s.cut=fade+(1-fade)*smooth(t/swap)
+      return
+    }
+    s.zone=track?dest:0
+    s.cut=(swap?1:fade)*(1-smooth(min(1,(t-swap)/.23)))
+    if(track){
+      s.pose=sampleTrack(track,t-swap)
+      s.shotTime=tracks[dest].at(-1)[0]-(duration-t)
+    }else{
+      s.pose={...end}
+      dolly((t-swap)/(duration-swap),s.pose)
+    }
+  }
+  return {duration,sample}
 }
 
 // Approach a real doorway first. The short black interval is the only place

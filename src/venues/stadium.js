@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { gameState, driveTime, plays, playIndex } from './drive.mjs'
 import { pressLine } from './pressLine.js'
+import { crimson, roundel, scriptA } from './alabamaMark.js'
 
 const { PI,sin,cos,atan2,hypot,abs,max,floor }=Math
 const yard=.9144, endZone=60*yard, edge=80*.3048
@@ -162,16 +163,6 @@ function type(ctx,message,x,y,w,h,color='#fff',face='Arial'){
   ctx.restore()
 }
 
-function scriptA(ctx,x,y,width,color){
-  ctx.save()
-  ctx.translate(x,y)
-  ctx.scale(width/100,width/100)
-  ctx.fillStyle=color
-  // Script pennant, hook and cross stroke of the painted A.
-  ctx.fill(new Path2D('M-44 -24 C-24 -23 -19 -43 3 -43 C18 -43 23 -43 39 -56 C18 -28 24 -7 18 9 C24 8 35 3 41 -7 C39 5 31 15 16 20 C13 32 19 42 30 29 C26 41 8 51 3 35 L2 23 C-9 23 -15 15 -24 20 L-33 31 C-41 42 -32 46 -25 31 C-26 46 -46 54 -50 42 C-52 36 -47 25 -36 23 C-22 4 -15 -20 9 -30 C-5 -30 -22 -7 -44 -24 Z M-17 8 Q-9 6 2 11 C7 -4 4 -15 21 -35 C1 -27 -9 -3 -17 8 Z'),'evenodd')
-  ctx.restore()
-}
-
 // Custom varsity block alphabet for the broad chamfered end-zone lettering.
 const glyphs={
   A:'M0 10V8H.8L3 0H7L9.2 8H10V10H6V8H6.9L6.6 7H3.4L3.1 8H4V10ZM4 5H6L5 1.7Z',
@@ -210,7 +201,7 @@ function pitch(root,mobile){
   ctx.translate(size/2,size);ctx.scale(scale,scale)
   ctx.fillStyle='#495629';ctx.fillRect(-45,-90,90,180)
   ctx.fillStyle='#507433';ctx.fillRect(-33,-62,66,124)
-  const white='#f0f1e3',red='#a31834'
+  const white='#f0f1e3',red=crimson
   ctx.fillStyle=white;ctx.fillRect(-edge-1.82,-endZone-1.82,2*edge+3.64,2*endZone+3.64)
   for(let i=-10;i<10;i++){
     ctx.fillStyle=(i%2===0?'#548d3c':'#538737')
@@ -269,21 +260,7 @@ function pitch(root,mobile){
     ctx.restore()
   }
   ctx.save();ctx.rotate(-PI/2)
-  const disk=(r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,PI*2);ctx.fill()}
-  disk(6.93,white);disk(6.73,red);disk(4.52,white);disk(4.36,red);disk(4.25,white)
-  for(const side of [-1,1]){
-    const letters=side<0?'ALABAMA':'CRIMSON TIDE'
-    for(let i=0;i<letters.length;i++){
-      ctx.save()
-      ctx.rotate((i-(letters.length-1)/2)*(side<0?.289:-.218))
-      type(ctx,letters[i],0,side*5.61,.88,1.12,white)
-      ctx.restore()
-    }
-  }
-  for(const s of [-1,1]){
-    ctx.fillStyle=white;ctx.beginPath();ctx.arc(s*5.45,0,.41,0,2*PI);ctx.fill()
-  }
-  scriptA(ctx,0,.16,6.11,red)
+  roundel(ctx,0,0,13.86)
   ctx.restore()
   const grass=new T.MeshBasicMaterial({map})
   grass.onBeforeCompile=shader=>{
@@ -391,7 +368,7 @@ function ribbon(fixed){
     const stamp=state.clock+state.down
     if(stamp===previous)return
     previous=stamp
-    ctx.fillStyle=fixed?'#91132e':'#980822'
+    ctx.fillStyle=fixed?'#91132e':crimson
     ctx.fillRect(0,0,2048,128)
     for(let j=0;j<4;j++){
       const x=j*512
@@ -406,9 +383,9 @@ function ribbon(fixed){
           type(ctx,'SEC',x+256,65,121,80)
         }else type(ctx,['','YETI','REGIONS','ALABAMA'][j],x+256,66,j===1?272:397,j===1?75:58,'#f7eee1')
       }else if(touchdown){
-        ctx.fillStyle=j%2?'#a30728':'#ffeede';ctx.fillRect(x,0,512,128)
+        ctx.fillStyle=j%2?crimson:'#fff';ctx.fillRect(x,0,512,128)
         if(j%2)type(ctx,'TOUCHDOWN',x+256,66,452,74)
-        else for(let i=1;i<4;i++)scriptA(ctx,x+i*128,64,93,'#9e0024')
+        else for(let i=1;i<4;i++)scriptA(ctx,x+i*128,64,93)
       }else if(j===1){
         ctx.fillStyle='#171521';ctx.fillRect(x,0,512,128)
         type(ctx,'Q4',x+53,65,66,63)
@@ -416,12 +393,12 @@ function ribbon(fixed){
         type(ctx,state.down,x+371,65,219,53)
       }else if(j===3){
         ctx.fillStyle='#c45108';ctx.fillRect(x+256,0,256,128)
-        type(ctx,'ALA',x+68,66,93,45)
+        scriptA(ctx,x+68,64,88,'#fff')
         type(ctx,String(state.bama),x+185,66,97,68)
         type(ctx,'TEN',x+322,66,96,45)
         type(ctx,String(state.tennessee),x+442,66,96,68)
       }else{
-        scriptA(ctx,x+69,64,90,'#fff6ed')
+        scriptA(ctx,x+69,64,90,'#fff')
         type(ctx,j===0?'ROLL TIDE':'ALABAMA',x+310,65,348,61)
       }
     }
@@ -663,15 +640,16 @@ function cornerDisplays(root,stone){
         ctx.lineTo(x+117+65*k,0);ctx.lineTo(x+22+65*k,280);ctx.fill()
       }
     }
-    tile(0,294,'#6b051a','#ce0830')
+    tile(0,294,'#6b051a',crimson)
     tile(474,294,'#ff8400','#b34700')
-    type(ctx,'ALABAMA',147,51,241,49)
+    scriptA(ctx,50,51,66,'#fff')
+    type(ctx,'ALABAMA',185,51,179,42)
     type(ctx,'TENNESSEE',621,51,252,46)
     type(ctx,String(state.bama),147,184,212,142)
     type(ctx,String(state.tennessee),621,184,212,142)
     type(ctx,'Q4',384,56,91,53,'#c2bec5')
     type(ctx,state.clock,384,183,151,74,'#ffdfaa')
-    ctx.fillStyle=touchdown?'#ad0125':'#050711'
+    ctx.fillStyle=touchdown?crimson:'#050711'
     ctx.fillRect(0,285,768,99)
     if(touchdown){
       type(ctx,'TOUCHDOWN',384,333,466,53)
@@ -716,7 +694,7 @@ function goalposts(root,stone){
   const poleMaterial=new T.MeshStandardMaterial({color:0xffcd11,emissive:0xffc111,
     emissiveIntensity:.43,roughness:.38,metalness:.18})
   const [ctx,pad]=surface(512,512)
-  ctx.fillStyle='#991437';ctx.fillRect(0,0,512,512)
+  ctx.fillStyle=crimson;ctx.fillRect(0,0,512,512)
   for(const c of [128,384]){
     scriptA(ctx,c,101,136,'#fff')
     ctx.save();ctx.translate(c,321);ctx.rotate(-PI/2)
@@ -954,8 +932,8 @@ function flags(root,stone,light){
   for(let i=0;i<years.length;i++){
     const u=i%6,v=floor(i/6)
     const px=u*256,py=v*160
-    c.fillStyle='#a51535';c.fillRect(px,py,256,160)
-    scriptA(c,px+128,py+52,85,'#fff8e7')
+    c.fillStyle=crimson;c.fillRect(px,py,256,160)
+    scriptA(c,px+128,py+52,85,'#fff')
     type(c,String(years[i]),px+129,py+121,161,45,'#fff9ee')
     const x=(i-8.5)*5.38,z=127.52-.00164*x*x,y=50.1
     stone.block(x,y+2.1,z,.057,6.8,.065,0xa1a09a)
@@ -1002,7 +980,7 @@ export function stadium(mobile=false,invalidate=()=>{}){
   reserves(root,stone,mobile)
   goalposts(root,stone)
   const wind=flags(root,stone,lights)
-  const markers=pressLine(root,stone,lights,mobile,batch,surface,type,scriptA)
+  const markers=pressLine(root,stone,lights,mobile,batch,surface,type)
   stone.finish()
   lights.finish()
   root.userData.update=(t,reduced)=>{

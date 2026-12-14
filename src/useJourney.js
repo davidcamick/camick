@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { chapters, films, instagram, indexOfFilm } from './data/catalog.mjs'
 import { address, route, clamp, max } from './world/route.mjs'
 import { isPortrait } from './studio/motion.mjs'
-import { guide, endpoint, shot, gateZ, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
+import { browse, guide, endpoint, shot, gateZ, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
+import { scrollDrive } from './world/scrollDrive.mjs'
 import { createSound } from './world/sound'
 
 const current=()=>address(location.hash || location.pathname)
@@ -12,7 +13,23 @@ function stop(s){
   s.keys.clear()
   s.stickX=s.stickY=s.speed=s.side=s.forward=0
 }
-function unlock(){
+// Keep the browser request in the original key/click gesture. Awaiting a
+// render or an effect here loses the activation required for pointer lock.
+function requestLook(s,node){
+  if(!node||s.page||s.boothOpen||!s.walking||document.pointerLockElement||s.lockRequest)return
+  if(!matchMedia('(any-pointer:fine)').matches)return
+  s.freeLook=true
+  if(!node.requestPointerLock)return
+  const ticket={}
+  s.lockRequest=ticket
+  const failed=()=>{if(s.lockRequest===ticket)s.lockRequest=null}
+  try{node.requestPointerLock()?.catch(failed)}catch{failed()}
+}
+function unlock(s){
+  // A late pointerlockchange after a film opens mustn't end the walk.
+  s.captured=false
+  s.freeLook=false
+  s.lockRequest=null
   if(document.pointerLockElement)document.exitPointerLock()
 }
 
@@ -33,7 +50,7 @@ export function useJourney(canvas){
     clubControls:{auto:true,gentle:matchMedia('(prefers-reduced-motion: reduce)').matches,volume:.65,
       lights:true,slammed:true,crowd:true,density:100,bloom:6,haze:8},
     pose:endpoint(initial,portrait()),index:initial,zone,cut:0,progress:0,venueTime:0,stickX:0,stickY:0,speed:0,side:0,forward:0,
-    keys:new Set(),followGame:false,walking:false,page:overlay,invalidate:true,focus:-1,
+    drive:scrollDrive(),keys:new Set(),followGame:false,walking:false,page:overlay,invalidate:true,focus:-1,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches
   }
   const s=state.current
@@ -42,7 +59,7 @@ export function useJourney(canvas){
     setPage(dialog);setIndex(i)
     s.sound?.setChapter(i)
     s.sound?.setPaused(!!dialog||document.hidden)
-    if(dialog){stop(s);unlock()}
+    if(dialog){s.drive.reset();stop(s);unlock(s)}
     const url='#'+route(i,dialog)
     if(method&&location.hash!==url)try{history[method](null,'',url)}catch{}
   }
@@ -51,7 +68,8 @@ export function useJourney(canvas){
     s.invalidate=true
     setFollowing(value)
   }
-  function mode(enable,capture=false){
+  function mode(enable,capture=false,scrolling=false){
+    if(!scrolling)s.drive.reset()
     followGame(false)
     if(enable&&!s.world)return
     s.social=false;setSocial(false)
@@ -64,23 +82,23 @@ export function useJourney(canvas){
       s.focus=-1;setFocus(-1)
     }
     setWalking(enable)
-    if(!enable){unlock();s.focus=-1;setFocus(-1)}
-    else if(capture&&matchMedia('(pointer:fine)').matches){
-      // Drag look stays available in viewers without Pointer Lock.
-      try{canvas.current.requestPointerLock?.()?.catch(()=>{})}catch{}
-    }
+    if(!enable){unlock(s);s.focus=-1;setFocus(-1)}
+    else if(capture)requestLook(s,canvas.current)
   }
   function land(dest){
     s.tour=null;s.cut=0;s.progress=0;s.zone=isVenue(dest)?dest:0
     s.pose=endpoint(dest,portrait());s.venueTime=cuts[dest]?.at(-1)?.[1]||0
     s.invalidate=true;setTouring(false);setZone(s.zone)
   }
-  function go(i,method='pushState',replay=false,instant=false){
-    mode(false)
-    const dest=clamp(i)
+  function go(i,method='pushState',replay=false,instant=false,scrolling=false){
+    const fade=s.cut,dest=clamp(i)
+    mode(false,false,scrolling)
+    if(!scrolling)s.drive.reset(dest-s.index)
     if(instant||(s.reduced&&!replay)||!s.world)land(dest)
     else {
-      s.tour=guide(s.pose,s.zone,dest,portrait(),replay)
+      s.tour=replay?guide(s.pose,s.zone,dest,portrait(),true):browse(s.pose,s.zone,dest,portrait(),fade)
+      s.tour.full=replay
+      s.shotTime=null
       s.elapsed=0;s.progress=0
       setTouring(true)
     }
@@ -149,7 +167,7 @@ export function useJourney(canvas){
     }
     if(s.walking&&s.focus>=0&&s.focus<10&&openPrint(s.world?.pick()))return
     if(s.walking&&s.focus===7){
-      unlock();window.open(instagram,'_blank','noopener,noreferrer')
+      unlock(s);window.open(instagram,'_blank','noopener,noreferrer')
     }else if(s.walking&&s.focus>=10)transfer(s.focus)
     else if(!s.walking||s.focus>=0)open(s.index?'gallery':'reel')
   }
@@ -167,7 +185,7 @@ export function useJourney(canvas){
     s.invalidate=true
   }
   useEffect(()=>{
-    let disposed=false,raf,last=performance.now(),wheel=0,lastWheel=0,gate=0,drag,wasPortrait=portrait()
+    let disposed=false,raf,last=performance.now(),drag,wasPortrait=portrait()
     const node=canvas.current
     const query=matchMedia('(prefers-reduced-motion: reduce)')
     const invalidate=()=>s.invalidate=true
@@ -177,7 +195,7 @@ export function useJourney(canvas){
       if(s.reduced&&s.tour)land(s.social?7:s.index)
       invalidate()
     }
-    const onBlur=()=>{stop(s);drag=null}
+    const onBlur=()=>{s.drive.reset();stop(s);drag=null;s.freeLook=false}
     const visibility=()=>{onBlur();s.sound?.setPaused(document.hidden||!!s.page);invalidate();last=performance.now()}
     const back=()=>{
       const [i,p]=current()
@@ -232,7 +250,7 @@ export function useJourney(canvas){
         }
         s.sound?.step(s.speed)
       }else if(s.tour&&!s.page&&!s.loadingClub&&!s.boothOpen){
-        s.elapsed+=dt
+        s.elapsed+=s.drive.step(dt)
         s.tour.sample(s.elapsed,s)
         if(s.zone&&s.shotTime!=null)s.venueTime=s.shotTime
         if(s.elapsed>=s.tour.duration){s.tour=null;setTouring(false)}
@@ -277,6 +295,9 @@ export function useJourney(canvas){
         if(!s.world||(!s.walking&&e.code.startsWith('Shift')))return
         e.preventDefault()
         if(!s.walking)mode(true)
+        // Walking remains true while a film is up, even though opening it
+        // releases the pointer. Reacquire on the next movement key either way.
+        if(!e.repeat&&!e.code.startsWith('Shift'))requestLook(s,node)
         s.keys.add(e.code);return
       }
       if(e.repeat)return
@@ -293,14 +314,13 @@ export function useJourney(canvas){
       else if(e.code==='KeyM')open('menu')
     }
     const up=e=>s.keys.delete(e.code)
+    function travel(delta,swipe=false){
+      const dir=s.drive.input(delta,performance.now(),s.tour?s.progress:1,swipe)
+      if(dir&&clamp(s.index+dir)!==s.index)go(s.index+dir,'pushState',false,false,true)
+    }
     function scroll(e){
       if(s.boothOpen||s.page||e.ctrlKey||Math.abs(e.deltaY)<Math.abs(e.deltaX))return
-      const t=performance.now(),gap=t-lastWheel
-      if(gap>155||Math.sign(wheel)!==Math.sign(e.deltaY))wheel=0
-      lastWheel=t
-      if(t<gate||(gap<110&&(s.tour||Math.abs(e.deltaY)<5)))return
-      wheel+=e.deltaY*(e.deltaMode?36:1)
-      if(Math.abs(wheel)>22){go(s.index+Math.sign(wheel));wheel=0;gate=t+910}
+      travel(e.deltaY*(e.deltaMode===2?innerHeight:e.deltaMode===1?32:1))
     }
     function look(dx,dy,k){
       s.pose.yaw-=dx*k
@@ -308,12 +328,20 @@ export function useJourney(canvas){
       invalidate()
     }
     function lockedLook(e){
-      if(document.pointerLockElement===node&&s.walking&&!s.page)look(e.movementX,e.movementY,.00215)
+      if(!s.walking||s.page||s.boothOpen)return
+      // Embedded viewers may refuse Pointer Lock. Keep mouse look usable
+      // over the canvas, without double-counting a captured drag.
+      if(document.pointerLockElement===node||(s.freeLook&&!drag&&e.target===node))
+        look(e.movementX,e.movementY,.00215)
     }
+    function lockError(){s.lockRequest=null}
     function lockChange(){
-      const held=document.pointerLockElement===node
+      const held=document.pointerLockElement===node,hadLook=s.captured
+      if(held&&(!s.walking||s.page||s.boothOpen)){unlock(s);return}
+      s.captured=held
+      if(held){s.lockRequest=null;s.freeLook=false;drag=null}
       setLocked(held)
-      if(!held&&s.walking&&!s.page&&!s.boothOpen)leaveWalk()
+      if(!held&&hadLook&&s.walking&&!s.page&&!s.boothOpen)leaveWalk()
     }
     function down(e){
       if(s.boothOpen||s.page||e.target!==node||!s.world||e.button!==0)return
@@ -333,7 +361,7 @@ export function useJourney(canvas){
       const dx=drag.startX-e.clientX,dy=drag.startY-e.clientY
       drag=null
       if(s.page)return
-      if(!s.walking&&Math.abs(dy)>38&&Math.abs(dy)>Math.abs(dx))go(s.index+Math.sign(dy))
+      if(!s.walking&&Math.abs(dy)>38&&Math.abs(dy)>Math.abs(dx))travel(dy,true)
       else if(Math.hypot(dx,dy)<5){
         if(!s.walking&&s.social){
           const hit=s.world?.pick(e.clientX,e.clientY,true)
@@ -346,7 +374,10 @@ export function useJourney(canvas){
           if(!chapters[s.index].films.some(f=>f.id===hit?.film)||!openPrint(hit))activate()
         }
         else if(s.walking){
-          if(!openPrint(s.world?.pick(e.clientX,e.clientY)))activate()
+          if(!openPrint(s.world?.pick(e.clientX,e.clientY))){
+            if(s.focus<0&&e.pointerType==='mouse')requestLook(s,node)
+            else activate()
+          }
         }else if(e.pointerType==='mouse')mode(true,true)
       }
     }
@@ -359,6 +390,7 @@ export function useJourney(canvas){
     for(const [name,listener] of Object.entries(events))window.addEventListener(name,listener)
     document.addEventListener('visibilitychange',visibility)
     document.addEventListener('pointerlockchange',lockChange)
+    document.addEventListener('pointerlockerror',lockError)
     query.addEventListener('change',preference)
     raf=requestAnimationFrame(tick)
     return ()=>{
@@ -367,9 +399,10 @@ export function useJourney(canvas){
       for(const [name,listener] of Object.entries(events))window.removeEventListener(name,listener)
       document.removeEventListener('visibilitychange',visibility)
       document.removeEventListener('pointerlockchange',lockChange)
+      document.removeEventListener('pointerlockerror',lockError)
       query.removeEventListener('change',preference)
-      unlock();s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
+      unlock(s);s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
     }
   },[])
-  return {focusedTitle,following,followGame,clubView,preparing,openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
+  return {replaying:!!s.tour?.full,focusedTitle,following,followGame,clubView,preparing,openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
 }

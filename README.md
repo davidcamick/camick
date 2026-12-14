@@ -10,16 +10,18 @@ Use Node 22 or later. Run `npm ci`, then `npm run dev`. For production, use `npm
 
 ## Explore
 
-- Select **Explore** for mouse look. Use WASD to walk relative to the camera and Shift to run. If mouse capture is unavailable, drag the view. Escape returns to the tour. On phones, drag the joystick and swipe elsewhere to look around.
+- Select **Explore** for mouse look. Use WASD to walk relative to the camera and Shift to run. Opening a film releases the pointer. After closing the player, press W, A, S or D to capture it again. Drag to look around in browsers where pointer lock is unavailable. Escape returns to browsing. On phones, drag the joystick and swipe elsewhere to look around.
 - Walk into any of the three illuminated doors on the right. Crimson leads to a midfield suite at Bryant-Denny. Blue goes straight from backstage to the Two Dimes DJ booth. Amber leads to a museum of original films. Walk back through the entrance or press B to return to the studio.
 - At the suite window select **Watch game** for a tighter, ball-tracking lens. **Back to suite** or Escape returns to the room. The three-play simulation repeats every 42 seconds. Switch sound on for the crowd and touchdown celebration.
 - Approach a display and face it until the action appears. Press E or tap the prompt to open the work. Film screens open on the corresponding selection. Use the arrow keys, buttons, or a horizontal swipe to browse one film at a time. The Life Teen films have a separate Faith & service exhibit behind the main sign.
 - Select the Instagram icon to frame the glass display by the lounge. The portrait, public bio, highlights and rounded follower count are a local snapshot in `src/data/catalog.mjs` and `src/studio/social.js`. The three tiles use stills from the portfolio and open the films. The handle links to David’s current Instagram profile.
-- Scroll, swipe vertically in guided mode, use arrow keys, or pick a chapter from the menu. The bars under the replay button jump to individual locations. Replay restarts the venue tour. Skip goes to its last shot. WASD or Walk lets you take control anywhere on the route.
+- Scroll, swipe vertically, use arrow keys, or pick a chapter from the menu. Each chapter opens with a short camera move. Keep scrolling to speed it up. **Full tour** plays the longer route through a venue. The bars jump to individual stops and **Skip tour** goes to the last shot. WASD or Walk lets you take control anywhere on the route.
 - M opens the index. Home and End jump to the first and last chapters. Reduced motion skips automatic travel and holds the moving effects still. Optional sound mixes synthesized footsteps, venue acoustics, crowd ambience and a stage rhythm. The index provides access to the films, résumé and contact links without WebGL.
 - Deep links include `/#football/gallery`, `/#live`, `/#lab/gallery`, `/#faith/gallery`, and `/#fsu-static`.
 
 ## Portfolio
+
+The live showcase opens with Fetty Wap, Tee Grizzley and Congress the Band. Choose **Artist credits** at any time, or go past the seventh film to see all eight artists and jump back to a performance.
 
 The short previews are silent H.264 clips at 768 × 432. They play on visible screens and in the viewer. Reduced motion and data saving keep the posters static. Covecrest weeks 5 and 6 use thumbnails only. Viewing a project or film keeps the camera in place, with a translucent viewer above it. Full films use the original providers.
 

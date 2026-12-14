@@ -15,6 +15,11 @@ function drive(id, title, key, duration, kind, note) {
     embed: url + '/preview', href: url + '/view', provider: 'Google Drive' }
 }
 
+// Only artist-specific cuts have a direct link from the live credits.
+function performance(id, artist, ...details) {
+  return { ...drive(id, artist, ...details), artist }
+}
+
 function mission(number, key) {
   return {
     id: 'covecrest-' + number, title: 'Covecrest, week ' + number, kind: 'Life Teen  /  Summer 2026',
@@ -47,13 +52,14 @@ export const chapters = [
     id: 'live', name: 'Live & events', title: 'Live & events', category: 'Performance',
     intro: 'I’m the contracted head of video at Two Dimes Bama. I also film shows and events for venues and fraternities in and around Tuscaloosa.',
     detail: 'I love the second before the drop, when the whole room knows what’s coming.',
+    additionalArtists: ['The Chainsmokers', 'NLE Choppa'],
     films: [
-      drive('matroda', 'Matroda', '1yK0OMMvNl61dNj7GYEw_zWXDlhXxunJI', '0:25', 'Two Dimes Bama', 'Matroda behind the decks, hands in the air and sparks on both sides of the booth. A 25-second cut from the floor at Two Dimes.'),
-      drive('villa-vlog-dimes', 'Villa', '1ILztWqZFFH5S3GLYFzw2ila57E85xhy3', '0:39', 'Two Dimes Bama', 'A night with Villa at Two Dimes. I put this one together as a short vlog.'),
-      drive('fetty-wap', 'Fetty Wap', '1atHEhl5HSrl0ULOfwXM4mycElXqCafsN', '0:24', 'Concert film', 'A close-up look at Fetty Wap’s set at the Mercedes-Benz Amphitheater in Tuscaloosa.'),
-      drive('madds', 'MADDS', '12LNULbz_as1YAdogrqRdq5Adf-Egx4Bn', '0:28', 'DJ set', 'A short recap of MADDS in the booth, headphones on and a wall of smoke behind her.'),
-      drive('tee-grizzley', 'Tee Grizzley', '1JQWdotuFnOFC0-nuIQadpSaun3AToz4T', '0:28', 'Live performance', 'A 28-second cut of Tee Grizzley live, with the stage lights just catching the edge of his face.'),
-      drive('congress', 'Congress the Band', '19ZFABxsjsf7ILl6vrZEie0luYpVa1yFF', '0:32', 'Outdoor concert', 'At the edge of the stage for an outdoor set by Congress the Band. You can see how close the front row gets.'),
+      performance('fetty-wap', 'Fetty Wap', '1atHEhl5HSrl0ULOfwXM4mycElXqCafsN', '0:24', 'Concert film', 'A close-up look at Fetty Wap’s set at the Mercedes-Benz Amphitheater in Tuscaloosa.'),
+      performance('tee-grizzley', 'Tee Grizzley', '1JQWdotuFnOFC0-nuIQadpSaun3AToz4T', '0:28', 'Live performance', 'A 28-second cut of Tee Grizzley live, with the stage lights just catching the edge of his face.'),
+      performance('congress', 'Congress the Band', '19ZFABxsjsf7ILl6vrZEie0luYpVa1yFF', '0:32', 'Outdoor concert', 'At the edge of the stage for an outdoor set by Congress the Band. You can see how close the front row gets.'),
+      performance('matroda', 'Matroda', '1yK0OMMvNl61dNj7GYEw_zWXDlhXxunJI', '0:25', 'Two Dimes Bama', 'Matroda behind the decks, hands in the air and sparks on both sides of the booth. A 25-second cut from the floor at Two Dimes.'),
+      performance('villa-vlog-dimes', 'Villa', '1ILztWqZFFH5S3GLYFzw2ila57E85xhy3', '0:39', 'Two Dimes Bama', 'A night with Villa at Two Dimes. I put this one together as a short vlog.'),
+      performance('madds', 'MADDS', '12LNULbz_as1YAdogrqRdq5Adf-Egx4Bn', '0:28', 'DJ set', 'A short recap of MADDS in the booth, headphones on and a wall of smoke behind her.'),
       drive('fsu-dimes', 'FSU night', '1Z95vV89XyWe5j0GZzfOD0muDPP495pca', '0:17', 'Two Dimes Bama', 'The other side of a football weekend in Tuscaloosa. A 17-second cut from Florida State night at Two Dimes.'),
     ],
   },

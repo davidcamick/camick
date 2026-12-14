@@ -181,7 +181,7 @@ kbd{display:grid;place-items:center;border:1px solid #fff8;border-radius:4px;fon
   white-space:nowrap;box-shadow:0 5px 20px #0004;pointer-events:none
 }
 .game-clock span{height:100%;padding:0 15px;display:flex;align-items:center;gap:11px}
-.game-clock span:nth-child(1){background:#9d1839}
+.game-clock .tide-mark{width:1.3rem;height:1.3rem}
 .game-clock span:nth-child(2){background:#bb5006}
 .game-clock b{font:bold 20px Helvetica,sans-serif}
 .game-clock span:last-child{color:#ffca89;padding-left:3px}
@@ -193,6 +193,7 @@ kbd{display:grid;place-items:center;border:1px solid #fff8;border-radius:4px;fon
   .game-clock{font-size:10px;height:36px;max-width:98vw;letter-spacing:.035em}
   .game-clock span{padding:0 8px;gap:6px}
   .game-clock b{font-size:17px}
+  .game-clock .tide-mark{width:17px;height:17px}
   .scene-cuts button{width:clamp(19px,5.8vw,36px)}
 }
 @media(max-height:530px){
@@ -201,4 +202,26 @@ kbd{display:grid;place-items:center;border:1px solid #fff8;border-radius:4px;fon
   .broadcast .bottom{visibility:hidden}
   .broadcast .game-view{top:var(--top);left:46%;translate:-50% 0}
   .journey.chapter:not(.broadcast) .game-view{top:calc(var(--top) + 94px)}
+}
+/* Two small cues on arrival, then leave the work in focus. */
+.actions .view-ready{position:relative}
+@media(prefers-reduced-motion:no-preference){
+  .journey:not(.presenting) .actions .view-ready:not(:hover,:focus-visible){
+    animation:rise .5s var(--ease) backwards, invite 2.75s .65s ease-in-out 2
+  }
+  .journey:not(.presenting) .view-ready:not(:hover,:focus-visible)::before{
+    content:"";position:absolute;inset:-2px;pointer-events:none;border-radius:inherit;
+    border:2px solid var(--amber);opacity:0;animation:invite-ring 2.75s .65s ease-out 2
+  }
+  @keyframes invite{
+    0%,25%,100%{translate:0 0}
+    9%{translate:0 -6px}
+    16%{translate:0 1px}
+    21%{translate:0 -1px}
+  }
+  @keyframes invite-ring{
+    0%,9%{opacity:0;transform:scale(.99)}
+    13%{opacity:.8}
+    40%,100%{opacity:0;transform:scale(1.15,1.45)}
+  }
 }

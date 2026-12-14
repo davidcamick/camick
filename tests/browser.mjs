@@ -30,7 +30,7 @@ try {
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
-      if(process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','filmwall','zoom','live','hall','museum','slate','gallery'].includes(label)) || (name==='phone'&&['gallery','football','museum'].includes(label))){
+      if(process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -86,12 +86,12 @@ try {
     await snap('football')
     await button('Watch game').click()
     await p.locator('canvas[data-lens="field"]').waitFor()
-    await p.locator('.game-clock').waitFor()
+    await p.locator('.game-clock .tide-mark path').waitFor()
     if(!mobile)await snap('zoom')
     await button('Back to suite').click()
     await p.locator('canvas[data-lens="wide"]').waitFor()
     if(!mobile){
-      await button('Replay tour').click()
+      await button('Full tour').click()
       await p.locator('canvas[data-tour=moving]').waitFor()
       await button('Skip tour').click()
       await p.locator('canvas[data-tour=still][data-zone="1"]').waitFor()
@@ -154,6 +154,25 @@ try {
     }
     await button('View 7 films').click()
     assert.equal(await p.locator('dialog .film-picker button').count(),7)
+    const currentFilm=id=>p.locator('dialog .showcase[data-film="'+id+'"]').waitFor({timeout:12000})
+    await currentFilm('fetty-wap')
+    await snap('events')
+    for(const id of ['tee-grizzley','congress']){
+      await button('Next film').click()
+      await currentFilm(id)
+    }
+    await button('Artist credits').click()
+    const credits=p.locator('dialog .artist-credits')
+    await credits.getByText('The Chainsmokers',{exact:true}).waitFor()
+    await credits.getByText('NLE Choppa',{exact:true}).waitFor()
+    assert.equal(await credits.locator('.credits-list button').count(),6)
+    await snap('credits')
+    await button('Back to film').click()
+    await currentFilm('congress')
+    await button('Select FSU night').click()
+    await button('Next film').click()
+    await button('View Tee Grizzley film').click()
+    await currentFilm('tee-grizzley')
     await button('Close').click()
     await p.keyboard.press('ArrowDown')
     await button('View 3 films').waitFor()
@@ -180,6 +199,28 @@ try {
     await button('Close').click()
     assert.equal(await canvas.getAttribute('data-pose'),atScreen)
     if(!mobile){
+      // Walk to an actual projection in mouse-look mode. Opening a film
+      // should release the cursor. WASD must reacquire it on every return.
+      const look=()=>p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'),null,{timeout:13000})
+      await p.keyboard.down('w')
+      await look()
+      await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[1])<2.35,null,{timeout:28000})
+      await p.keyboard.up('w')
+      await p.locator('.finder.engaged').waitFor({timeout:8000})
+      for(const key of ['s','w']){
+        await p.keyboard.press('e')
+        await currentFilm('dimes-baby')
+        await p.waitForFunction(()=>!document.pointerLockElement)
+        await p.locator('dialog .showcase-play').click()
+        await p.locator('dialog iframe').waitFor()
+        await button('Close').click()
+        await button('Exit walk').waitFor()
+        await p.keyboard.press(key)
+        await look()
+      }
+      console.log('WASD restored mouse look after closing the film twice')
+      await p.evaluate(()=>document.exitPointerLock())
+      await button('Full tour').waitFor()
       await button('Go to The slate').click()
       await snap('slate')
       await button('Go to Fall rush 2026').click()

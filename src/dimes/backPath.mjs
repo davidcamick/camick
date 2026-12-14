@@ -1,3 +1,5 @@
+import { chapters } from '../data/catalog.mjs'
+
 // East service entrance and the original stage share one 1.25 m deck.
 // The only turn is in the entry vestibule. From the wall of films onward
 // the entire line to the decks is walkable, including in free exploration.
@@ -26,12 +28,9 @@ export const clubCuts=[
 
 // Film ID, x, world y, z, normal yaw and width in metres. Coordinates
 // also drive the physical screens and click targets in the renderer.
-export const filmFaces=[
-  ['matroda',31.81,2.84,-12.4,-PI/2,2.69],
-  ['villa-vlog-dimes',31.81,2.84,-15.6,-PI/2,2.69],
-  ...['fetty-wap','madds','tee-grizzley','congress','fsu-dimes'].map((id,i)=>
-    [id,28.14-3.13*i,2.84,-17.36,0,2.69])
-]
+export const filmFaces=chapters[2].films.map(({id},i)=>i<2
+  ? [id,31.81,2.84,-12.4-3.2*i,-PI/2,2.69]
+  : [id,28.14-3.13*(i-2),2.84,-17.36,0,2.69])
 export const feeds=filmFaces.slice(0,6).map(([id],i)=>
   [id,23.345-1.445*(i%3),2.59+.827*(i<3),-12.51,PI,1.362])
 

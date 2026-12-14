@@ -9,7 +9,7 @@ import { chapters, padded, projects } from '../data/catalog.mjs'
 // Each wide print is flanked by details from two different films.
 const selections = [
   [['bama-cinematic', .62], ['fsu-static', .5], ['uga-bama-wake-up', .50]],
-  [['fetty-wap', .53], ['villa-vlog-dimes', .5], ['madds', .48]],
+  [['fetty-wap', .53], ['tee-grizzley', .5], ['congress', .5]],
   [['byx-rush', .51], ['gta-two-dimes', .5], ['dimes-baby', .60]]
 ]
 const ink = '#191916'
