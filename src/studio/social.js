@@ -64,9 +64,9 @@ function profile(ctx) {
   ctx.strokeStyle=spectrum(ctx,87,301,354);ctx.stroke()
   label(ctx,'David Camick',513,359,75,700)
   label(ctx,'4k+ followers',1398,351,44,500,'#ebe8e4',316)
-  label(ctx,'Ad maiorem Dei gloriam',513,449,53)
-  label(ctx,'I make videos and study Medicine',513,517,53)
-  label(ctx,'@bamacatholic @uabyx @alabamafbl @twodimesbama',513,588,47,500,'#a6d6ff',1201)
+  label(ctx,'Ad maiorem Dei gloriam',513,449,56)
+  label(ctx,'I make videos and study Medicine',513,517,56)
+  label(ctx,'@bamacatholic @uabyx @alabamafbl @twodimesbama',513,588,49,600,'#a6d6ff',1201)
   label(ctx,'camick.org',513,660,49,600,'#a6d6ff')
   // Highlight covers use original monograms, separate from the work below.
   for(const [x,name,mark,color] of [[146,'RTR Year 2','A','#95132c'],[566,'Cove','✝','#39544b']]){
@@ -77,7 +77,7 @@ function profile(ctx) {
     ctx.textAlign='left'
     label(ctx,name,x+84,819,47,600)
   }
-  label(ctx,'SELECTED WORK',1338,821,37,600,'#dfd6c7')
+  label(ctx,'SELECTED WORK',1297,821,40,600,'#dfd6c7')
   ctx.fillStyle='#dfd6c7';ctx.fillRect(1669,807,48,3)
   ctx.fillRect(1669,794,48,3);ctx.fillRect(1669,820,48,3)
 }
@@ -117,10 +117,12 @@ function glass({map,w,h},radius,order) {
         float shine=exp(-pow(abs(st.x-.33*st.y-.23+.81*dir.x)*6.,2.));
         vec4 ink=texture2D(artwork,st);
         if(!gl_FrontFacing)ink.a=0.;
-        vec3 glassColor=vec3(.013,.018,.025)+.043*shine+.12*grazing+.014*st.y;
-        vec3 rgb=mix(glassColor,ink.rgb*1.21,ink.a);
+        vec3 glassColor=vec3(.006,.009,.014)+.020*shine+.09*grazing+.009*st.y;
+        vec3 rgb=mix(glassColor,ink.rgb*1.08,ink.a);
         rgb+=edge*vec3(1.30,1.14,.96)*(.55+shine+grazing);
-        float opacity=mix(.87,1.,max(ink.a,edge));
+        // Smoke tint where the sun passes behind the lettering.
+        float tint=.933+.05*(1.-smoothstep(.3,.78,st.x));
+        float opacity=mix(tint,1.,max(ink.a,edge));
         gl_FragColor=vec4(rgb,coverage*opacity);
       }`
   })
@@ -162,6 +164,7 @@ export function social(invalidate=()=>{}) {
   const panel=surface(1800,1312)
   profile(panel.ctx)
   const back=glass(panel,.092,40)
+  back.userData.profile=true
   root.add(back,rim())
 
   function fill(surface,path,draw) {
@@ -186,6 +189,7 @@ export function social(invalidate=()=>{}) {
   const tiles=['fsu-static','matroda','gta-two-dimes'].map((id,i)=>{
     const surfaceMap=surface(528,297)
     const mesh=glass(surfaceMap,.034,41+i)
+    mesh.userData.film=id
     mesh.name='Film still | '+id
     mesh.position.set((i-1)*.688,-.526,.06)
     back.add(mesh)

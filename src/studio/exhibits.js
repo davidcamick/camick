@@ -156,7 +156,10 @@ function hang(group, prints, invalidate) {
     name: map.name, map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .48,
     color: 0xcacaca, roughness: .29, metalness: 0, envMapIntensity: .42
   })
-  batch(group, glass, face).castShadow = false
+  const fronts=batch(group, glass, face)
+  fronts.castShadow=false
+  // Each print contributes two triangles to the merged glass geometry.
+  if(prints[0].id)fronts.userData.prints=prints.map(p=>p.id)
   const cancel = () => {
     for (const image of pending) image.onload = image.onerror = null
     pending.clear()
@@ -215,7 +218,7 @@ export function exhibits(invalidate = () => {}) {
     const prints = selection.map(([id, focus], i) => {
       const film = chapters[index].films.find(f => f.id === id)
       return {
-        src: film.poster, focus, x: (i - 1) * 2.43, y: 1.68,
+        id, src: film.poster, focus, x: (i - 1) * 2.43, y: 1.68,
         w: i === 1 ? 3.52 : .96, h: 1.98
       }
     })

@@ -20,7 +20,7 @@ const portraitStops = [
   [0, -5.02, 0],
   [-2, 4.55, PI],
   [0, -8.24, PI, .06],
-  [-.62,.66,1.4,0]
+  [-.96,.604,1.4,0]
 ]
 export function makePose(index, portrait = false) {
   const [x, z, yaw, pitch = 0] = (portrait ? portraitStops : stops)[index]

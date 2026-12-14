@@ -132,7 +132,7 @@ function Showcase({j,playing}) {
   const {chapter:c}=j
   const list=c.films
   const active=list.findIndex(f=>f.id===playing?.id)
-  const [selected,setSelected]=useState(Math.max(0,active))
+  const [selected,setSelected]=useState(()=>Math.max(0,active,list.findIndex(f=>f.id===j.selectedFilm)))
   const pos=active>=0?active:selected
   const film=list[pos]
   const touch=useRef(null), holder=useRef(null)

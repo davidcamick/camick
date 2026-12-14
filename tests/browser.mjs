@@ -45,8 +45,16 @@ try {
     await button('Instagram profile').click()
     await p.locator('.actions a[href*="instagram.com/davidcamick"]').waitFor()
     await snap('social')
+    if(!mobile){
+      await p.mouse.click(590,501)
+      await p.locator('dialog .showcase[data-film="matroda"]').waitFor()
+      await button('Close').click()
+      await button('Back to studio').waitFor()
+    }
     await button('Back to studio').click()
     await button('Explore').waitFor()
+    await p.waitForFunction(expected=>document.querySelector('canvas').dataset.pose.startsWith(expected),
+      mobile?'0.000,8.150,':'0.750,4.000,')
     if(mobile){
       await button('Explore').tap()
       await p.locator('[data-stick]').waitFor()

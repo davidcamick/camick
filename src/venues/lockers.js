@@ -803,7 +803,11 @@ export function lockers(mobile=false,invalidate=()=>{}){
   const outdoor=new T.MeshStandardMaterial({roughness:.77,metalness:.045})
   const luminous=new T.MeshBasicMaterial()
   const interior=fittedFinish(clock)
-  const photos=chapters[1].films.map(f=>photo(f.poster,invalidate))
+  const photos=chapters[1].films.map(f=>{
+    const mat=photo(f.poster,invalidate)
+    mat.userData.film=f.id
+    return mat
+  })
   const approach=builder(exterior,mobile)
   const inside=builder(rooms,mobile)
   northEnd(approach,outdoor,luminous)

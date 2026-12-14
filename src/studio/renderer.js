@@ -124,7 +124,28 @@ export function createWorld(canvas,onReady,failed,invalidate){
     }else film.render(scene,clock)
     if(first){first=false;onReady()}
   }
-  return {frame,dispose(){
+  // Match the lens pass before tracing the pointer. Only test the screens,
+  // never the tens of thousands of instanced people behind them.
+  function pick(clientX,clientY,guided=false){
+    const targets=[]
+    const active=venue?.scene||scene
+    active.traverseVisible(o=>{
+      if(o.userData.film||o.userData.prints||o.userData.profile||o.material?.userData?.film)targets.push(o)
+    })
+    const bounds=canvas.getBoundingClientRect()
+    const p=new T.Vector2(clientX==null?0:(clientX-bounds.left)/bounds.width-.5,
+      clientY==null?0:.5-(clientY-bounds.top)/bounds.height)
+    p.multiplyScalar(2*(.944+.132*p.lengthSq()))
+    const ray=new T.Raycaster()
+    ray.far=guided?10:2.5
+    ray.setFromCamera(p,camera)
+    const hit=ray.intersectObjects(targets,false)[0]
+    if(!hit)return null
+    const {object,faceIndex}=hit
+    const meta=object.userData
+    return {profile:!!meta.profile,film:meta.film||object.material?.userData?.film||meta.prints?.[Math.floor(faceIndex/2)]}
+  }
+  return {frame,pick,dispose(){
     canvas.removeEventListener('webglcontextlost',lose)
     air.dispose();light.dispose()
     disposeScene(scene)

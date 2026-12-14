@@ -109,6 +109,7 @@ function replayBoards(invalidate){
     const map=new T.TextureLoader().load(asset(chapters[1].films[i].poster),invalidate)
     map.colorSpace=T.SRGBColorSpace
     const display=new T.Mesh(new T.PlaneGeometry(2.04,1.1475),new T.MeshBasicMaterial({map}))
+    display.userData.film=chapters[1].films[i].id
     display.position.set(0,1.44,.329)
     g.add(display)
     root.add(g)

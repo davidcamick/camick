@@ -94,6 +94,7 @@ function sign(parent,x,y,z,yaw,w,h,title,kicker='',color='#e6edf7',preview='',in
     picture.src=asset('/assets/portfolio/'+preview+'-sm.webp')
   }
   const m=mesh(parent,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,color:new T.Color(1.26,1.26,1.26)}))
+  if(preview)m.userData.film=preview
   m.rotation.y=yaw;m.position.set(x,y,z)
 }
 

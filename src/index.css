@@ -162,3 +162,5 @@ kbd{display:grid;place-items:center;border:1px solid #fff8;border-radius:4px;fon
 .social-toggle{height:44px;min-width:28px}
 .actions a{pointer-events:auto}
 @media(max-width:414px){.brand span{display:none}.social-toggle{width:36px}.top-actions{gap:9px}}
+
+.journey:has(.actions a) .stage{cursor:pointer}

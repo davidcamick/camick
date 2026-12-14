@@ -44,6 +44,7 @@ export function useJourney(canvas){
   function mode(enable,capture=false){
     if(enable&&!s.world)return
     s.social=false;setSocial(false)
+    s.returnIndex=null;s.selectedFilm=null
     stop(s);s.walking=enable;s.tour=null;s.cut=0;s.progress=0;s.invalidate=true
     setTouring(false)
     if(enable){
@@ -108,8 +109,23 @@ export function useJourney(canvas){
     const i=film?indexOfFilm(film):s.index
     change(i,dialog,s.page?'replaceState':'pushState')
   }
-  function close(){change(s.index,'','replaceState')}
+  function close(){
+    const index=s.returnIndex??s.index
+    s.selectedFilm=s.returnIndex=null
+    change(index,'','replaceState')
+  }
+  function openPrint(hit){
+    const film=films.find(f=>f.id===hit?.film)
+    if(!film)return false
+    // Preserve the camera and chapter when a lounge tile leads into a film
+    // from a different collection. The gallery still opens on the exact print.
+    s.returnIndex=s.index
+    s.selectedFilm=film.id
+    change(indexOfFilm(film),'gallery')
+    return true
+  }
   function activate(){
+    if(s.walking&&s.focus>=0&&s.focus<10&&openPrint(s.world?.pick()))return
     if(s.walking&&s.focus===7){
       unlock();window.open(instagram,'_blank','noopener,noreferrer')
     }else if(s.walking&&s.focus>=10)transfer(s.focus)
@@ -264,7 +280,11 @@ export function useJourney(canvas){
       if(s.page)return
       if(!s.walking&&Math.abs(dy)>38&&Math.abs(dy)>Math.abs(dx))go(s.index+Math.sign(dy))
       else if(Math.hypot(dx,dy)<5){
-        if(!s.walking&&s.social)window.open(instagram,'_blank','noopener,noreferrer')
+        if(!s.walking&&s.social){
+          const hit=s.world?.pick(e.clientX,e.clientY,true)
+          if(hit?.profile)window.open(instagram,'_blank','noopener,noreferrer')
+          else if(!openPrint(hit))go(0)
+        }
         else if(!s.walking&&s.index)activate()
         else if(e.pointerType==='mouse')mode(true,true)
         else if(s.walking)activate()
@@ -286,5 +306,5 @@ export function useJourney(canvas){
       unlock();s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
     }
   },[])
-  return {social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
+  return {selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
 }
