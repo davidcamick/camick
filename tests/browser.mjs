@@ -12,7 +12,7 @@ await mkdir('review',{recursive:true})
 const errors=[]
 try {
   for(const [name,width,height,mobile] of [['desktop',1180,740,false],['phone',390,844,true]]){
-    const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
+    const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?1:.85})
     p.setDefaultTimeout(60000)
     // Keep software-rendered CI deterministic between interactions.
     await p.emulateMedia({reducedMotion:'reduce'})
@@ -55,27 +55,7 @@ try {
       await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[0])<.68)
       await p.keyboard.up('w')
       await p.keyboard.press('Escape')
-      // Chromium grants Pointer Lock on a real Playwright button click.
-      await button('Explore').click()
-      await p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'))
-      const before=(await pose())[2]
-      await p.evaluate(()=>{
-        window.lockedDelta=0
-        document.addEventListener('mousemove',e=>{if(document.pointerLockElement)window.lockedDelta+=e.movementX})
-      })
-      await p.mouse.move(835,300,{steps:4})
-      const delta=await p.evaluate(()=>window.lockedDelta)
-      console.log('Playwright horizontal delta under pointer lock', delta)
-      // Some headless backends deliver absolute cursor coordinates with zero
-      // movement under lock. Exercise the same relative input path explicitly.
-      if(Math.abs(delta)<8){
-        console.log('Testing an explicit relative mouse event while locked')
-        await canvas.dispatchEvent('mousemove',{movementX:96,movementY:26,bubbles:true})
-      }
-      const expected=before-(delta+(Math.abs(delta)<8?96:0))*.00215
-      await p.waitForFunction(target=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-target)<.004,expected,{timeout:12000})
-      await p.evaluate(()=>document.exitPointerLock())
-      await button('Explore').waitFor()
+
     }
     if(mobile)await p.keyboard.press('ArrowDown')
     else await p.mouse.wheel(0,600)
@@ -116,7 +96,34 @@ try {
     await p.locator('dialog .camp-head').waitFor()
     assert.equal(await p.locator('dialog .card').count(),3)
     await button('Close').click()
-    if(!mobile)await snap('story')
+    if(!mobile){
+      await snap('story')
+      // Isolate pointer capture from the compositor screenshot pass.
+      await p.keyboard.press('Home')
+      await p.waitForFunction(()=>document.querySelector('canvas').dataset.pose.startsWith('0.750,4.000,'))
+      const pose=async()=> (await canvas.getAttribute('data-pose')).split(',').map(Number)
+      // Chromium grants Pointer Lock on a real Playwright button click.
+      await button('Explore').click()
+      await p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'))
+      const before=(await pose())[2]
+      await p.evaluate(()=>{
+        window.lockedDelta=0
+        document.addEventListener('mousemove',e=>{if(document.pointerLockElement)window.lockedDelta+=e.movementX})
+      })
+      await p.mouse.move(835,300,{steps:4})
+      const delta=await p.evaluate(()=>window.lockedDelta)
+      console.log('Playwright horizontal delta under pointer lock', delta)
+      // Some headless backends deliver absolute cursor coordinates with zero
+      // movement under lock. Exercise the same relative input path explicitly.
+      if(Math.abs(delta)<8){
+        console.log('Testing an explicit relative mouse event while locked')
+        await canvas.dispatchEvent('mousemove',{movementX:96,movementY:26,bubbles:true})
+      }
+      const expected=before-(delta+(Math.abs(delta)<8?96:0))*.00215
+      await p.waitForFunction(target=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-target)<.004,expected,{timeout:12000})
+      await p.evaluate(()=>document.exitPointerLock())
+      await button('Explore').waitFor()
+    }
     await p.goto(origin+'/resume/')
     await p.locator('dialog a[href$=".pdf"]').waitFor()
     if (mobile && await access('dist/Camick-2027.html').then(()=>true,()=>false)) {
