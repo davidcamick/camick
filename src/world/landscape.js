@@ -62,7 +62,7 @@ export function landscape(scene, onReady, invalidate) {
   const maps = new Map(), hdr = new Map()
   const loader = new T.TextureLoader(), hdrLoader = new HDRLoader()
   let disposed = false, ready = false
-  const name = (i, portrait) => i === 0 && portrait ? 'portrait' : chapters[i].id
+  const name = (i, portrait) => portrait ? (i === 0 ? 'portrait' : chapters[i].id+'-portrait') : chapters[i].id
   function load(i, portrait) {
     const id = name(i,portrait)
     if (!maps.has(id)) {

@@ -31,6 +31,7 @@ test('all lighting probes decode in HDR, all view textures exist',()=>{
     assert.equal(width,2*height)
     assert.ok(data.length===width*height*4)
     assert.ok(data.some(n=>n>0x3c00))
+    if(c.id!=='overlook')assert.ok(existsSync('public/world/'+c.id+'-portrait.webp'))
     assert.equal(readFileSync('public/world/'+c.id+'.webp').subarray(8,12).toString(),'WEBP')
   }
   assert.equal(readFileSync('public/world/portrait.webp').subarray(8,12).toString(),'WEBP')

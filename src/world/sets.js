@@ -17,6 +17,25 @@ function halo() {
   return new T.CanvasTexture(canvas)
 }
 
+function caption(film) {
+  const canvas=document.createElement('canvas')
+  canvas.width=1024;canvas.height=576
+  const ctx=canvas.getContext('2d')
+  const shade=ctx.createLinearGradient(0,330,0,576)
+  shade.addColorStop(0,'transparent');shade.addColorStop(1,'rgba(0,0,0,.93)')
+  ctx.fillStyle=shade;ctx.fillRect(0,330,1024,246)
+  ctx.strokeStyle='#ffffffbc';ctx.lineWidth=3;ctx.beginPath()
+  ctx.arc(77,497,40,0,Math.PI*2);ctx.stroke()
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(68,482);ctx.lineTo(93,497)
+  ctx.lineTo(68,512);ctx.fill()
+  ctx.font='bold 43px Helvetica, Arial, sans-serif'
+  ctx.fillText(film.title,144,512,685)
+  ctx.font='32px monospace';ctx.textAlign='right';ctx.fillText(film.duration,980,509)
+  const tex=new T.CanvasTexture(canvas)
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
+}
+
 function dust(scene) {
   const data=[]
   for (let i=0;i<1250;i++) data.push((Math.random()-.5)*22,Math.random()*9,Math.random()*34)
@@ -134,11 +153,11 @@ export function scenery(scene, invalidate) {
       const mount=new T.Group()
       mount.rotation.y=-side*.44
       const film=list[choices[side===-1?0:1]]
-      // Metal frames, feet and anti-glare lips around the actual film still.
+      // Fly the two video walls from twin steel drops, clear of the track.
       box(mount,metal,0,1.88,0,3.4,1.98,.16)
       for (const s of [-1,1]){
-        box(mount,metal,s*1.45,.5,0,.065,1,.1)
-        box(mount,metal,s*1.45,.04,0,.23,.08,1.07)
+        box(mount,metal,s*1.39,7.88,-.02,.022,10.1,.022)
+        box(mount,metal,s*1.39,2.913,0,.14,.1,.12)
       }
       box(mount,rim,0,.925,.085,3.26,.013,.01)
       const screen=new T.Mesh(plane,new T.MeshBasicMaterial({transparent:true,toneMapped:false,color:0x191919}))
@@ -152,10 +171,18 @@ export function scenery(scene, invalidate) {
         invalidate()
       })
       map.colorSpace=T.SRGBColorSpace
-      maps.push(map)
-      mount.add(screen)
+      const label=caption(film)
+      const overlay=new T.Mesh(plane,new T.MeshBasicMaterial({
+        map:label,transparent:true,toneMapped:false,depthWrite:false
+      }))
+      overlay.position.copy(screen.position)
+      overlay.position.z+=.005
+      overlay.scale.copy(screen.scale)
+      overlay.renderOrder=2
+      maps.push(map,label)
+      mount.add(screen,overlay)
       group.add(mount)
-      parts.push({mount,screen,side})
+      parts.push({mount,screen,overlay,side})
       selectable.push(screen)
     }
     scene.add(group)
@@ -186,10 +213,10 @@ export function scenery(scene, invalidate) {
       group.visible=opacity>.015 && (!narrow || walking>.3)
       if(!group.visible) continue
       metal.opacity=rim.opacity=opacity
-      for(const {mount,screen,side} of parts){
-        mount.position.set(side*(narrow?3.2:Math.max(3.55,3.14*aspect)),0,-2.85)
+      for(const {mount,screen,overlay,side} of parts){
+        mount.position.set(side*(narrow?2.8:Math.max(3.55,3.14*aspect)),narrow?.55:0,-2.85)
         mount.scale.setScalar(narrow?.63:1)
-        screen.material.opacity=opacity
+        overlay.material.opacity=screen.material.opacity=opacity
       }
     }
     for(const [index,{gate,rim,metal,lamp}] of portals.entries()){

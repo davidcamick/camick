@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, access } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 // Isolated build smoke tests. Never send traffic to the live portfolio, social
@@ -30,7 +30,7 @@ try {
       console.log(name,label,layout)
       // Small, collapsible proof images for clients with text-only build logs.
       // Only the unauthenticated portfolio is captured, before opening players.
-      if (process.env.CI && label !== 'gallery' && process.platform === 'linux') {
+      if (process.env.CI && label === 'football' && process.platform === 'linux') {
         const thumb=await p.screenshot({type:"jpeg",quality:44})
         console.log('::group::Proof '+name+' '+label)
         for(const line of thumb.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
@@ -72,6 +72,13 @@ try {
     await button('Close').click()
     await p.goto(origin+'/resume/')
     await p.locator('dialog a[href$=".pdf"]').waitFor()
+    if (mobile && await access('dist/Camick-2027.html').then(()=>true,()=>false)) {
+      await p.goto(origin+'/Camick-2027.html')
+      await p.locator('.journey.ready').waitFor()
+      await button('Cover reel + résumé').click()
+      await p.locator('dialog a[href^="blob:"]').waitFor()
+      await p.locator('iframe[src*="1W6gNDy5tgLfgEZT6KZJ6igLquwW3gAHJ"]').waitFor()
+    }
     await p.close()
   }
   assert.deepEqual(errors,[])

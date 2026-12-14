@@ -68,7 +68,11 @@ function Controls({journey:j}) {
       </div>
     </header>
     <div key={index} aria-live="polite" className={'heading '+(index?'inner':'intro')}>
-      {!index?<><Wordmark/><p className="roles">Videographer <Star/> Developer <Star/> Student</p></>:
+      {!index?<><Wordmark/><nav aria-label="Explore by interest" className="roles">
+          <button onClick={()=>go(1)}>Videographer</button><Star/>
+          <button onClick={()=>go(4)}>Developer</button><Star/>
+          <button onClick={()=>go(5)}>Student</button>
+        </nav></>:
         <><span className="eyebrow mono">{padded(index)} / 05 <i/>{chapter.category}</span><h1>{chapter.title}</h1></>}
     </div>
     <div className="actions" key={'actions'+index}>
@@ -101,7 +105,7 @@ export default function App() {
   return <main className={'journey '+graphics+(walking?' walking':'')+(index?' chapter':'')}>
     <a className="skip" href="#menu" onClick={e=>{e.preventDefault();j.open('menu')}}>Skip to portfolio index</a>
     {graphics!=='ready' && <picture className="backdrop" key={index}>
-      {!index && <source media="(max-aspect-ratio:4/5)" srcSet={asset("/world/portrait.webp")}/>}
+      <source media="(max-aspect-ratio:4/5)" srcSet={asset('/world/'+(index?chapter.id+'-portrait':'portrait')+'.webp')}/>
       <img src={asset('/world/'+chapter.id+'.webp')} alt=""/>
     </picture>}
     <canvas ref={canvas} aria-hidden="true" className="stage"/>
