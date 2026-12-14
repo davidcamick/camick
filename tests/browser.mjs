@@ -49,7 +49,12 @@ try {
       // Same aspect ratio at lower resolution for software GPU travel.
       // Restore the full viewport for every interaction and layout check.
       await p.setViewportSize(mobile?{width:195,height:422}:{width:444,height:278})
+      // Chrome can finish emulateMedia before it dispatches the change
+      // event. On touch devices there is no mouse move to yield a frame
+      // before the key press, so the old preference could skip the flight.
       await p.emulateMedia({reducedMotion:'no-preference'})
+      await p.waitForFunction(()=>matchMedia('(prefers-reduced-motion: no-preference)').matches)
+      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
       await canvas.evaluate((node,{mobile,label})=>{
         const sheet=document.createElement('canvas')
         const w=mobile?120:300,h=Math.round(w*innerHeight/innerWidth)
@@ -82,6 +87,7 @@ try {
       },{mobile,label})
       if(!mobile)await p.mouse.move(215,135)
       await trigger()
+      await p.waitForFunction(()=>window.travelResult||document.querySelector('canvas[data-tour=moving]')!==null,null,{timeout:25000})
       const handle=await p.waitForFunction(()=>window.travelResult,null,{timeout:240000}).catch(async error=>{
         console.log('Last flight frame',await canvas.evaluate(node=>[location.hash,node.dataset.pose,node.dataset.location,node.dataset.tour]))
         throw error
