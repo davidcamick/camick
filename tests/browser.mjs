@@ -119,7 +119,12 @@ try {
       await button('Play set').click()
       await p.getByRole('button',{name:/Club set\s*9/}).waitFor({timeout:30000})
       await p.waitForFunction(()=>document.querySelector('.db-title')?.innerText!=='Opening mix')
+      const title=await p.locator('.db-title').innerText()
+      const elapsed=await p.locator('.db-now progress').evaluate(el=>el.value)
+      await p.waitForFunction(t=>document.querySelector('.db-now progress').value!==t,elapsed,{timeout:10000})
       await button('Next song').click()
+      await p.waitForFunction(t=>document.querySelector('.db-title').innerText!==t,title,{timeout:15000})
+      console.log('DJ audio clock advanced and the next track became active')
     }
     await button('Close DJ booth').click()
     if(!mobile){

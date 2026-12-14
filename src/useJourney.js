@@ -189,7 +189,10 @@ export function useJourney(canvas){
       raf=requestAnimationFrame(tick)
       if(!s.world||document.hidden)return
       const settled=!s.keys.size&&!s.stickX&&!s.stickY&&Math.abs(s.side)+Math.abs(s.forward)<.001
-      if(!s.invalidate && (s.page||(s.loadingClub&&s.zone===2)||(!s.tour&&s.reduced&&settled&&!s.boothOpen)||(!s.walking&&!s.tour&&t-last<32)))return
+      // The decks schedule against the audio clock. In reduced motion the
+      // open console only needs a new 3D frame when controls or assets change.
+      const still=s.reduced&&settled&&(!s.tour||s.boothOpen)
+      if(!s.invalidate && (s.page||(s.loadingClub&&s.zone===2)||still||(!s.walking&&!s.tour&&t-last<32)))return
       const dt=clamp((t-last)*.001,.001,.083)
       last=t
       if(s.zone&&!s.page&&!s.reduced)s.venueTime+=dt
