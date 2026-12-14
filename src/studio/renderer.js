@@ -15,10 +15,8 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
   const camera=new T.PerspectiveCamera(60,1,.042,480)
   const scene=new T.Scene(), outside=horizon(mobile), studio=room(invalidate)
-  const profile=social(invalidate)
-  profile.position.set(-4.06,1.56,.07)
-  profile.rotation.y=1.4
-  scene.add(outside,studio.inside,profile)
+  let profile
+  scene.add(outside,studio.inside)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
@@ -50,6 +48,17 @@ export function createWorld(canvas,onReady,failed,invalidate){
     const w=Math.max(2,Math.floor(width*dpr)),h=Math.max(2,Math.floor(height*dpr))
     renderer.setSize(w,h,false)
     camera.aspect=width/height
+    const tall=camera.aspect<.635
+    if(profile?.userData.tall!==tall){
+      if(profile){
+        scene.remove(profile)
+        disposeScene(profile)
+      }
+      profile=social(invalidate,tall)
+      profile.position.set(-4.06,tall?1.72:1.56,.07)
+      profile.rotation.y=1.4
+      scene.add(profile)
+    }
     film.resize(w,h)
     rt.setSize(Math.max(2,Math.floor(w*.49)),Math.max(2,Math.floor(h*.49)))
   }
@@ -91,10 +100,11 @@ export function createWorld(canvas,onReady,failed,invalidate){
       film.render(venue.scene,clock,zone)
       return
     }
-    profile.userData.update(clock,s.reduced,camera)
     // Keep the sign out of the establishing shot. Its glass is physically
     // anchored over the lounge table and visible on approach from either side.
-    profile.visible=s.social||Math.hypot(x+4.06,z-.07)<4.92
+    const fade=T.MathUtils.smoothstep(5.87-Math.hypot(x+4.06,z-.07),0,1.03)
+    profile.visible=fade>.001
+    if(profile.visible)profile.userData.update(clock,s.reduced,fade)
     outside.userData.update(clock,s.reduced,camera)
     // Reflect the full pose, including roll, about the floor plane. Flip local
     // Y once more to restore handedness and project with the resulting matrix.

@@ -133,7 +133,7 @@ export function advance(zone,p,dx,dz){
 
 // For a close interaction the crosshair has to intersect the actual face
 // at eye height. Distances are measured along the sightline in metres.
-export function nearby(zone,{x,z,yaw,pitch}){
+export function nearby(zone,{x,z,yaw,pitch},tall=false){
   const a=-sin(yaw)*cos(pitch),b=-cos(yaw)*cos(pitch)
   const aim=(normal,dist,along,rate,radius,reach=1.95,low=.42,high=3.2)=>{
     if(normal<.4||dist<-.035)return false
@@ -143,7 +143,7 @@ export function nearby(zone,{x,z,yaw,pitch}){
   if(!zone){
     if(aim(-b,z+3.39,x,a,3.62))return 0
     const nx=sin(1.4),nz=cos(1.4)
-    if(aim(-a*nx-b*nz,(x+4.06)*nx+(z-.07)*nz,(x+4.06)*nz-(z-.07)*nx,a*nz-b*nx,1.15,2.27,.72,2.41))return 7
+    if(aim(-a*nx-b*nz,(x+4.06)*nx+(z-.07)*nz,(x+4.06)*nz-(z-.07)*nx,a*nz-b*nx,1.15,2.27,tall ? .54 : .72,tall ? 2.9 : 2.41))return 7
     if(aim(b,-4.04-z,x,a,2.85))return 6
     if(aim(-b,z+10.19,x,a,1.55,2.42))return 4
     if(aim(b,10.9-z,x+2,a,2.16))return 5

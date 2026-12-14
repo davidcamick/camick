@@ -1,6 +1,12 @@
 export const email = 'david@camick.org'
 export const resume = '/assets/other assets/David Camick - Resume 2026 (Video).pdf'
-export const instagram = 'https://instagram.com/davidcamick'
+export const instagram = 'https://www.instagram.com/davidcamick/'
+// A local profile snapshot. The three linked stills belong to this portfolio.
+export const profile = {
+  bio: ['Ad maiorem Dei gloriam', 'I make videos and study Medicine'],
+  tags: ['@bamacatholic', '@uabyx', '@alabamafbl', '@twodimesbama'],
+  work: ['fsu-static', 'matroda', 'gta-two-dimes']
+}
 
 function drive(id, title, key, duration, kind, note, preview = false) {
   const url = 'https://drive.google.com/file/d/' + key

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { asset } from '../data/asset'
-import { films } from '../data/catalog.mjs'
+import { films, profile as account } from '../data/catalog.mjs'
 
 // The portrait, profile and three prints share a scale of 800 pixels per metre.
 // All artwork is drawn locally, so this works in the portable build too.
@@ -34,7 +34,7 @@ function spectrum(ctx,x,y,d) {
   g.addColorStop(1,'#9751ff')
   return g
 }
-function profile(ctx) {
+function profile(ctx,tall) {
   ctx.lineJoin='round';ctx.lineCap='round'
   round(ctx,86,77,95,95,27)
   ctx.fillStyle=spectrum(ctx,86,77,95);ctx.fill()
@@ -62,12 +62,24 @@ function profile(ctx) {
   ctx.fillStyle='#ffffff38';ctx.fillRect(86,238,1628,2)
   circle(ctx,264,478,177);ctx.lineWidth=10
   ctx.strokeStyle=spectrum(ctx,87,301,354);ctx.stroke()
-  label(ctx,'David Camick',513,359,75,700)
-  label(ctx,'4k+ followers',1398,351,44,500,'#ebe8e4',316)
-  label(ctx,'Ad maiorem Dei gloriam',513,449,56)
-  label(ctx,'I make videos and study Medicine',513,517,56)
-  label(ctx,'@bamacatholic @uabyx @alabamafbl @twodimesbama',513,588,49,600,'#a6d6ff',1201)
-  label(ctx,'camick.org',513,660,49,600,'#a6d6ff')
+  if(tall){
+    label(ctx,'David Camick',527,454,100,700)
+    label(ctx,'4k+ followers',530,551,69,500,'#ebe8e4')
+    label(ctx,account.bio[0],89,790,74)
+    label(ctx,account.bio[1],89,886,74,500,'#fffaf1',1620)
+    label(ctx,account.tags.slice(0,2).join('   '),89,1009,68,600,'#a6d6ff')
+    label(ctx,account.tags.slice(2).join('   '),89,1100,68,600,'#a6d6ff')
+    label(ctx,'camick.org',89,1208,69,700,'#a6d6ff')
+  }else{
+    label(ctx,'David Camick',513,359,75,700)
+    label(ctx,'4k+ followers',1398,351,44,500,'#ebe8e4',316)
+    label(ctx,account.bio[0],513,449,56)
+    label(ctx,account.bio[1],513,517,56)
+    label(ctx,account.tags.join(' '),513,588,49,600,'#a6d6ff',1201)
+    label(ctx,'camick.org',513,660,49,600,'#a6d6ff')
+  }
+  ctx.save()
+  if(tall)ctx.translate(0,560)
   // Highlight covers use original monograms, separate from the work below.
   for(const [x,name,mark,color] of [[146,'RTR Year 2','A','#95132c'],[566,'Cove','✝','#39544b']]){
     circle(ctx,x,801,57);ctx.lineWidth=3;ctx.strokeStyle='#fff9';ctx.stroke()
@@ -80,6 +92,7 @@ function profile(ctx) {
   label(ctx,'SELECTED WORK',1297,821,40,600,'#dfd6c7')
   ctx.fillStyle='#dfd6c7';ctx.fillRect(1669,807,48,3)
   ctx.fillRect(1669,794,48,3);ctx.fillRect(1669,820,48,3)
+  ctx.restore()
 }
 
 // A signed distance edge gives a smooth chamfer even at a grazing angle. A
@@ -87,7 +100,7 @@ function profile(ctx) {
 function glass({map,w,h},radius,order) {
   const mat=new T.ShaderMaterial({
     uniforms:{
-      artwork:{value:map},halfSize:{value:new T.Vector2(w/1600,h/1600)},radius:{value:radius}
+      fade:{value:1},artwork:{value:map},halfSize:{value:new T.Vector2(w/1600,h/1600)},radius:{value:radius}
     },
     transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true,
     vertexShader:`
@@ -104,7 +117,7 @@ function glass({map,w,h},radius,order) {
       varying vec3 eye;
       uniform sampler2D artwork;
       uniform vec2 halfSize;
-      uniform float radius;
+      uniform float radius,fade;
       void main(){
         vec2 q=abs(halfSize*(2.*st-1.))-halfSize+radius;
         float d=radius-length(max(q,vec2(0.)))-min(max(q.x,q.y),0.);
@@ -123,7 +136,7 @@ function glass({map,w,h},radius,order) {
         // Smoke tint where the sun passes behind the lettering.
         float tint=.933+.05*(1.-smoothstep(.3,.78,st.x));
         float opacity=mix(tint,1.,max(ink.a,edge));
-        gl_FragColor=vec4(rgb,coverage*opacity);
+        gl_FragColor=vec4(rgb,coverage*opacity*fade);
       }`
   })
   // The map lives in shader uniforms, outside the renderer's standard slots.
@@ -135,12 +148,12 @@ function glass({map,w,h},radius,order) {
 
 // The panel remains visible edge-on. The two open-ended contours follow
 // the same radii as the face shader, avoiding a transparent rectangular rim.
-function rim() {
+function rim(halfHeight) {
   const positions=[],indices=[],colors=[]
   for(let i=0;i<4;i++)for(let j=0;j<=12;j++){
     const angle=(i+j/12)*Math.PI/2
     const x=(i===0||i===3?1:-1)*(1.125-.092)+Math.cos(angle)*.092
-    const y=(i<2?1:-1)*(.82-.092)+Math.sin(angle)*.092
+    const y=(i<2?1:-1)*(halfHeight-.092)+Math.sin(angle)*.092
     const a=positions.length/3,b=(a+2)%104
     positions.push(x,y,-.032,x,y,0)
     colors.push(.11,.14,.19,.64,.56,.48)
@@ -158,14 +171,17 @@ function rim() {
   return edge
 }
 
-export function social(invalidate=()=>{}) {
+export function social(invalidate=()=>{},tall=false) {
   const root=new T.Group()
   root.name='Instagram | David Camick'
-  const panel=surface(1800,1312)
-  profile(panel.ctx)
+  root.userData.tall=tall
+  const panel=surface(1800,tall?1872:1312)
+  const tileY=.294-panel.h/1600
+  profile(panel.ctx,tall)
   const back=glass(panel,.092,40)
   back.userData.profile=true
-  root.add(back,rim())
+  const edge=rim(panel.h/1600)
+  root.add(back,edge)
 
   function fill(surface,path,draw) {
     const image=new Image()
@@ -186,12 +202,12 @@ export function social(invalidate=()=>{}) {
     circle(ctx,264,478,161);ctx.clip()
     ctx.drawImage(image,431,486,438,438,103,317,322,322)
   })
-  const tiles=['fsu-static','matroda','gta-two-dimes'].map((id,i)=>{
+  const tiles=account.work.map((id,i)=>{
     const surfaceMap=surface(528,297)
     const mesh=glass(surfaceMap,.034,41+i)
     mesh.userData.film=id
     mesh.name='Film still | '+id
-    mesh.position.set((i-1)*.688,-.526,.06)
+    mesh.position.set((i-1)*.688,tileY,.06)
     back.add(mesh)
     fill(surfaceMap,films.find(f=>f.id===id).poster,(ctx,image)=>{
       ctx.drawImage(image,0,0,528,297)
@@ -201,11 +217,14 @@ export function social(invalidate=()=>{}) {
     })
     return mesh
   })
-  root.userData.update=(t,reduced)=>{
+  root.userData.update=(t,reduced,fade)=>{
+    back.material.uniforms.fade.value=fade
+    edge.material.opacity=.58*fade
     const amount=reduced?0:1
     for(let i=0;i<tiles.length;i++){
+      tiles[i].material.uniforms.fade.value=fade
       const phase=t*.92+i*1.26
-      tiles[i].position.y=-.526+amount*.006*Math.sin(phase)
+      tiles[i].position.y=tileY+amount*.006*Math.sin(phase)
       tiles[i].position.z=.06+amount*.015*Math.cos(phase)
     }
   }

@@ -191,7 +191,7 @@ export function useJourney(canvas){
         s.speed=Math.hypot(s.pose.x-x,s.pose.z-z)/dt
         const portal=crossing(s.zone,s.pose)
         if(portal>0&&t-(s.crossed||0)>490)transfer(portal)
-        const next=nearby(s.zone,s.pose)
+        const next=nearby(s.zone,s.pose,innerWidth/innerHeight<.635)
         if(next!==s.focus){
           s.focus=next;setFocus(next)
           if(next>=0&&next<7&&next!==s.index)change(next,'','replaceState')
@@ -285,7 +285,10 @@ export function useJourney(canvas){
           if(hit?.profile)window.open(instagram,'_blank','noopener,noreferrer')
           else if(!openPrint(hit))go(0)
         }
-        else if(!s.walking&&s.index)activate()
+        else if(!s.walking&&s.index){
+          const hit=s.world?.pick(e.clientX,e.clientY,true)
+          if(!chapters[s.index].films.some(f=>f.id===hit?.film)||!openPrint(hit))activate()
+        }
         else if(e.pointerType==='mouse')mode(true,true)
         else if(s.walking)activate()
       }
@@ -306,5 +309,5 @@ export function useJourney(canvas){
       unlock();s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
     }
   },[])
-  return {selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
+  return {openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
 }

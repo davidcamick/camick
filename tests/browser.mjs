@@ -23,17 +23,12 @@ try {
     const button=text=>p.getByRole('button',{name:text,exact:true})
     const snap=async label=>{
       await p.locator('canvas[data-tour=still]').waitFor();await p.waitForTimeout(750)
-      const layout=await p.evaluate(()=>[...document.querySelectorAll('main > .heading, main > .actions > button, main > header button,dialog[open] h2')].filter(el=>el.offsetWidth>0).map(el=>{
+      const layout=await p.evaluate(()=>[...document.querySelectorAll('main > .heading, main > .actions > button, main > .actions > a, main > header button,dialog[open] h2')].filter(el=>el.offsetWidth>0).map(el=>{
         const b=el.getBoundingClientRect()
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
-      const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:69})
-      if(process.env.CI && (mobile?['social','football','live','gallery']:['social','home','football','look','entrance','walk','tunnel','locker','live','dj','gallery','faith']).includes(label)){
-        console.log('::group::Proof '+name+' '+label)
-        for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
-        console.log('::endgroup::')
-      }
+      await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
       console.log(name,label,layout)
 
     }
@@ -45,12 +40,12 @@ try {
     await button('Instagram profile').click()
     await p.locator('.actions a[href*="instagram.com/davidcamick"]').waitFor()
     await snap('social')
-    if(!mobile){
-      await p.mouse.click(590,501)
-      await p.locator('dialog .showcase[data-film="matroda"]').waitFor()
-      await button('Close').click()
-      await button('Back to studio').waitFor()
-    }
+    // Select the centre film on the glass in real viewport coordinates.
+    if(mobile)await p.touchscreen.tap(195,544)
+    else await p.mouse.click(590,501)
+    await p.locator('dialog .showcase[data-film="matroda"]').waitFor()
+    await button('Close').click()
+    await button('Back to studio').waitFor()
     await button('Back to studio').click()
     await button('Explore').waitFor()
     await p.waitForFunction(expected=>document.querySelector('canvas').dataset.pose.startsWith(expected),

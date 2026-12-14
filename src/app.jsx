@@ -1,7 +1,7 @@
 import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
-import { chapters, padded, instagram } from './data/catalog.mjs'
+import { chapters, padded, instagram, profile, films } from './data/catalog.mjs'
 import { cuts } from './venues/routes.mjs'
 import { max } from './world/route.mjs'
 import { useJourney } from './useJourney'
@@ -60,6 +60,12 @@ function Controls({journey:j}) {
       <strong>{index?chapter.title:'CAMICK'}</strong>
       <span className="mono">{j.graphics==='loading'?'Lighting the studio':'Videographer / Developer / Student'}</span>
     </div>}
+    {j.social&&<section aria-label="Instagram" className="profile-access">
+      <p role="status" className="sr">David Camick on Instagram. {profile.bio.join('. ')}. {profile.tags.join(' ')}</p>
+      {profile.work.map(film=><button key={film} className="skip" onClick={()=>j.openPrint({film})}>
+        View {films.find(f=>f.id===film).title}
+      </button>)}
+    </section>}
     {walking&&j.zone!==0&&<button className="return mono" onClick={j.backToStudio}><ArrowLeft size={14}/>{j.locked?'B · ':''}Studio</button>}
     {walking?<div className={'finder'+(j.focus>=0?' engaged':'')}>
       <i/>

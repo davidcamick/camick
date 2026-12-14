@@ -59,8 +59,8 @@ function checkRoute(start,index,portrait) {
 
 test('every pair of stops connects continuously on desktop and portrait', () => {
   for (const portrait of [false,true]) {
-    for (let i = 0; i < 7; i++) {
-      for (let j = 0; j < 7; j++) checkRoute(makePose(i,portrait),j,portrait)
+    for (let i = 0; i < 8; i++) {
+      for (let j = 0; j < 8; j++) checkRoute(makePose(i,portrait),j,portrait)
     }
   }
 })
@@ -82,7 +82,8 @@ test('the sign and exhibit edges stay inside phone, tablet and desktop cameras',
   // Each entry gives a centre point and half-width vector of a real wall sign.
   const signs = [
     [0,2.37,-3.23,3.27,0], [7.99,3.11,-6.9,0,2.94], [7.99,3.11,0,0,2.94],
-    [7.99,3.11,6.9,0,2.94], [0,2.31,-10.99,1.975,0], [-2,1.7,10.86,2.23,0], [0,1.48,-4.05,1.59,0]
+    [7.99,3.11,6.9,0,2.94], [0,2.31,-10.99,1.975,0], [-2,1.7,10.86,2.23,0], [0,1.48,-4.05,1.59,0],
+    [-4.06,1.56,.07,1.125*Math.cos(1.4),-1.125*Math.sin(1.4)]
   ]
   for (const aspect of [320/760,390/844,768/1024,.84,1,1024/920,1180/740,16/9,21/9]) {
     const cam = new PerspectiveCamera(tourFov(aspect),aspect,.042,480)
