@@ -6,7 +6,7 @@ David Camick’s portfolio is a first-person studio, stadium, and music venue bu
 
 Use Node 22 or later. Run `npm ci`, then `npm run dev`. For production, use `npm run build` and serve `dist/` from the root of the domain. The build retains the custom domain and writes entry points for the old contact, event, reel, résumé, and bio links.
 
-`npm run portable` also builds `dist/Camick-2027.html`. Open it in a WebGL2 browser to review the portfolio without a server. It includes the code, poster frames, portrait, and résumé. Hover clips are omitted. Films stream from their original hosts, which may require a hosted origin. Each player also has a direct link.
+`npm run portable` also builds `dist/Camick-2027.html`. Open it in a WebGL2 browser to review the portfolio without a server. It includes the code, poster frames, portrait, résumé, tunnel loop, club textures, and club mix. Gallery hover clips are omitted. Films stream from their original hosts, which may require a hosted origin. Each player also has a direct link.
 
 ## Explore
 
@@ -32,9 +32,20 @@ The renderer captures the lit room into a cube probe, renders the floor reflecti
 
 ## Venue rendering
 
-`src/venues/routes.mjs` defines camera keyframes, doorway transfers, collision limits, and display reach. The camera interpolates position, lens height, pitch, yaw, and roll. The venue is constructed on entry and disposed on departure. The retained studio keeps its indirect light solution. The stadium and club use their own lights, material shaders, baked vertex colors, and haze through the shared HDR pipeline. The studio’s diffuse probe field is local to the studio.
+`src/venues/routes.mjs` defines camera keyframes, doorway transfers, collision limits, and display reach. The camera interpolates position, lens height, pitch, yaw, and roll. The venue is constructed on entry and disposed on departure. The retained studio keeps its indirect light solution. The stadium uses a separate sky, material shaders, baked vertex colors, and the studio’s HDR finishing pass. Two Dimes renders through its own HDR pipeline. The studio’s diffuse probe field is local to the studio.
 
-The stadium is a reference-based interpretation built for this camera route. The approach and internal distances are compressed. A looping play runs on the field. The club has its own layout, moving lights, smoke jets, and animated DJ. Both audiences use instancing and a reduced population on phones. Outside the studio, snow and city lights are drawn in separate particle passes over the cabins and wooded hills.
+### Saban Field at Bryant-Denny
+
+The [research notes](docs/alabama-reference.md) connect measurements, photographs and David’s sideline footage to the route. The stadium seating follows the [section map](https://rolltide.com/documents/download/2026/6/10/2026__BDS_Map__Full_Detail__Updated_Draft_.pdf) with profiles informed by [survey data](https://stadiumseatingcharts.com/bryant-denny-stadium/data/). The 34-foot plaza leads to the 72-foot inbound video wall and a central room with two dressing wings. The team leaves through the separate north tunnel. The path is continuous, though actual room depths, the 120 locker assignments and some architectural details are estimated. The animated play and fireworks repeat.
+
+### Two Dimes
+
+The club uses David’s Two Dimes Bodycam backup-v9 build at commit `edece95eb2fccb6219a56f778d345fed909d4ef6`, adapted to Three.js r182 in `src/dimes`. The new route goes past seven film displays, through video production, and out of the east wing onto the original stage. The visitor can walk around the booth and stage. The pit and balconies are audience areas. The street, shop, and green rooms are outside this walkthrough. The show uses animated hands and decks, shuffled audio, projected lights, volumetric haze, bounced light, traced screen-space reflections, reflective wood, five levels of bloom, autoexposure, and a camera response specific to the club.
+
+- Select **DJ booth** or press **J** to start the set. **N** advances the mix. Use the source tabs for the nine club edits, synthesized originals or music from the device. Local imports are decoded in the browser.
+- **P** opens Production. **Q** fires the smoke jets and **R** triggers confetti. **L** switches house lighting and **C** changes occupancy. The production tab includes crowd density, haze, bloom, visual programs and a deck view.
+- The show contains moving lights and flashes. Select **Reduce flashes** or press **G** for the gentler program. The portfolio respects the device’s reduced-motion setting.
+- The site only downloads club materials as visitors approach or select the venue. The music file loads on audio activation in the venue. See [club credits](docs/club-credits.md) for material sources and unverified music rights.
 
 ## Verify
 

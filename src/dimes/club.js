@@ -65,6 +65,7 @@ function build(renderer,camera,mobile,invalidate,materials,marks) {
       state.crowdQuality=scale<.7?.64:mobile?.81:1
       state.motion=!s.reduced
       state.sound=!!s.sound&&!s.muted
+      state.flashes=state.sound&&!state.gentle&&!s.reduced
       const dj=s.sound?.dj
       const t=s.reduced?s.venueTime:(dj?.time()??s.venueTime)
       state.time=t

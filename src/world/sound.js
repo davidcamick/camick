@@ -301,7 +301,7 @@ export function createSound() {
     if(Math.abs(z-lastZ)<.06)return
     lastZ=z
     const now=ctx.currentTime
-    const walk=ease(102,115,z), tunnel=1-ease(69,82,z), field=1-ease(61,68,z)
+    const walk=ease(123,133,z), tunnel=1-ease(69,82,z), field=1-ease(61,68,z)
     const cut=470+walk*1540+tunnel*1390+field*6900
     const level=.24+.24*walk+.34*tunnel+.51*field
     active.filter.frequency.setTargetAtTime(Math.min(cut,ctx.sampleRate*.45),now,.13)

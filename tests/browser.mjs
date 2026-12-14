@@ -29,8 +29,8 @@ try {
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
-      const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:72})
-      if(process.env.CI && (mobile?['live','social']:['walk','entrance','hype','locker','tunnel','football','live','hall','production','dj','booth']).includes(label)){
+      const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
+      if(process.env.CAMICK_RENDER_LOGS === '1'){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { walkTrees, walkCrowd } from './approach.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { chapters } from '../data/catalog.mjs'
 import { asset } from '../data/asset.js'
@@ -1055,19 +1056,17 @@ function northEnd(build,outdoor,light,clock){
 
 // Granite championship stones, hedge borders, black lantern posts and
 // a crowd held behind the crimson velvet rails on the approach.
-function plaza(build,outdoor,light,mobile){
+function plaza(build,outdoor,light,mobile,clock){
   const {place,plane,rod}=build
   const block=(...args)=>place('block',outdoor,...args)
   const emit=(...args)=>place('block',light,...args)
-  const green=[0x374b32,0x2a3925,0x364629]
   const plaqueYears=[2020,2017,2015,2012,2011,2009,1992,1979,1978,1973,1965,1964,1961,1941,1934,1930,1926,1925]
   const banner=sign('ALABAMA',1024,156,{bg:'#94102c',size:.691,font:'Georgia',tracking:.066})
   const theWalk=sign('W A L K    O F    C H A M P I O N S',1536,188,{bg:'#212026',fg:'#d8b780',font:'Georgia',size:.41})
   let seed=14296
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  const body=[0x8d1125,0xa92232,0x841533,0xd12938,0xeddfc9,0x211d26,0xe9e7eb]
-  const skin=[0xb76f47,0xeabe97,0x915131,0x6e412a,0xc88462]
-  const pick=a=>a[Math.floor(rand()*a.length)]
+  walkTrees(build,canvas,rand,mobile,clock)
+  walkCrowd(build,canvas,rand,mobile,clock)
   plane(theWalk,0,.014,192.21,4.32,.53,0,-half)
   plane(theWalk,0,.014,109.07,4.32,.53,0,-half)
   // Eighteen national title stones run down the centre. Offset smaller
@@ -1165,12 +1164,6 @@ function plaza(build,outdoor,light,mobile){
       place('shade',outdoor,black,x,4.834,z,.259,.181,.259)
       for(const a of [-1,1])for(const b of [-1,1])
         rod(outdoor,black,[x+.151*a,4.259,z+.151*b],[x+.098*a,4.708,z+.098*b],.014)
-      const treeX=(11+rand()*4.6)*s
-      place('pipe',outdoor,0x362621,treeX,2.462,z,.221,5.16,.219)
-      for(let b=0;b<(mobile?9:17);b++){
-        const u=6.283*rand(),v=rand()*2.56
-        place('ball',outdoor,pick(green),treeX+cos(u)*v,5.33+rand()*2.91,z+sin(u)*v,1.46+rand(),1.403+rand(),1.61)
-      }
     }
     for(let i=0;i<46;i++){
       const z=107.21+i*1.958,x=4.801*s
@@ -1186,36 +1179,6 @@ function plaza(build,outdoor,light,mobile){
     for(let i=0;i<17;i++){
       const z=110.171+4.954*i
       plane(banner,4.771*s,.604,z,3.106,.473,-s*half)
-    }
-    for(let row=0;row<(mobile?1:2);row++){
-      for(let j=0;j<141;j++){
-        const z=107.22+j*.612+rand()*.083
-        if(Math.abs((z-103.5)%6-3)>2.53)continue
-        if(s===1&&Math.abs((z-114)%15-7.5)<2.31)continue
-        if(row>0&&rand()<.43)continue
-        const x=(5.64+row*.618+rand()*.126)*s
-        const skinTone=pick(skin),jersey=pick(body),hair=pick([0x221716,0x2b211e,0xd4a569,0x514137])
-        const pants=pick([0x242332,0x493b3a,0x393946,0x312d36])
-        const h=1.48+rand()*.31
-        place('jacket',outdoor,jersey,x,h*.67,z,.34,h*.336,.51,[0,rand()*.56-.28,0])
-        place('face',outdoor,skinTone,x-.033*s,h*.924,z,.142,.172,.129)
-        place('face',outdoor,hair,x,h*.98,z,.149,.098,.138)
-        if(rand()<.35){
-          place('face',outdoor,jersey,x-.071*s,h*.983,z,.218,.044,.144)
-          place('face',outdoor,jersey,x-.009*s,h*1.001,z,.154,.082,.147)
-        }
-        for(const k of [-1,1]){
-          const foot=[x+rand()*.138,.05,z+k*.134],elbow=[x-.184*s,h*.693+rand()*.356,z+k*.273]
-          rod(outdoor,pants,[x,h*.572,z+.104*k],foot,.101,'limb')
-          rod(outdoor,jersey,[x,h*.79,z+k*.158],elbow,.081,'limb')
-          const hand=[x-.4*s,h*.62+rand()*.611,z+.208*k]
-          rod(outdoor,skinTone,elbow,hand,.061,'limb')
-          if(rand()<.27){
-            block(black,...hand,.036,.182,.098)
-            if(rand()<.19)emit(ice,hand[0]-.018*s,hand[1]+.062,hand[2],.019,.018,.019)
-          }
-        }
-      }
     }
     // Campus massing beyond the walk, visible when turning back.
     for(let k=0;k<9;k++){
@@ -1259,7 +1222,7 @@ export function lockers(mobile=false,invalidate=()=>{}){
   const approach=builder(exterior,mobile)
   const inside=builder(rooms,mobile)
   northEnd(approach,outdoor,luminous,clock)
-  plaza(approach,outdoor,luminous,mobile)
+  plaza(approach,outdoor,luminous,mobile,clock)
   approach.finish()
   floors(inside.plane,clock)
   foyer(inside,interior,luminous,photos,clock,invalidate)

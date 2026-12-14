@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, nearby, crossing, cuts, gateZ, guide, shot, tracks } from '../src/venues/routes.mjs'
+import { advance, nearby, crossing, cuts, gateZ, guide, shot, tracks, locationLabel } from '../src/venues/routes.mjs'
+import { filmFaces, feeds } from '../src/dimes/backPath.mjs'
+import { chapters } from '../src/data/catalog.mjs'
 import { makePose } from '../src/studio/motion.mjs'
 
 const pose=(x,z,yaw=0,pitch=0)=>({x,z,yaw,pitch})
@@ -64,5 +66,25 @@ test('walkable director tracks clear each door, booth and goalpost, including be
       assert.ok(Math.abs(state.pose.z-shot(zone,end).z)<.001)
       assert.equal(state.cut,0)
     }
+  }
+})
+
+test('the tour follows both Alabama tunnels in order, then uses the club stage level',()=>{
+  assert.deepEqual(cuts[1].map(c=>c[0]),['Walk of Champions','Hype tunnel','Team entrance','Locker room','Tunnel','Field'])
+  for(const zone of [1,2])for(const [name,seconds] of cuts[zone]){
+    const p=shot(zone,seconds)
+    const label=locationLabel(zone,p.z,p.x)
+    const expected={Field:'Bryant-Denny Stadium',Tunnel:'Players’ tunnel','Locker room':'Home locker room'}[name]||name
+    assert.equal(label,expected)
+    assert.equal(nearby(zone,p),-1)
+    if(zone===2)assert.ok(p.eye>2.66&&p.eye<3.28)
+  }
+})
+test('each event film has an approachable screen and the camera must face it',()=>{
+  assert.deepEqual(new Set(filmFaces.map(row=>row[0])),new Set(chapters[2].films.map(f=>f.id)))
+  for(const [,x,y,z,yaw] of [...filmFaces,...feeds]){
+    const viewer=pose(x+Math.sin(yaw)*1.46,z+Math.cos(yaw)*1.46,yaw,Math.atan2(y-2.81,1.46))
+    assert.equal(nearby(2,viewer),2)
+    assert.equal(nearby(2,{...viewer,pitch:1.54}),-1)
   }
 })
