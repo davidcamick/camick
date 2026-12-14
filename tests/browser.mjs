@@ -14,6 +14,8 @@ try {
   for(const [name,width,height,mobile] of [['desktop',1180,740,false],['phone',390,844,true]]){
     const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
     p.setDefaultTimeout(60000)
+    // Keep software-rendered CI deterministic between interactions.
+    await p.emulateMedia({reducedMotion:'reduce'})
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
     p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}else if(m.type()==='warning')console.log(m.text().slice(0,320))})
     await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,body:'',contentType:'text/html'}))
@@ -26,10 +28,9 @@ try {
         return [el.getAttribute('aria-label')||el.textContent,b.left,b.right,b.top,b.bottom]
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
-      await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
+      const thumb=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:73})
       console.log(name,label,layout)
-      if(process.env.CI && (['home','football'].includes(label)||(!mobile&&label==='look'))){
-        const thumb=await p.screenshot({type:'jpeg',quality:58})
+      if(process.env.CI && (['home','football','live','lab'].includes(label)||(!mobile&&label==='look'))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of thumb.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -49,21 +50,27 @@ try {
       const start=await pose()
       await p.mouse.move(870,360)
       await p.mouse.down()
-      await p.mouse.move(392,365,{steps:4})
+      await p.mouse.move(392,365,{steps:2})
       await p.mouse.up()
       await button('Exit walk').waitFor()
       await snap('look')
       assert.ok((await pose())[2]>start[2]+.8)
       await p.keyboard.down('w')
-      await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[0])<-.03)
+      await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[0])<.68)
       await p.keyboard.up('w')
       await p.keyboard.press('Escape')
     }
     if(mobile)await p.keyboard.press('ArrowDown')
     else await p.mouse.wheel(0,600)
     await button('View 4 films').waitFor()
-    await p.locator('canvas[data-tour=moving]').waitFor({timeout:800}).catch(()=>{})
+
     await snap('football')
+    if(!mobile) {
+      await p.keyboard.press('ArrowDown')
+      await button('View 7 films').waitFor()
+      await snap('live')
+      await p.keyboard.press('ArrowUp')
+    }
     await button('View 4 films').click()
     assert.equal(await p.locator('dialog .card').count(),4)
     await snap('gallery')
@@ -84,15 +91,15 @@ try {
     }
     await button('Menu').click()
     await p.locator('dialog .index-row').nth(4).click()
+    if(!mobile)await snap('lab')
     await button('View projects').click()
     await p.getByText('Feed Bama',{exact:true}).waitFor()
     await button('Close').click()
-    await p.emulateMedia({reducedMotion:'reduce'})
     await p.goto(origin+'/#camp/gallery')
     await p.locator('dialog .camp-head').waitFor()
     assert.equal(await p.locator('dialog .card').count(),3)
     await button('Close').click()
-    await p.goto(origin+'/resume/')
+    await p.goto(origin+'/#resume')
     await p.locator('dialog a[href$=".pdf"]').waitFor()
     if (mobile && await access('dist/Camick-2027.html').then(()=>true,()=>false)) {
       await p.goto(origin+'/Camick-2027.html')

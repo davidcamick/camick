@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { dust } from './dust.js'
 import { room } from './room.js'
 import { horizon } from './horizon.js'
 import { lighting } from './light.js'
@@ -10,7 +11,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const type=hdr?T.HalfFloatType:T.UnsignedByteType
   const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
   const camera=new T.PerspectiveCamera(60,1,.042,480)
-  const scene=new T.Scene(), outside=horizon(), studio=room()
+  const scene=new T.Scene(), outside=horizon(), studio=room(invalidate)
   scene.add(outside,studio.inside)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
@@ -28,12 +29,14 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const light=lighting(scene,studio,mobile,{reflected:{value:rt.texture},reflectedVP:{value:reflectedVP}},()=>{
     solved=true;invalidate()
   })
+  const air=dust(light,mobile)
+  scene.add(air.motes)
   const film=optics(renderer,camera,light,type,mobile)
   canvas.dataset.hdr=hdr?'float16':'standard'
   const lose=event=>{event.preventDefault();failed()}
   canvas.addEventListener('webglcontextlost',lose)
   let width=0,height=0,clock=0,phase=0,weight=0,bank=0,turn=0,priorYaw
-  let scale=1,slow=0
+  let scale=1,slow=0,fieldOfView
   function resize(){
     width=canvas.clientWidth;height=canvas.clientHeight
     const dpr=Math.min(devicePixelRatio,Math.sqrt((mobile?1050000:2300000)/(width*height)))*scale
@@ -65,8 +68,11 @@ export function createWorld(canvas,onReady,failed,invalidate){
     camera.rotation.set(pitch+breath*.29+bounce,yaw+.004*weight*Math.cos(phase)+.0025*Math.sin(.95*clock),
       bank+.009*weight*Math.sin(phase+.55)+.0014*Math.sin(clock*1.25),'YXZ')
     const aspect=camera.aspect
-    camera.fov=(aspect<.84?Math.min(91,2*Math.atan(.37/aspect)*180/Math.PI+3):Math.max(57,2*Math.atan(.53/aspect)*180/Math.PI))+
-      (s.walking?5:0)+Math.max(0,weight-1)*7
+    const baseFov=aspect<.84?Math.min(99,2*Math.atan(.375/aspect)*180/Math.PI+3):
+      Math.max(60,2*Math.atan(.68/aspect)*180/Math.PI)
+    const desired=Math.max(60,baseFov)+(s.walking?5:0)+Math.max(0,weight-1)*7
+    fieldOfView=fieldOfView==null||s.reduced?desired:fieldOfView+(desired-fieldOfView)*follow
+    camera.fov=fieldOfView
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
     // Reflect the full pose, including roll, about the floor plane. Flip local
@@ -76,6 +82,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
     mirror.updateMatrixWorld(true)
     reflectedVP.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+    air.motes.visible=false
     for(const o of studio.floor)o.visible=false
     renderer.setRenderTarget(rt)
     renderer.render(scene,mirror)
@@ -89,12 +96,13 @@ export function createWorld(canvas,onReady,failed,invalidate){
       scene.environmentIntensity=.16
       canvas.dataset.gi='ready'
     }
+    air.update(clock,canvas.height)
     film.render(scene,clock)
     if(first){first=false;onReady()}
   }
   return {frame,dispose(){
     canvas.removeEventListener('webglcontextlost',lose)
-    light.dispose();outside.userData.dispose()
+    air.dispose();light.dispose();outside.userData.dispose()
     const resources=new Set()
     scene.traverse(o=>{
       if(!o.isMesh)return

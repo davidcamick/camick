@@ -19,7 +19,7 @@ function check({x,z}) {
 }
 
 test('walk slides along walls, stops at corners and cannot tunnel through a prop', () => {
-  const p = makePose(0)
+  const p = {x:0,z:3.65}
   move(p,2,-25)
   near(p.x,2)
   near(p.z,-2.65)

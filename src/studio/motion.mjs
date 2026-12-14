@@ -1,17 +1,25 @@
 // XZ coordinates in metres. Positive Y rotation turns from -Z toward -X.
 const { PI, min, max, hypot, sqrt } = Math
 const stops = [
-  [0, 3.65, 0, .055],
-  [4.1, -6.9, -PI/2],
-  [4.72, 0, -PI/2],
-  [4.1, 6.9, -PI/2],
+  [.75, 4.0, .106, .044],
+  [3.43, -6.9, -PI/2, .046],
+  [4.17, .22, -PI/2+.057, .068],
+  [3.43, 6.9, -PI/2, .046],
   [0, -6.65, 0],
   [-2, 6.65, PI]
 ]
 
+// Keep the complete physical heading and print visible on narrower screens.
+const portraitStops = [
+  [0, 8.15, 0, .018],
+  [-.22, -6.9, -PI/2, .02],
+  [-.46, 1.86, -PI/2+.216, .02],
+  [-.22, 6.9, -PI/2, .02],
+  [0, -5.02, 0],
+  [-2, 4.55, PI]
+]
 export function makePose(index, portrait = false) {
-  if (index === 0 && portrait) return { x: 0, z: 8.15, yaw: 0, pitch: .03 }
-  const [x, z, yaw, pitch = 0] = stops[index]
+  const [x, z, yaw, pitch = 0] = (portrait ? portraitStops : stops)[index]
   return { x, z, yaw, pitch }
 }
 

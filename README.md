@@ -1,30 +1,32 @@
 # CAMICK · 2027
 
-The portfolio runs in React, Vite and Three.js. The redesign branch has no deployment step. Leave `main`, the Pages source and the domain settings alone while reviewing.
+David Camick’s portfolio is a first-person studio built with React, Vite, and Three.js. The redesign branch runs checks only. The production branch, Pages source, and domain settings stay separate during review.
 
 ## Run
 
-Use Node 22 or later. Run `npm ci`, then `npm run dev`. For production use `npm run build` and serve `dist/` from the root of the domain. The build retains the custom domain and writes entry points for the old contact, event, reel, résumé and bio links.
+Use Node 22 or later. Run `npm ci`, then `npm run dev`. For production, use `npm run build` and serve `dist/` from the root of the domain. The build retains the custom domain and writes entry points for the old contact, event, reel, résumé, and bio links.
 
-`npm run portable` also builds `dist/Camick-2027.html`. Open this file directly in a browser to review the site without a server. It includes the environment, lighting, character, film posters and PDF. It skips hover video and still needs internet access for full playback. YouTube may require a hosted origin. Each player has a direct link.
+`npm run portable` also builds `dist/Camick-2027.html`. Open it in a WebGL2 browser to review the studio without a server. It includes the code, poster frames, portrait, and résumé. Hover clips are omitted. Films stream from their original hosts, which may require a hosted origin. Each player also has a direct link.
 
 ## Explore
 
-- Scroll, swipe, use the arrow keys or pick a location from the menu. Home and End go to opposite ends of the route.
-- Press W, A, S or D to take over. Shift runs. E opens the current collection and Escape returns to the guided camera. On touch screens, tap Walk and drag the joystick. Scroll or swipe to return to the guided route at any point.
-- Click an in-world screen or use the gallery. M opens the index. The sound switch enables a locally synthesized soundtrack.
-- Every collection and film has a fragment link, for example `/#football/gallery`, `/#lab/gallery` and `/#fsu-static`.
+- Select **Explore** for mouse look. Use WASD to walk relative to the camera and Shift to run. If mouse capture is unavailable, drag the view. Escape returns to the tour. On phones, drag the joystick and swipe elsewhere to look around.
+- Face the lettering, a film display, the workstation, or the biography. Press E or use the displayed action to open that section. M opens the index. Optional sound includes synthesized footsteps and ambient audio.
+- Scroll, swipe in guided mode, use arrow keys, or pick a section from the menu. Home and End jump to the first and last stations. Reduced motion disables camera sway and transitions. Visitors can reach every film, résumé, and contact link without WebGL.
+- Deep links include `/#football/gallery`, `/#lab/gallery`, and `/#fsu-static`.
 
-## Update
+## Portfolio
 
-`src/data/catalog.mjs` is the catalog. Replace the `reel` entry with the 2027 film when available. The current film is from 2025 and the résumé is the existing 2026 PDF. Posters and selected muted hover excerpts are source-derived assets from this repository’s earlier cinema branch. The players link to the supplied Drive and YouTube originals. Do not commit source masters.
+Update `src/data/catalog.mjs` to replace the 2025 reel with the 2027 edit when available. The résumé is the existing 2026 PDF. Posters and selected hover clips come from the earlier cinema branch. Players link to the supplied Drive and YouTube originals. Avoid committing source masters.
 
 ## Rendering
 
-The six connected locations combine cinematic environment art projected onto room surfaces with a real-time articulated character, lighting trusses, film screens and atmospheric particles. The walkable route spans 90 metres. Characters move longitudinally and laterally inside the track. The viewing direction follows the route. The surroundings beyond it are scenery.
+All scenery is generated in the browser. `src/studio/room.js` describes the architecture in metres. The oak and concrete finishes, trees, ridges, sky, equipment, and furniture are built by the adjacent modules. The gallery uses real project frames and David’s portrait. Movement uses a swept disc with sliding collisions. The automatic tour computes a clear path from the visitor’s current position and rounds corners where space permits.
 
-`node scripts/bake-light.mjs` rebuilds the included RGBE lighting maps with FFmpeg. These are art-directed lighting estimates from the scene colors and lamp positions. Three.js uses them to light rough and reflective surfaces. The look uses rasterization and baked light, without hardware ray tracing. Resolution adapts to frame time and device size. Reduced motion skips fly-throughs. Without WebGL2 the menus, guide, films and contact links remain usable.
+`transport.mjs` traces sky and sun visibility against a hierarchy of simplified solids on a worker. Two more diffuse transfers reuse the hit data. The renderer samples signed spherical harmonic coefficients from a half-float volume. The result is static indirect lighting, so changes to the sun or room require another solve. Detailed objects cast direct shadows through a separate directional shadow map.
+
+The renderer captures the lit room into a cube probe, renders the floor reflection using a mirrored camera, and integrates airborne scattering through the light’s depth map. Lens effects include ambient occlusion, bloom, grain, distortion, and a filmic tone curve. Float color targets preserve HDR values before tone mapping to the browser canvas. Devices without float color attachments use a lower-range target. This pipeline uses WebGL2 rasterization with a CPU diffuse solve. It does not require a native model editor, GPU ray-tracing hardware, or an HDR monitor.
 
 ## Verify
 
-`npm test` covers media, HDR decoding, skinned geometry, movement bounds and deep links. After building, `npx playwright install chromium` and `node tests/browser.mjs` test the built site at desktop and phone sizes, saving screenshots to `review/`. The browser suite stubs third-party frames so it never depends on authenticated views or increases view counts. Before switching the live site, review playback on a real phone and check Drive and YouTube embedding on the intended host.
+`npm test` checks catalog links, movement, guide paths, material maps, and light transport. After building, run `npx playwright install chromium` and `node tests/browser.mjs` for desktop and phone-size browser checks. Review screenshots in `review/`. The browser suite stubs third-party frames to avoid authenticated requests or increased view counts. Before going live, check performance on real phones and verify Drive and YouTube playback on the intended domain.

@@ -97,7 +97,7 @@ function frame(body, trim, {x, y, w, h}) {
 // A separate atlas per wall keeps the portrait crops at native resolution
 // without retaining nine landscape textures or uploading a multi-megapixel
 // original portrait. Only the actual stills for this wall are decoded.
-function hang(group, prints) {
+function hang(group, prints, invalidate) {
   const body = [], trim = [], glass = []
   const gutter = 8
   const height = prints.length === 1 ? 1248 : 540
@@ -139,6 +139,7 @@ function hang(group, prints) {
           side ? u : u - gutter, 0, gutter, height)
       }
       map.needsUpdate = true
+      invalidate()
     }
     image.onerror = () => pending.delete(image)
     image.src = asset(src)
@@ -164,12 +165,12 @@ function hang(group, prints) {
   face.addEventListener('dispose', cancel)
 }
 
-function portrait(group) {
+function portrait(group, invalidate) {
   const chapter = chapters[5]
   hang(group, [{
     src: '/assets/other assets/hero-me.jpg', x: -1.14, y: 1.68, w: 1.56, h: 2.34,
     focus: .49, centerY: .466, zoom: 1.86
-  }])
+  }], invalidate)
   const map = canvas(1152, 1152, 'About David · wall lettering')
   const ctx = map.image.getContext('2d')
   label(ctx, '05', 0, 72, 76, { color: paper, spacing: -4 })
@@ -196,7 +197,7 @@ function portrait(group) {
   lettering(group, map, 1.06, 1.68, 2.34)
 }
 
-export function exhibits() {
+export function exhibits(invalidate = () => {}) {
   const root = new T.Group()
   root.name = 'Portfolio exhibitions'
   const station = (index, x, z, angle) => {
@@ -218,10 +219,10 @@ export function exhibits() {
         w: i === 1 ? 3.52 : .96, h: 1.98
       }
     })
-    hang(group, prints)
+    hang(group, prints, invalidate)
     heading(group, index, 5.88, 3.11)
   }
   heading(station(4, 0, -11, 0), 4, 3.95, 2.31)
-  portrait(station(5, -2, 11, Math.PI))
+  portrait(station(5, -2, 11, Math.PI), invalidate)
   return root
 }

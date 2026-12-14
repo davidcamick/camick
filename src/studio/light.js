@@ -2,7 +2,7 @@ import * as T from 'three'
 import { solve } from './transport.mjs'
 
 const dir=new T.Vector3(-1,.32,.48).normalize()
-const power=[12.9,7.44,3.39]
+const power=[13.4,7.22,2.82]
 const half=T.DataUtils.toHalfFloat
 
 // Cache incident diffuse radiance throughout the volume, including at points
@@ -60,7 +60,7 @@ export function lighting(scene,{inside,boxes,slab},mobile,reflection,ready){
         vec2 lip = max(abs(wp.yz-vec2(.404,-3.295))-vec2(0.,.04),vec2(0.));
         float strip = max(0.,1.-smoothstep(3.32,3.6,abs(wp.x))) *
               exp(-length(lip)*6.5)*(1.-smoothstep(.39,.46,wp.y));
-        irradiance += PI * (max(l0*.18,incident) + strip*vec3(3.6,1.32,.32));
+        irradiance += PI * (max(l0*.145,incident)*.88 + strip*vec3(3.6,1.32,.32));
       `)
       if(mirror)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec4 rc = reflectedVP * vec4(wp,1.);
@@ -69,6 +69,12 @@ export function lighting(scene,{inside,boxes,slab},mobile,reflection,ready){
         float gloss = 1.-smoothstep(.13,.68,roughnessFactor);
         vec3 echo = textureLod(reflected,ruv+wn.xz*.042,1.05+roughnessFactor*6.1).rgb;
         outgoingLight += echo * (.041+.34*grazing) * gloss;
+        // World-locked slab joints with pixel-footprint filtering at grazing angles.
+        vec2 footprint=max(fwidth(wp.xz),vec2(.0001));
+        vec2 distanceToJoint=abs(fract(wp.xz*.5+.5)-.5)*2.;
+        vec2 joint=(1.-smoothstep(vec2(0.),.006+footprint,distanceToJoint))*
+          min(vec2(1.),.008/footprint);
+        outgoingLight *= 1.-.53*max(joint.x,joint.y);
         #include <opaque_fragment>
       `)
     }

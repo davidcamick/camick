@@ -115,7 +115,8 @@ export function useJourney(canvas){
       if(disposed)return
       raf=requestAnimationFrame(tick)
       if(!s.world||document.hidden)return
-      if(!s.invalidate && (s.page||(!s.walking&&!s.tour&&(s.reduced||t-last<32))))return
+      const settled=!s.keys.size&&!s.stickX&&!s.stickY&&Math.abs(s.side)+Math.abs(s.forward)<.001
+      if(!s.invalidate && (s.page||(!s.tour&&s.reduced&&settled)||(!s.walking&&!s.tour&&t-last<32)))return
       const dt=clamp((t-last)*.001,.001,.083)
       last=t
       if(s.walking){

@@ -24,7 +24,7 @@ function wordmark(){
     depth:14,curveSegments:18,bevelThickness:1.15,bevelSize:1.05,bevelSegments:4
   })
   geo.translate(-454,-76,0)
-  const mesh=new T.Mesh(geo,standard(0xfff8e4,.31,.21,{emissive:0xfff9ea,emissiveIntensity:.36}))
+  const mesh=new T.Mesh(geo,standard(0xfff8e4,.31,.21,{emissive:0xfff9ea,emissiveIntensity:.51}))
   mesh.scale.set(.0072,-.0072,.0072)
   mesh.position.set(0,2.37,-3.355)
   return mesh
@@ -35,6 +35,10 @@ function inscription(value,w,h,y){
   canvas.width=2048;canvas.height=Math.round(2048*h/w)
   const ctx=canvas.getContext('2d')
   ctx.fillStyle='#fff9e8';ctx.font='600 '+canvas.height*.87+'px Arial'
+  ctx.shadowColor='rgba(30,18,7,.95)'
+  ctx.shadowBlur=canvas.height*.09
+  ctx.shadowOffsetX=canvas.height*.03
+  ctx.shadowOffsetY=canvas.height*.036
   ctx.textAlign='center';ctx.textBaseline='middle'
   const dx=canvas.width/value.length
   for(let i=0;i<value.length;i++)ctx.fillText(value[i],dx*(i+.5),canvas.height*.53)
@@ -45,7 +49,7 @@ function inscription(value,w,h,y){
   return mesh
 }
 
-export function room(){
+export function room(invalidate){
   const inside=new T.Group(), boxes=[], batches=new Map()
   const walls=standard(0xffffff,1,0,concrete()), slab=standard(0xffffff,1,0,concrete(true))
   const aluminum=standard(0x343431,.32,.65), shadow=standard(0x24221f), tie=standard(0x625e57)
@@ -77,10 +81,6 @@ export function room(){
   }
 
   box(slab,0,-.12,0,16,.24,22,[.22,.2,.17])
-  // All floor markings are in a separate batch hidden during the reflection pass.
-  const joint=standard(0x504c47,.55)
-  for(let x=-6;x<=6;x+=2)box(joint,x,.0006,0,.006,.001,22)
-  for(let z=-10;z<=10;z+=2)box(joint,0,.0006,z,16,.001,.006)
   box(walls,0,5.62,0,16.65,.44,22.6,cast)
   box(walls,8.19,2.7,0,.38,5.4,22,cast)
   box(walls,0,2.7,11.19,16.5,5.4,.38,cast)
@@ -139,7 +139,7 @@ export function room(){
   box(cedar[0],0,.47,-3.18,6.88,.105,.44,oak)
   box(amber,0,.406,-3.28,6.8,.018,.033)
   for(const x of [-2.82,-1.34,1.34,2.82])box(aluminum,x,.31,-3.28,.047,.21,.21)
-  inside.add(wordmark(),inscription('DAVID',1.34,.27,3.37),inscription('VIDEOGRAPHER  /  DEVELOPER  /  STUDENT',5.06,.186,1.35))
+  inside.add(wordmark(),inscription('DAVID',1.34,.27,3.37),inscription('VIDEOGRAPHER  /  DEVELOPER  /  STUDENT',5.35,.218,1.38))
 
   for(let i=0;i<7;i++){
     const x=-6+i*2
@@ -158,7 +158,7 @@ export function room(){
   const floor=[]
   for(const [m,geos] of batches){
     const mesh=new T.Mesh(mergeGeometries(geos),m)
-    if(m===slab||m===joint)floor.push(mesh)
+    if(m===slab)floor.push(mesh)
     inside.add(mesh)
     geos.forEach(g=>g.dispose())
   }
@@ -176,7 +176,7 @@ export function room(){
   add(workstation(),0,-10.2)
   proxy(0,.74,-10.2,3.18,.1,1.1,oak)
   proxy(0,1.25,-10.45,1.33,.72,.11,iron)
-  inside.add(exhibits())
+  inside.add(exhibits(invalidate))
   inside.traverse(o=>{
     if(o.isMesh){
       o.receiveShadow=true

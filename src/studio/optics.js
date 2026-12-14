@@ -48,7 +48,7 @@ vec3 scatter(vec3 delta,float noise){
   }
   float theta=max(0.,dot(rd,sunward));
   float phase=.74+.55*theta+2.5*pow(theta,8.)+11.*pow(theta,125.);
-  return vec3(.019,.0104,.0038)*(energy*dist/float(STEPS))*phase;
+  return vec3(.019,.0094,.0031)*(energy*dist/float(STEPS))*phase;
 }
 float cavity(vec3 p,vec2 uv,float noise) {
   vec3 n=normalize(cross(dFdx(p),dFdy(p)));
@@ -82,10 +82,10 @@ void main(){
   vec3 scene=vec3(texture(picture,uv+fringe).r,texture(picture,uv).g,texture(picture,uv-fringe).b);
   vec3 mist=scatter(delta,n);
   vec3 bloom=halation(uv,1.)*.07+halation(uv,3.)*.104+halation(uv,5.)*.14;
-  vec3 col=scene*cavity(v,uv,n)*exp(-min(length(v),16.)*.012)+mist+bloom;
+  vec3 col=scene*cavity(v,uv,n)*exp(-min(length(v),16.)*.016)+mist+bloom;
   // Warm highlights with a cooler toe. Fitted ACES curve on linear radiance.
-  col*=exposure*(1.-.85*r);
-  col+=vec3(.002,.004,.007)*exp(-col*5.);
+  col*=exposure*(1.-.98*r);
+  col+=vec3(.001,.003,.006)*exp(-col*5.);
   col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);
   col=mix(vec3(dot(col,vec3(.24,.68,.08))),col,.91);
   col=clamp(col,0.,1.);
@@ -105,7 +105,7 @@ export function optics(renderer,camera,light,type,mobile){
   const val=value=>({value})
   const u={
     picture:val(image.texture),px:val(new T.Vector2()),depthMap:val(image.depthTexture),glow:val(glow.texture),
-    sunDepth:val(null),toShadow:val(sun.shadow.matrix),exposure:val(1.13),invProj:val(camera.projectionMatrixInverse),
+    sunDepth:val(null),toShadow:val(sun.shadow.matrix),exposure:val(1.045),invProj:val(camera.projectionMatrixInverse),
     eye:val(camera.position),world:val(camera.matrixWorld),sunward:val(dir),time:val(0)
   }
   const pass=(fragmentShader,uniforms)=>new T.ShaderMaterial({
