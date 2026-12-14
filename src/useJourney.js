@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { chapters, films, instagram, indexOfFilm } from './data/catalog.mjs'
 import { address, route, clamp, max } from './world/route.mjs'
-import { homeViews, houseArea } from './studio/house.mjs'
+import { homeViews, houseArea, bearing, elevation, panTelescope } from './studio/house.mjs'
 import { isPortrait, plan } from './studio/motion.mjs'
 import { browse, reverseFlight, guide, endpoint, shot, gateZ, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
 import { scrollDrive } from './world/scrollDrive.mjs'
@@ -50,6 +50,7 @@ export function useJourney(canvas){
   const [locked,setLocked]=useState(false),[focus,setFocus]=useState(-1)
   const [touring,setTouring]=useState(false),[zone,setZone]=useState(isVenue(initial)?initial:0)
   const [following,setFollowing]=useState(false)
+  const [scoping,setScoping]=useState(false)
   const [preparing,setPreparing]=useState(false)
   const [social,setSocial]=useState(false)
   const [spot,setSpot]=useState('')
@@ -64,13 +65,22 @@ export function useJourney(canvas){
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches
   }
   const s=state.current
+  function telescope(enabled){
+    if(!!s.telescope===enabled)return
+    stop(s)
+    s.telescope=enabled?{yaw:bearing,pitch:elevation}:null
+    setScoping(enabled)
+    s.invalidate=true
+  }
   function change(i,dialog='',method='pushState'){
+    if(dialog)telescope(false)
     s.index=i;s.page=dialog;s.invalidate=true
     setPage(dialog);setIndex(i)
     s.sound?.setChapter(i)
     s.sound?.setPaused(!!dialog||document.hidden)
     if(dialog){s.drive.reset();stop(s);unlock(s)}
-    const url='#'+route(i,dialog)
+    const here=!i&&!dialog&&s.walking&&!s.zone&&houseArea(s.pose.x,s.pose.z)
+    const url='#'+(here?s.pose.z>11?'fireside':'balcony':route(i,dialog))
     if(method&&location.hash!==url)try{history[method](null,'',url)}catch{}
   }
   function followGame(value){
@@ -81,6 +91,7 @@ export function useJourney(canvas){
   function mode(enable,capture=false,scrolling=false){
     if(!scrolling)s.drive.reset()
     followGame(false)
+    telescope(false)
     if(enable&&!s.world)return
     // A flight can still be in the studio or departing the last venue.
     // Take over the visible room, not the chapter queued in the address bar.
@@ -132,7 +143,7 @@ export function useJourney(canvas){
     const end=overlook(place)
     mode(false)
     change(0,'',null)
-    if(!historyMove)history.pushState(null,'','#'+place)
+    if(!historyMove)try{history.pushState(null,'','#'+place)}catch{}
     if(historyMove||s.zone||s.reduced||!s.world){
       land(0)
       s.pose=end
@@ -205,6 +216,10 @@ export function useJourney(canvas){
     return true
   }
   function activate(){
+    if(s.walking&&s.focus===9){
+      telescope(!s.telescope)
+      return
+    }
     if(s.walking&&s.focus===8){
       mode(false)
       land(1)
@@ -285,7 +300,7 @@ export function useJourney(canvas){
         try{wingReady=s.world.prepareClub()}catch(error){failure(error);return}
       }
       s.flightSpeed=0
-      if(s.walking&&!s.page&&!s.boothOpen&&!s.loadingClub){
+      if(s.walking&&!s.page&&!s.boothOpen&&!s.loadingClub&&!s.telescope){
         s.cut=Math.max(0,s.cut-dt*2.8)
         const held=k=>Number(s.keys.has('Key'+k))
         const dx=held('D')-held('A')+s.stickX,dz=held('W')-held('S')+s.stickY
@@ -327,7 +342,11 @@ export function useJourney(canvas){
       }
       if(s.zone!==s.displayZone){s.displayZone=s.zone;setZone(s.zone)}
       const label=locationLabel(s.zone,s.pose.z,s.pose.x)
-      if(s.label!==label){s.label=label;setSpot(label)}
+      if(s.label!==label){
+        // Keep shared links accurate after walking back through a door.
+        if(!s.zone&&s.walking&&!s.page&&(s.label||label))change(0,'','replaceState')
+        s.label=label;setSpot(label)
+      }
       try{
         if(s.index===2||s.zone===2||(!s.zone&&s.pose.x>4&&Math.abs(s.pose.z)<2.3)){
           if(!wingReady)wingReady=s.world.prepareClub()
@@ -359,11 +378,13 @@ export function useJourney(canvas){
     }
     function key(e){
       if(s.boothOpen||e.metaKey||e.altKey||e.ctrlKey||s.page)return
+      if(s.telescope&&e.key==='Escape'){telescope(false);return}
       if(e.key==='Escape'&&s.followGame){followGame(false);return}
       if(moves.includes(e.code)){
         if(!s.world||(!s.walking&&e.code.startsWith('Shift')))return
         e.preventDefault()
         if(!s.walking)mode(true)
+        if(s.telescope)telescope(false)
         // Walking remains true while a film is up, even though opening it
         // releases the pointer. Reacquire on the next movement key either way.
         if(!e.repeat&&!e.code.startsWith('Shift'))requestLook(s,node)
@@ -394,6 +415,11 @@ export function useJourney(canvas){
       travel(e.deltaY*(e.deltaMode===2?innerHeight:e.deltaMode===1?32:1))
     }
     function look(dx,dy,k){
+      if(s.telescope){
+        panTelescope(s.telescope,dx*k*.48,dy*k*.48)
+        invalidate()
+        return
+      }
       s.pose.yaw-=dx*k
       s.pose.pitch=clamp(s.pose.pitch-dy*k,-1.49,1.49)
       invalidate()
@@ -412,7 +438,10 @@ export function useJourney(canvas){
       s.captured=held
       if(held){s.lockRequest=null;s.freeLook=false;drag=null}
       setLocked(held)
-      if(!held&&hadLook&&s.walking&&!s.page&&!s.boothOpen)leaveWalk()
+      if(!held&&hadLook&&s.walking&&!s.page&&!s.boothOpen){
+        if(s.telescope)telescope(false)
+        else leaveWalk()
+      }
     }
     function down(e){
       if(s.boothOpen||s.page||e.target!==node||!s.world||e.button!==0)return
@@ -445,6 +474,7 @@ export function useJourney(canvas){
           if(!chapters[s.index].films.some(f=>f.id===hit?.film)||!openPrint(hit))activate()
         }
         else if(s.walking){
+          if(s.focus===9){activate();return}
           if(!openPrint(s.world?.pick(e.clientX,e.clientY))){
             if(s.focus<0&&e.pointerType==='mouse')requestLook(s,node)
             else activate()
@@ -475,5 +505,5 @@ export function useJourney(canvas){
       unlock(s);s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
     }
   },[])
-  return {visit,replaying:!!s.tour?.full,focusedTitle,following,followGame,clubView,preparing,openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking&&s.zone?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
+  return {visit,scoping,replaying:!!s.tour?.full,focusedTitle,following,followGame,clubView,preparing,openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking&&s.zone?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
 }

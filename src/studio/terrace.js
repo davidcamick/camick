@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { scope } from './house.mjs'
+import { scope, bearing, elevation } from './house.mjs'
 
 const {sin,cos,PI,exp}=Math
 const tau=PI*2
@@ -217,7 +217,7 @@ export function terrace(){
   rod(satin,bronze,centre(1.19),centre(1.24),.121,.095,24)
   rod(satin,black,centre(1.24),centre(1.34),.051)
   rod(satin,brass,centre(1.27),centre(1.29),.064)
-  const axis=vec(-.85,.083,-.51).normalize()
+  const axis=vec(-sin(bearing)*cos(elevation),sin(elevation),-cos(bearing)*cos(elevation))
   const cross=axis.clone().cross(up).normalize()
   const mount=(d,y=1.51,s=0)=>centre(y).addScaledVector(axis,d).addScaledVector(cross,s)
   rod(satin,brass,mount(0,1.32,-.088),mount(0,1.32,.088),.024)

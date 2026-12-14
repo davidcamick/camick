@@ -31,7 +31,7 @@ try {
       }))
       for (const [item,left,right] of layout)assert.ok(left>=-1 && right<=width+1,'Outside viewport '+item)
       const jpg=await p.screenshot({path:'review/'+name+'-'+label+'.jpg',quality:86})
-      if(['balcony','fireside'].includes(label) || process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
+      if(['balcony','fireside','telescope'].includes(label) || process.env.CAMICK_RENDER_LOGS === '1' || (name==='desktop'&&['football','suite','zoom','events','credits','museum','bio','story'].includes(label)) || (name==='phone'&&['events','credits','bio','expanded'].includes(label))){
         console.log('::group::Proof '+name+' '+label)
         for(const line of jpg.toString('base64').match(/.{1,4096}/g))console.log('proof.'+name+'.'+label+' '+line)
         console.log('::endgroup::')
@@ -103,6 +103,107 @@ try {
       await p.setViewportSize({width,height})
       return locations
     }
+    // Start facing out from the room shortcut, back into the studio, then
+    // walk forward again. Collect every rendered panel position, even on a
+    // fast GPU where Playwright could miss a crossing between two commands.
+    async function walkThrough(room,id){
+      const west=id==='balcony'
+      if(!mobile)await p.setViewportSize({width:540,height:338})
+      const yaw=Number((await canvas.getAttribute('data-pose')).split(',')[2])
+      const heading=west?Math.PI/2:Math.PI
+      if(!mobile){
+        await p.mouse.move(270,162)
+        await p.mouse.down()
+        await p.mouse.move(270+(yaw-heading)/.0036,162,{steps:2})
+        await p.mouse.up()
+        await p.waitForFunction(a=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-a)<.01,heading)
+      }
+      await canvas.evaluate((node,west)=>{
+        const trail=window.doorTrail=[]
+        const sheet=window.doorFrames=document.createElement('canvas')
+        const w=300,h=Math.round(w*innerHeight/innerWidth)
+        sheet.width=3*w;sheet.height=h
+        let shot=0
+        window.doorObserver=new MutationObserver(()=>{
+          const [x,z]=node.dataset.pose.split(',').map(Number)
+          const lift=Number(node.dataset.doors.split(',')[west?0:2])
+          const dist=west?-8-x:z-11
+          trail.push({dist,lift,room:node.dataset.location})
+          if(shot===0?dist< -2.46:shot===1?dist>=-1.72:shot===2&&dist>=-.64){
+            sheet.getContext('2d').drawImage(node,w*shot++,0,w,h)
+          }
+        })
+        window.doorObserver.observe(node,{attributes:true,attributeFilter:['data-pose']})
+      },west)
+      // The mobile shortcut looks diagonally across the landscape. Drag the
+      // stick along that same angle to stay on the normal to the glass.
+      const touch=mobile?await p.context().newCDPSession(p):null
+      const stick=mobile?await p.locator('[data-stick]').boundingBox():null
+      for(const direction of [-1,1]){
+        const key=direction===1?'w':'s'
+        if(mobile){
+          const x=stick.x+stick.width/2,y=stick.y+stick.height/2
+          const angle=yaw-heading
+          await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+          await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[
+            {x:x+direction*36*Math.sin(angle),y:y-direction*36*Math.cos(angle)}
+          ]})
+        }else{
+          await p.keyboard.down('Shift')
+          await p.keyboard.down(key)
+        }
+        try{
+          await p.waitForFunction(sign=>window.doorTrail.at(-1)?.dist*sign>2.46,direction,{timeout:55000})
+        }finally{
+          if(mobile)await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+          else{await p.keyboard.up(key);await p.keyboard.up('Shift')}
+        }
+        const frames=await p.evaluate(()=>window.doorTrail.splice(0))
+        const threshold=frames.filter(f=>Math.abs(f.dist)<.42)
+        assert.ok(threshold.length && threshold.every(f=>f.lift===1),id+' fully open at crossing')
+        assert.ok(frames.some(f=>f.lift>.08&&f.lift<.92),id+' slides partway')
+        assert.equal(frames.at(-1).lift,0,id+' closes behind walker')
+        assert.equal(frames.at(-1).room,direction===1?room:'')
+      }
+      const picture=await p.evaluate(()=>{
+        window.doorObserver.disconnect()
+        return window.doorFrames.toDataURL('image/jpeg',.84).split(',')[1]
+      })
+      console.log('::group::Proof '+name+' '+id+'door')
+      for(const line of picture.match(/.{1,4096}/g))console.log('proof.'+name+'.'+id+'door '+line)
+      console.log('::endgroup::')
+      if(mobile){
+        await touch.detach()
+        await button('Studio').tap()
+      }else{
+        if(west){
+          // Turn north along the terrace and walk up to the eyepiece.
+          const turn=async dx=>canvas.dispatchEvent('mousemove',{movementX:dx,movementY:0,bubbles:true})
+          const [x,z,a]=(await canvas.getAttribute('data-pose')).split(',').map(Number)
+          const aim=Math.atan2(x+10.64,z+6.2)
+          await turn(Math.round((a-aim)/.00215))
+          await p.waitForFunction(goal=>Math.abs(+document.querySelector('canvas').dataset.pose.split(',')[2]-goal)<.01,aim)
+          await p.keyboard.down('Shift')
+          await p.keyboard.down('w')
+          try{await p.locator('.finder.engaged').getByText(/Look through telescope/).waitFor({timeout:55000})}
+          finally{await p.keyboard.up('w');await p.keyboard.up('Shift')}
+          await p.keyboard.press('e')
+          await p.locator('canvas[data-lens=telescope]').waitFor()
+          const before=await canvas.getAttribute('data-pose')
+          const pan=await canvas.getAttribute('data-pan')
+          await snap('telescope')
+          await turn(-133)
+          await p.waitForFunction(old=>document.querySelector('canvas').dataset.pan!==old,pan)
+          await p.keyboard.press('e')
+          await p.locator('canvas[data-lens=wide]').waitFor()
+          assert.equal(await canvas.getAttribute('data-pose'),before)
+          console.log('Passed telescope pan and return at the tripod')
+        }
+        await p.keyboard.press('b')
+        await p.setViewportSize({width,height})
+      }
+      console.log('Passed',name,room,'round trip through both sides of the door')
+    }
     await snap('home')
     // Both detours are optional and must return to the same landing shot.
     for(const [room,id] of [['Mountain balcony','balcony'],['Listening room','fireside']]){
@@ -111,7 +212,8 @@ try {
       await button('Exit walk').waitFor()
       await p.locator('canvas[data-location="'+room+'"]').waitFor()
       await snap(id)
-      await button('Studio').click()
+      if(!mobile||id==='balcony')await walkThrough(room,id)
+      else await button('Studio').tap()
       await button('Explore').waitFor()
       await p.locator('canvas[data-location=""]').waitFor()
     }

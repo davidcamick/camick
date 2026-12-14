@@ -6,8 +6,8 @@ const radians = angle => angle*Math.PI/180
 // have stone foundations that extend below the downhill side of the ridge.
 export function cabinSites(slope) {
   return [
-    [-46,1,.52,.93],[-89,1,.24,1.05],[-144,1,.55,1.07],[-207,1,.42,1.04],
-    [-31,2,.79,.91],[-65,2,.93,1.11],[-107,2,.86,1.12],[-122,2,.97,.93],
+    [-46,1,.52,.90],[-89,1,.44,.84],[-144,1,.55,1.07],[-207,1,.42,1.04],
+    [-31,2,.79,.91],[-79,2,.82,.85],[-107,2,.86,1.12],[-122,2,.97,.93],
     [-162,2,.94,1.12],[-187,2,.95,1.13],[-220,2,.86,1.05],[-234,2,.96,.89]
   ].map(([angle,band,fraction,scale])=>{
     const a=radians(angle)
@@ -62,7 +62,21 @@ export function village(slope,sites,random) {
         face(night,[-w,b,d+.01],[w,b,d+.01],[w,b+.023,d+.01],[-w,b+.023,d+.01])
       }
     }
-    const lampTint=scaleRGB([3.65,1.21,.24],.58+random()*.56)
+    const lampTint=scaleRGB([2.35,.79,.20],.51+random()*.59)
+    // Recess a lit wall behind each row of glass. A dark reveal, sill
+    // and soft vertical falloff give parallax when walking along the rail.
+    const pane=(points,power)=>{
+      const start=colors.length
+      face(lampTint,...points)
+      const light=points.length===4?[.34,.46,1.03,.83]:[.85,.53,.19]
+      for(let i=0;i<points.length;i++){
+        // A signed tint distinguishes glass from the opaque siding in the
+        // same mesh, even when the room behind a window is unlit.
+        colors[start+i*3]=-(lampTint[0]*light[i]*power+.038)
+        colors[start+i*3+1]=lampTint[1]*light[i]*power+.054
+        colors[start+i*3+2]=lampTint[2]*light[i]*power+.075
+      }
+    }
     for(const s of [-1,1]){
       // Paired roof slabs have a dark underside and a rounded-looking
       // overhanging lip, so they keep their silhouette from the side too.
@@ -77,9 +91,25 @@ export function village(slope,sites,random) {
       face(night,[0,ridge,d+.64],[s*run,fall,d+.64],[s*run,fall-.18,d+.64],[0,ridge-.18,d+.64])
       const l=.11*s,r=(w-.64)*s
       // Mullions divide the upper bank of glass and the warm triangular loft.
-      face(lampTint,[l,3.84,d+.05],[r,3.84,d+.05],[l,ridge-.66,d+.05])
-      face(lampTint,[l,.93,d+.05],[r,.93,d+.05],[r,3.23,d+.05],[l,3.23,d+.05])
-      face(night,[l,2.64,d+.07],[r,2.64,d+.07],[r,2.73,d+.07],[l,2.73,d+.07])
+      const bright=Math.cos(a*23+s)>.16
+      pane([[l,3.84,d+.05],[r,3.84,d+.05],[l,ridge-.66,d+.05]],bright?.08:.61)
+      pane([[l,.93,d+.05],[r,.93,d+.05],[r,3.23,d+.05],[l,3.23,d+.05]],bright?1.26:.61)
+      block(night,Math.min(l,r)-.07,.81,d+.04,Math.max(l,r)+.07,.93,d+.25,rime)
+      block(night,Math.min(l,r),2.64,d+.05,Math.max(l,r),2.73,d+.14)
+      if(near){
+        // Warm pleated drapery and one suspended reading light.
+        for(let i=0;i<7;i++){
+          const px=r-s*(.04+i*.054)
+          const zz=d+.08+.028*(i%2)
+          face(scaleRGB(lampTint,.09+.16*(i%2)),
+            [px,1,zz],[px-s*.056,1,zz],[px-s*.056,3.23,zz],[px,3.23,zz])
+        }
+        if(bright){
+          block(night,s*.44-.009,2.31,d+.094,s*.44+.009,3.24,d+.115)
+          block([2.72,1.04,.31],s*.44-.16,2.14,d+.09,s*.44+.16,2.33,d+.19)
+          lamp([s*.44,2.12,d+.22],.13,.01,2.05)
+        }
+      }
       for(const u of [.33,.67,1]){
         const lx=l+(r-l)*u
         const height=u===1?3.78:ridge-u*rise
@@ -87,8 +117,8 @@ export function village(slope,sites,random) {
       }
       for(const zz of [-d*.65,.13,d*.65]){
         const xx=s*(w+.012)
-        face(scaleRGB(lampTint,.48),[xx,1.18,zz-.49],[xx,1.18,zz+.49],
-          [xx,2.95,zz+.49],[xx,2.95,zz-.49])
+        pane([[xx,1.18,zz-.49],[xx,1.18,zz+.49],
+          [xx,2.95,zz+.49],[xx,2.95,zz-.49]],Math.sin(zz+a+s*3)>.32?.04:.55)
       }
       // Deck, upright railings, timber supports and icicle bulbs.
       const strut=s*(w-.22)
@@ -106,6 +136,22 @@ export function village(slope,sites,random) {
     block(night,-w-.16,1.05,d+.84,w+.16,1.13,d+.93,rime)
     block(night,-1.73,eave-1,-1.8,-1.15,ridge+.35,-1.12)
     block(night,-1.81,ridge+.34,-1.88,-1.06,ridge+.48,-1.04,rime)
+  }
+  // Low gabled roofs on the opposite shoulder. Small clusters follow the
+  // road along the contour, leaving gaps between the runs of warm lights.
+  for(let i=-8;i<=13;i++){
+    const a=radians(-65+i*1.56), t=.77+.074*Math.sin(.49*i)+.046*Math.cos(i)
+    const [x,y,z]=slope(a,6,t)
+    basis(x,y,z,a,1)
+    lamp([0,.75,1.62],.38,.03,2.3)
+    if(i%5===3||i%6===-1)continue
+    const h=1.59+.42*Math.cos(i*4)
+    block([.084,.059,.044],-1.11,-5,-1.25,1.11,h,1.25)
+    for(const s of [-1,1]){
+      face(rime,[s*1.25,h,1.39],[0,h+.94,1.39],[0,h+.94,-1.39],[s*1.25,h,-1.39])
+      face(bark,[s*1.11,h,1.25],[0,h,1.25],[0,h+.94,1.25])
+      lamp([s*.52,h-.46,1.28],.44,.08,2.8)
+    }
   }
   // Two dense districts beyond the lower treeline. Their silhouettes and
   // windows follow the contours of the valley rather than a flat skyline.

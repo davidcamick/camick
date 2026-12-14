@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { makePose, move, plan, isPortrait, tourFov } from '../src/studio/motion.mjs'
-import { doors, homeViews, houseArea, houseWalls, opening, scope } from '../src/studio/house.mjs'
+import { doors, homeViews, houseArea, houseWalls, opening, scope, seesTelescope, panTelescope, bearing, elevation } from '../src/studio/house.mjs'
 
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, `${a} != ${b}`)
 
@@ -163,5 +163,23 @@ test('the sign and exhibit edges stay inside phone, tablet and desktop cameras',
         assert.ok(Math.abs(v.x)<.98 && Math.abs(v.y)<.85, 'cropped exhibit '+i+' at '+aspect)
       }
     }
+  }
+})
+
+test('the telescope needs a close approach and can pan without moving the walker',()=>{
+  const [x,z]=scope
+  const walker={x,z:z+1.4,yaw:0,pitch:-.1}
+  assert.equal(seesTelescope(walker),true)
+  assert.equal(seesTelescope({...walker,yaw:Math.PI}),false)
+  assert.equal(seesTelescope({...walker,z:z+3}),false)
+  assert.equal(seesTelescope(homeViews.balcony),false)
+  assert.equal(seesTelescope(homeViews.fireside),false)
+  const view={yaw:bearing,pitch:elevation}
+  panTelescope(view,.12,-.05)
+  near(view.yaw,bearing-.12)
+  near(view.pitch,elevation+.05)
+  for(const dir of [10,-10]){
+    panTelescope(view,dir,dir)
+    assert.ok(Math.sin(view.yaw)>.2&&Math.abs(view.pitch)<.3)
   }
 })

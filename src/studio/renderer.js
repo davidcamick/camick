@@ -2,6 +2,7 @@ import * as T from 'three'
 import { previewDeck } from '../world/filmScreen.js'
 import { gameState } from '../venues/drive.mjs'
 import { createFootball, createMuseum, disposeScene } from '../venues/scenes.js'
+import { scope } from './house.mjs'
 import { tourFov } from './motion.mjs'
 import { dust } from './dust.js'
 import { social } from './social.js'
@@ -33,6 +34,8 @@ export function createWorld(canvas,onReady,failed,invalidate){
   const invertY=new T.Matrix4().makeScale(1,-1,1)
   const rt=new T.WebGLRenderTarget(1,1,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const reflectedVP=new T.Matrix4()
+  const frustum=new T.Frustum(),clip=new T.Matrix4()
+  const polishedFloor=new T.Box3(new T.Vector3(-8,-.24,-11),new T.Vector3(8,.018,11))
   const cube=new T.WebGLCubeRenderTarget(mobile?64:128,{type})
   const probe=new T.CubeCamera(.05,480,cube)
   probe.position.set(0,1.7,.7)
@@ -153,6 +156,16 @@ export function createWorld(canvas,onReady,failed,invalidate){
     // Use metres travelled, independent of walking gait and footfalls.
     const rush=s.tour?.browsing&&!s.reduced?T.MathUtils.smoothstep(s.flightSpeed,0,9):0
     let desired=wide+rush*(camera.aspect<.84?6:9)
+    if(!zone&&s.telescope){
+      // Stand at the objective, past the front rim. The optical view uses
+      // the same live terrain, window lights, snowfall and airborne haze.
+      const {yaw:az,pitch:el}=s.telescope
+      camera.position.set(scope[0]-.52*Math.sin(az)*Math.cos(el),
+        1.51+.52*Math.sin(el),scope[1]-.52*Math.cos(az)*Math.cos(el))
+      camera.rotation.set(el,az,0,'YXZ')
+      desired=2*Math.atan(Math.tan(wide*Math.PI/360)/4)*180/Math.PI
+      canvas.dataset.pan=az.toFixed(3)+','+el.toFixed(3)
+    }else if(canvas.dataset.pan)delete canvas.dataset.pan
     if(zone===1&&zoom>.001){
       const {focusX,focusY,focusZ,tdAge}=gameState(s.venueTime)
       const k=zoom*zoom*(3-2*zoom)
@@ -173,7 +186,7 @@ export function createWorld(canvas,onReady,failed,invalidate){
     camera.updateMatrixWorld(true)
     previews.update(camera,!!s.page||s.reduced||s.followGame)
     canvas.dataset.previews=String(previews.count)
-    canvas.dataset.lens=s.followGame?'field':'wide'
+    canvas.dataset.lens=s.telescope?'telescope':s.followGame?'field':'wide'
     function renderVenue(){
       venue.update(s.venueTime,s.reduced&&!s.followGame,camera)
       if(zoom<.98)venue.reflect?.(renderer,camera)
@@ -192,7 +205,9 @@ export function createWorld(canvas,onReady,failed,invalidate){
     const fade=T.MathUtils.smoothstep(5.87-Math.hypot(x+4.06,z-.07),0,1.03)
     profile.visible=fade>.001
     if(profile.visible)profile.userData.update(clock,s.reduced,fade)
-    studio.update(x,z)
+    const positions=studio.update(x,z)
+    const slides=Array.from(positions,n=>n.toFixed(2)).join(',')
+    if(canvas.dataset.doors!==slides)canvas.dataset.doors=slides
     // The den is hidden behind solid concrete from most studio positions.
     // Include it during the static sun pass and reflection capture.
     den.visible=!scene.environment||z>7.9||x< -7.4
@@ -200,16 +215,21 @@ export function createWorld(canvas,onReady,failed,invalidate){
     outside.userData.update(clock,s.reduced,camera)
     // Reflect the full pose, including roll, about the floor plane. Flip local
     // Y once more to restore handedness and project with the resulting matrix.
-    mirror.matrix.copy(invertY).multiply(camera.matrixWorld).multiply(invertY)
-    mirror.projectionMatrix.copy(camera.projectionMatrix)
-    mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
-    mirror.updateMatrixWorld(true)
-    reflectedVP.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+    // The deck and the den use different floor finishes. Avoid a second
+    // full render when the studio slab lies entirely outside the lens.
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     air.motes.visible=false
-    for(const o of studio.floor)o.visible=false
-    renderer.setRenderTarget(rt)
-    renderer.render(scene,mirror)
-    for(const o of studio.floor)o.visible=true
+    if(first||!scene.environment||frustum.intersectsBox(polishedFloor)){
+      mirror.matrix.copy(invertY).multiply(camera.matrixWorld).multiply(invertY)
+      mirror.projectionMatrix.copy(camera.projectionMatrix)
+      mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+      mirror.updateMatrixWorld(true)
+      reflectedVP.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+      for(const o of studio.floor)o.visible=false
+      renderer.setRenderTarget(rt)
+      renderer.render(scene,mirror)
+      for(const o of studio.floor)o.visible=true
+    }
     if(solved&&!scene.environment){
       // Capture the actual room into an HDR reflection probe once the bounce
       // field is ready. Three prefilters the cube by material roughness.

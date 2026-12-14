@@ -40,3 +40,20 @@ export const houseWalls = [
   [1.15,2.61,16.44,17.91],[3.51,6.94,17.44,18.35],[7.32,8,12.40,16.96]
 ]
 export const scope=[-10.64,-6.2,.57]
+
+// The balcony instrument faces the ridges across the valley. Use this same
+// axis for the model and the optical view so the sightline matches the tube.
+export const bearing=Math.atan2(.85,.51)
+export const elevation=Math.atan2(.083,Math.hypot(.85,.51))
+export function seesTelescope({x,z,yaw,pitch}){
+  const dx=x-scope[0],dz=z-scope[1],range=Math.hypot(dx,dz)
+  if(x>=-8||range<.001||range>2.1)return false
+  const facing=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/range
+  return facing>.84&&pitch>-.73&&pitch<.34
+}
+
+export function panTelescope(view,horizontal,vertical){
+  const limit=(a,lo,hi)=>Math.min(hi,Math.max(lo,a))
+  view.yaw=limit(view.yaw-horizontal,.25,2.81)
+  view.pitch=limit(view.pitch-vertical,-.29,.24)
+}

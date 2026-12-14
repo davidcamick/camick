@@ -29,7 +29,7 @@ function plaque(timber){
   c.fillStyle='#191918';c.fillRect(0,0,768,264)
   c.fillStyle='#f4b76a';c.fillRect(0,0,6,264)
   c.fillStyle='#e9c391';c.font='500 31px Arial'
-  c.fillText(timber?'0 2     /     P R I V A T E':'0 1     /     O U T S I D E',60,89)
+  c.fillText(timber?'0 2     /     F I R E S I D E':'0 1     /     O U T S I D E',60,89)
   c.fillStyle='#fff9df';c.font='500 62px Arial'
   c.fillText(timber?'Listening room':'Mountain balcony',57,191)
   const map=new T.CanvasTexture(canvas)
@@ -99,8 +99,13 @@ export function entrances(){
       const t=opening(door,x,z)
       leaf.position.set(t*(r+.026),0,inset)
       other.position.set(-leaf.position.x,0,inset)
+      return t
     }
   })
-  group.userData.update=(x,z)=>sliders.forEach(set=>set(x,z))
+  const fractions=new Float32Array(sliders.length)
+  group.userData.update=(x,z)=>{
+    for(let i=0;i<sliders.length;i++)fractions[i]=sliders[i](x,z)
+    return fractions
+  }
   return group
 }

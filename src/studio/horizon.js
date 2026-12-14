@@ -46,11 +46,14 @@ const functions = varyings + `
     float metres = length(delta);
     float facing = max(dot(delta/metres,sunDir),0.);
     float warm = pow(facing,5.);
-    vec3 air = mix(vec3(.39,.57,.75),vec3(1.96,.94,.32),warm);
-    float heightFog = exp(-max(vWorld.y+.8,0.)*.118);
-    float extinction = metres*.0013+metres*metres*.000014;
-    float valley = (.11+.72*field(vWorld.xz*.033))*heightFog*smoothstep(22.,132.,metres);
-    return mix(albedo,air,1.-exp(-extinction-valley));
+    // The cold, wooded shoulders stay distinct in front of the sunlit
+    // peaks. The densest layer of scattering follows the river valley.
+    vec3 air = mix(vec3(.31,.48,.74),vec3(1.26,.64,.34),warm*smoothstep(26.,330.,metres));
+    float heightFog = exp(-max(vWorld.y+1.,0.)*.083);
+    float extinction = metres*.00089+metres*metres*.0000074;
+    float valley = (.09+.45*field(vWorld.xz*.033))*heightFog*smoothstep(25.,144.,metres);
+    vec3 mist = mix(vec3(.38,.49,.67),vec3(1.24,.61,.26),warm);
+    return mix(mix(albedo,mist,1.-exp(-valley)),air,1.-exp(-extinction));
   }
 `
 const end = `
@@ -65,9 +68,9 @@ const sky = functions + `
     float facing = max(dot(ray,sunDir),0.);
     float d = length(ray-sunDir);
     float copper = pow(facing,4.);
-    vec3 dusk = mix(vec3(1.7,1.71,1.62), vec3(3.9,1.58,.43), copper);
-    vec3 base = mix(vec3(.16,.38,.74),dusk,exp(-altitude*4.4));
-    base += vec3(1.13,.44,.03)*pow(facing,10.);
+    vec3 dusk = mix(vec3(1.42,1.47,1.48), vec3(3.75,1.51,.38), copper);
+    vec3 base = mix(vec3(.123,.273,.57),dusk,exp(-altitude*4.95));
+    base += vec3(.65,.205,.018)*pow(facing,16.);
     // Two wind-sheared layers of high cirrus in spherical coordinates.
     vec2 p = ray.xz/(altitude+.13);
     p = mat2(.79,-.61,.61,.79)*p;
@@ -77,14 +80,14 @@ const sky = functions + `
     float strand = turbulence(q*vec2(3.,5.)+5.*w);
     float cirrus = smoothstep(.45,.84,.71*w+.29*strand);
     float edge = smoothstep(.42,.81,.73*w+.27*strand)-cirrus;
-    vec3 cloud = mix(vec3(.79,.91,1.08),vec3(3.9,1.37,.42),copper);
+    vec3 cloud = mix(vec3(.79,.91,1.08),vec3(2.6,1.13,.63),copper);
     base = mix(base,cloud,cirrus*.71);
     base += vec3(1.8,1.05,.64)*edge;
     // Radiance is left linear until the renderer's tone mapper. The solar
     // core is kept separate from the wider aureole for the lens bloom pass.
     float fringe = max(fwidth(d)*.6,.0008);
     float disc = 1.-smoothstep(.0064-fringe,.0064+fringe,d);
-    base += vec3(1.,.61,.205)*(.055/(d*d+.005));
+    base += vec3(1.,.61,.205)*(.014/(d*d+.00082));
     base += vec3(88.,64.,33.)*disc;
     gl_FragColor=vec4(base,1.);
 ` + end
@@ -101,7 +104,12 @@ const hillside = functions + `
     float bank = (1.-smoothstep(13.,38.,length(vWorld.xz))) * .64;
     float snowPatch = smoothstep(.53,.81,canopy*.72+broad*.44);
     vec3 snow = vec3(.38,.46,.59)+tint.r*vec3(2.7,1.6,.61);
-    color = mix(color,snow,clamp(bank+.31*snowPatch,0.,1.));
+    // Wind-scoured high snow line. Broken veins follow the steep faces;
+    // forest above the hollows stays in deep blue shadow.
+    float high = smoothstep(24.,59.,vWorld.y+13.*(broad-.5));
+    float caught = high*smoothstep(.24,.7,.42*canopy+.27*broad+.31*vTint.b);
+    snow+=high*vTint.r*vec3(1.6,.56,.14);
+    color = mix(color,snow,clamp(bank+.19*snowPatch+.64*caught,0.,1.));
     gl_FragColor=vec4(scatter(color*vTint.g),1.);
 ` + end
 
@@ -126,10 +134,15 @@ const timber = functions + `
     float rough=field(vWorld.xz*7.+vWorld.y*11.);
     // Grain follows the siding. Nearest gables show a warm gradient
     // through the glass and cool pin reflections near the eaves.
-    if(vTint.r>1.){
-      float sky=field(vWorld.xz*1.38+vWorld.y*.13);
-      color*=.59+.45*sky+.17*rough;
-      color+=vec3(.035,.096,.17)*sky;
+    if(vTint.r<0.){
+      vec3 view=normalize(vWorld-cameraPosition);
+      vec3 normal=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+      vec3 bounce=reflect(view,normal);
+      float horizon=field(bounce.xz*17.)*.24;
+      float sky=smoothstep(horizon-.02,horizon+.046,bounce.y);
+      float sheen=pow(1.-clamp(abs(dot(view,normal)),0.,1.),4.);
+      color=abs(color)*(.94+.09*rough);
+      color+=vec3(.15,.28,.48)*sky*(.47+1.3*sheen);
     }else if(vTint.r>vTint.b*1.3){
       float grain=field(vec2(vWorld.x+vWorld.z,vWorld.y*63.));
       color*=.65+.38*grain+.26*rough;
@@ -142,8 +155,8 @@ const timber = functions + `
 const ranges = [
   [0,-.145,0,0], [18,-3.45,.7,2], [31,-9,3,4], [43,-6,4,22],
   [63,-16,4,8], [83,-5,6,1], [109,-21,4,15], [130,2,7,11],
-  [153,-19,6,61], [180,8.2,10,34], [215,-12,5,91], [242,16,13,68],
-  [271,-6,6,12], [296,24,11,6], [312,-3,2,16], [344,32,12,85],
+  [153,-19,6,61], [180,9.4,10,34], [215,-7,5,91], [242,24,14,68],
+  [271,11,6,12], [296,43,15,6], [312,32,3,16], [344,60,12,85],
   [381,-7,2,7]
 ]
 // Bury the inner edge just under the L-shaped terrace and studio slab.
@@ -157,9 +170,10 @@ function spine(a,ridge) {
   if(!ridge)return [apron(a),h]
   const valley = cos(a*3+phase)*.63 + sin(a*8-phase)*.48 + sin(a*15+phase*4)*.24
   const folds = sin(a*27-phase*2)*.13+sin(a*54+phase)*.064+cos(a*113+phase)*.03
+  const crags=ridge>10?.09*sin(a*37+phase)+.054*cos(a*71-phase*3)+.032*sin(a*155+phase):0
   const radius=r+min(6,r*.06)*sin(a*4+phase)
   // The northwest corner projects farther than the old first ring.
-  return [ridge===1?max(radius,apron(a)+3.8):radius,h+spread*(valley+folds)]
+  return [ridge===1?max(radius,apron(a)+3.8):radius,h+spread*(valley+folds+crags)]
 }
 
 // Interpolate between ridges. Reuse the same height function for every
@@ -207,7 +221,7 @@ function mountains(shadows) {
         if(d2<radiusSquared)ao*=.32+.68*d2/radiusSquared
       }
     }
-    colors.push(f,ao,0)
+    colors.push(f,ao,max(.0,n.getY(i)))
   }
   mesh.setAttribute('tint',new T.Float32BufferAttribute(colors,3))
   return mesh
@@ -225,7 +239,12 @@ function forest(sites,shadows){
     const [x,y,z]=slope(a,band,t)
     if(band<4&&sites.some(site=>(site.x-x)**2+(site.z-z)**2<32))return
     const sideways=abs(.433*x+.902*z)
-    const ceiling=.8+.21*max(0,Math.hypot(x,z)-14)+min(3.6,max(0,sideways-16))
+    // A clearing down the west slope keeps the view to the village open.
+    // Maintain tall stands along its sides and a broken treeline below.
+    const radius=Math.hypot(x,z)
+    const clearing=band<=3&&x<0?max(0,1-sideways/(.32*radius)):0
+    const ceiling=.8+.21*max(0,radius-14)+min(3.6,max(0,sideways-16))
+      -clearing*(1.06+.23*max(0,radius-14))
     h=min(h,ceiling-y)
     if(h<.45)return
     const width=h*(.108+.145*rand()), sx=(rand()-.5)*h*.09, sz=(rand()-.5)*h*.09
