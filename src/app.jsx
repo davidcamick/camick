@@ -1,6 +1,6 @@
 import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, ScanLine, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram, ArrowRight } from 'lucide-react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, ScanLine, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
 import { chapters, padded, instagram, profile, films } from './data/catalog.mjs'
 import { scriptPath, scriptViewBox, crimson } from './venues/alabamaMark.js'
 import { gameState } from './venues/drive.mjs'
@@ -42,17 +42,6 @@ function Waypoints({index,go}) {
       <span className="mono">{padded(i+1)} &nbsp; {name}</span><i/>
     </button>)}</nav>
 }
-function TourNav({j}) {
-  return <nav className="tour-nav" aria-label="Tour navigation">
-    <button disabled={!j.index} onClick={()=>j.step(-1)}><ArrowLeft size={17}/>Back</button>
-    <div className="tour-progress" role="progressbar" aria-label="Tour progress" aria-valuemin={0}
-        aria-valuenow={j.index} aria-valuemax={max} aria-valuetext={j.chapter.name}>
-      <span className="mono">{j.index?<>{padded(j.index)} <em>/ {padded(max)}</em></>:<><ArrowUp size={13}/> Swipe up</>}</span>
-      <div>{chapters.slice(1).map(({id},i)=><i key={id} className={i<j.index?'visited':''}/>)}</div>
-    </div>
-    <button onClick={()=>j.step(1)}>Next<ArrowRight size={17}/></button>
-  </nav>
-}
 function Broadcast({state}){
   const [play,setPlay]=useState(()=>gameState(state.venueTime))
   useEffect(()=>{
@@ -82,7 +71,8 @@ function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
   const venue=isVenue(index)
   const sceneTitle=j.touring&&!j.replaying?chapter.name:j.spot||chapter.name
-  const show=j.summary&&venue&&!j.touring&&!j.following&&!j.page&&!(walking&&index===1)
+  // Keep the phone list's scroll position while a dialog covers it.
+  const show=j.summary&&venue&&!j.touring&&!j.following&&(!j.page||j.compact)&&!(walking&&index===1)
   const entrance=!j.zone&&j.focus===15?'Enter David’s room':null
   const prompt=j.focus>=50?keepsakes[j.focus-50]?.title:j.focus>=40?projects[j.focus-40]?.[0]:j.focus===9?(j.scoping?'Leave telescope':'Look through telescope'):j.focus===8?'Watch game':j.focusedTitle||entrance|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
     index===0?'Cover reel + résumé':venue&&chapter.films.length?'View '+chapter.films.length+' films':chapter.name)
@@ -131,7 +121,7 @@ function Controls({journey:j}) {
         {j.following?<><ArrowLeft size={15}/>Back to suite</>:<><ScanLine size={16}/>Watch game</>}
       </button>
     </>}
-    {venue&&j.touring&&<div className="tour-meter"><i/></div>}
+    {!j.compact&&venue&&j.touring&&<div className="tour-meter"><i/></div>}
     {!j.state.tour?.place&&!show&&(!index||!j.touring)&&<div className="actions" key={'actions'+index}>
       {j.social?<><button aria-label="Back to studio" className="round" onClick={()=>go(0)}><ArrowLeft size={18}/></button>
         <a className="pill primary" href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>@davidcamick <ArrowUpRight size={16}/></a></>:!index?<><button className="pill primary" onClick={()=>open('reel')}><Play size={16} fill="currentColor" strokeWidth={1.8}/>Cover reel + résumé</button>
@@ -141,7 +131,7 @@ function Controls({journey:j}) {
         {!j.compact&&<button className="round" aria-label={index===max?'Get in touch':index===3?'Choose next section':'Next location'} onClick={()=>j.step(1)}><ChevronRight size={20}/></button>}</>}
     </div>}
     {!index&&!j.compact&&<Waypoints index={index} go={go}/>}
-    {j.compact&&!j.social&&!j.state.tour?.place&&<TourNav j={j}/>}</>}
+    </>}
     {!walking&&venue&&j.graphics==='ready'&& <button onClick={j.touring?j.finish:j.replay} className={'replay mono'+(j.touring?' in-flight':'')}>
       {j.touring?<><SkipForward size={14}/>{j.replaying?'Skip tour':'Skip'}</>:<><RotateCcw size={14}/>Full tour</>}
     </button>}

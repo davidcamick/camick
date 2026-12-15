@@ -118,7 +118,7 @@ function Footer({j}) {
 function Profile({j}) {
   const {index,chapter:c}=j
   const about=c.id==='camp'
-  const [expanded,setExpanded]=useState(false)
+  const [expanded,setExpanded]=useState(about&&j.state.selectedPhoto!=null)
   return <>
     <div className={'description '+(about?'bio':'')+(expanded?' bio-expanded':'')}>
       <div hidden={expanded}>
@@ -127,7 +127,7 @@ function Profile({j}) {
         <p>{c.intro}</p><p>{c.detail}</p>
         {about && <ContactLinks/>}
       </div>
-      {about && <AboutPhotos expanded={expanded} setExpanded={setExpanded}/>}
+      {about && <AboutPhotos initial={j.state.selectedPhoto} expanded={expanded} setExpanded={setExpanded}/>}
     </div>
     {c.id==='lab' && <Software initial={j.state.selectedProject}/>}
     {!expanded && <Footer j={j}/>}

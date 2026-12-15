@@ -89,6 +89,7 @@ export function useJourney(canvas){
   }
   function change(i,dialog='',method='pushState'){
     if(dialog)telescope(false)
+    if(i!==5||dialog!=='gallery')s.selectedPhoto=null
     s.index=i;s.page=dialog;s.invalidate=true
     setPage(dialog);setIndex(i)
     s.sound?.setChapter(i)
@@ -337,6 +338,7 @@ export function useJourney(canvas){
       detail(hit.keepsake);return true
     }
     if(hit?.project!=null){detail(40+hit.project);return true}
+    if(hit?.photo!=null){s.selectedPhoto=hit.photo;open('gallery');return true}
     if(hit?.profile){
       unlock(s)
       window.open(instagram,'_blank','noopener,noreferrer')
@@ -587,6 +589,7 @@ export function useJourney(canvas){
         s.keys.add(e.code);return
       }
       if(e.repeat)return
+      if(e.target.closest?.('.preview-stack')&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))return
       const forward=['ArrowDown','ArrowRight','PageDown'].includes(e.key)
       if(forward||['ArrowUp','ArrowLeft','PageUp'].includes(e.key)){
         if(e.target.closest?.('.thumbs,.extras')&&['ArrowLeft','ArrowRight'].includes(e.key))return
@@ -611,6 +614,7 @@ export function useJourney(canvas){
     }
     function scroll(e){
       if(s.warming||(s.world&&!s.entered)||s.boothOpen||s.page||e.ctrlKey||Math.abs(e.deltaY)<Math.abs(e.deltaX))return
+      if(e.target.closest?.('.preview-stack'))return
       travel(e.deltaY*(e.deltaMode===2?innerHeight:e.deltaMode===1?32:1))
     }
     function look(dx,dy,k){
@@ -645,7 +649,8 @@ export function useJourney(canvas){
     function down(e){
       if(s.boothOpen||s.page||s.warming||e.button!==0)return
       if(e.target!==node){
-        if(!s.walking&&e.pointerType==='touch'&&e.target.closest?.('.collection-intro,.scroll-tip,.actions,.tour-nav')){
+        if(e.target.closest?.('.preview-stack'))return
+        if(!s.walking&&e.pointerType==='touch'&&e.target.closest?.('.collection-intro,.scroll-tip,.actions')){
           drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,onPanel:true}
         }
         return

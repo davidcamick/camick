@@ -24,7 +24,8 @@ function mission(number, key) {
   return {
     id: 'covecrest-' + number, title: 'Covecrest, week ' + number, kind: 'Life Teen  /  Summer 2026',
     note: 'I filmed this recap during week ' + number + ' of Life Teen’s summer camp at Covecrest, where I served as a missionary.',
-    poster: 'https://i.ytimg.com/vi/' + key + '/hqdefault.jpg',
+    // Local copy of the YouTube poster at i.ytimg.com/vi_webp/{key}/maxresdefault.webp.
+    poster: '/assets/portfolio/covecrest-' + number + '-sm.webp',
     preview: number===10?'/assets/loops/covecrest-10-loop.mp4':null,
     embed: 'https://www.youtube-nocookie.com/embed/' + key + '?playsinline=1&autoplay=1',
     href: 'https://www.youtube.com/watch?v=' + key, provider: 'YouTube'

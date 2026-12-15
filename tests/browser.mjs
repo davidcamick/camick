@@ -49,17 +49,68 @@ try {
     await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},body:'',contentType:'text/html'}))
     await p.goto(origin)
     const button=text=>p.getByRole('button',{name:text,exact:true})
+    async function swipe(fromY,toY,x=170){
+      const touch=await p.context().newCDPSession(p)
+      try{
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:fromY}]})
+        await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:toY}]})
+        await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      }finally{await touch.detach()}
+    }
+    // Inside a preview list the same vertical gesture scrolls the list.
+    async function swipeHeading(direction){
+      const heading=p.locator('.collection-intro h2')
+      await heading.waitFor()
+      const rect=await heading.boundingBox()
+      const y=rect.y+rect.height/2
+      await swipe(y,Math.max(8,y-direction*130),rect.x+rect.width/3)
+    }
+    const stack=p.locator('.collection-intro .preview-stack')
+    const previewCounts={football:4,live:7,museum:3,lab:5,story:5,faith:3}
+    const cardActions={
+      football:['View 4 films','Live & events'],
+      live:['View 7 films','Original films'],
+      museum:['View 3 films','Development','Contact'],
+      lab:['View projects','More about me'],
+      story:['About me','Faith & service'],
+      faith:['Life Teen films','Get in touch']
+    }
     const snap=async label=>{
       await p.locator('canvas[data-tour=still]').waitFor();await p.waitForTimeout(275)
-      if(label==='football'||label==='live'){
+      if(mobile){
+        assert.equal(await p.locator('.tour-nav,.tour-progress').count(),0,label)
+        assert.equal(await p.getByRole('button',{name:/^(Back|Next)$/i}).count(),0,label)
+        assert.equal(await p.getByText(/^Swipe up$/i).count(),0,label)
+      }
+      if(mobile&&cardActions[label]){
+        const links=p.locator('.collection-intro .collection-links button')
+        await links.first().waitFor()
+        assert.deepEqual((await links.allInnerTexts()).map(text=>text.trim()),cardActions[label],label)
+        assert.ok(await links.first().evaluate(b=>b.classList.contains('primary')&&b.offsetHeight>=44))
+      }
+      const filmSelector=label==='football'||label==='live'
+      if(filmSelector||(mobile&&cardActions[label])){
         const card=await p.locator('.collection-intro').boundingBox()
-        assert.ok(Math.abs(card.x+card.width/2-width/2)<1,'Film selector centered horizontally')
-        assert.ok(Math.abs(card.y+card.height/2-height/2)<1,'Film selector centered vertically')
+        assert.ok(Math.abs(card.x+card.width/2-width/2)<1,label+' centered horizontally')
+        assert.ok(Math.abs(card.y+card.height/2-height/2)<1,label+' centered vertically')
         if(mobile){
-          const rail=p.locator('.collection-intro .thumbs')
-          assert.ok(await rail.evaluate(el=>el.scrollWidth>el.clientWidth&&
-            [...el.children].every(b=>b.clientWidth>=120&&b.clientHeight>=80)))
-          assert.ok(card.y+card.height<(await p.locator('.tour-nav').boundingBox()).y)
+          assert.ok(card.height>=height*.75,label+' fills at least three quarters of the viewport')
+          assert.equal(await p.locator('.collection-intro :is(.thumbs,.extras,.reel-rail)').count(),0,label)
+          assert.equal(await stack.locator('button').count(),previewCounts[label],label)
+          await stack.evaluate(async el=>{
+            await Promise.all([...el.querySelectorAll('img')].map(img=>img.decode()))
+          })
+          assert.ok(await stack.evaluate(el=>{
+            const buttons=[...el.querySelectorAll('button')]
+            const cards=buttons.map(b=>b.getBoundingClientRect())
+            return el.clientWidth>=el.closest('.collection-intro').clientWidth*.8&&
+              /auto|scroll/.test(getComputedStyle(el).overflowY)&&el.scrollWidth<=el.clientWidth+1&&
+              buttons.every((button,i)=>{
+                const images=button.querySelectorAll('img')
+                return images.length===1&&images[0].naturalWidth>0&&new URL(images[0].currentSrc).origin===location.origin&&
+                  cards[i].width>=el.clientWidth*.9&&cards[i].height>=80&&(!i||cards[i].top>=cards[i-1].bottom-1)
+              })
+          }),label+' has vertically stacked full-width previews with local thumbnails')
         }
       }
       const layout=await p.evaluate(()=>[...document.querySelectorAll('main > .heading, main > .actions > button, main > .actions > a, main > header button,dialog[open] h2')].filter(el=>el.offsetWidth>0).map(el=>{
@@ -294,13 +345,7 @@ try {
       await p.keyboard.press('Escape')
 
     }
-    if(mobile){
-      const touch=await p.context().newCDPSession(p)
-      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:170,y:461}]})
-      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:170,y:260}]})
-      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-      await touch.detach()
-    }
+    if(mobile)await swipe(461,260)
     else {
       const locations=await fly('arrival',()=>p.mouse.wheel(0,600))
       for(const label of ['Suite entrance','Midfield suite','Saban Field'])assert.ok(locations.includes(label),label)
@@ -310,17 +355,26 @@ try {
     await p.locator('canvas[data-zone="1"]').waitFor()
     assert.ok(Number(await canvas.getAttribute('data-people'))>40000)
     await snap('football')
-    assert.equal(await p.locator('.collection-intro .thumbs button').count(),4)
-    if(mobile)assert.equal(await button('Walk').count(),0)
+    if(mobile){
+      assert.equal(await button('Walk').count(),0)
+      const rect=await stack.boundingBox()
+      await swipe(rect.y+rect.height*.75,rect.y+rect.height*.25,rect.x+rect.width/2)
+      await p.waitForFunction(()=>document.querySelector('.collection-intro .preview-stack')?.scrollTop>0,null,{timeout:5000})
+      assert.equal(await canvas.getAttribute('data-zone'),'1')
+      assert.equal(await p.locator('dialog[open]').count(),0)
+    }else assert.equal(await p.locator('.collection-intro .thumbs button').count(),4)
     await button('Watch Revenge').click()
     await p.locator('dialog .showcase[data-film="revenge"] iframe').waitFor()
+    if(mobile){
+      assert.equal(await p.locator('.presenting .collection-intro .preview-stack').count(),1)
+      assert.ok(await stack.isHidden())
+    }
     await button('Close').click()
     if(mobile){
       assert.equal(await button('Watch game').count(),0)
-      assert.equal(await p.locator('.tour-progress').getAttribute('aria-valuenow'),'1')
-      await button('Back').tap()
+      await swipeHeading(-1)
       await p.locator('canvas[data-zone="0"]').waitFor()
-      await button('Next').tap()
+      await swipe(461,260)
       await button('View 4 films').waitFor()
     }else{
       await button('Watch game').click()
@@ -369,14 +423,8 @@ try {
     await p.locator('dialog .showcase[data-film="bama-cinematic"] .showcase-play').click()
     await p.locator('iframe[src*="1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe"]').waitFor()
     await button('Close').click()
-    if(mobile){
-      const rect=await p.locator('.collection-intro h2').boundingBox()
-      const touch=await p.context().newCDPSession(p)
-      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:120,y:rect.y+9}]})
-      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:120,y:rect.y-120}]})
-      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-      await touch.detach()
-    }else {
+    if(mobile)await swipeHeading(1)
+    else {
       const locations=await fly('wing',()=>p.keyboard.press('ArrowDown'))
       for(const label of ['Backstage','Production','Stage wing','DJ booth','Main stage'])assert.ok(locations.includes(label),label)
     }
@@ -460,14 +508,18 @@ try {
     await button('View 3 films').waitFor()
     await p.locator('canvas[data-zone="3"]').waitFor()
     await snap('museum')
+    if(mobile)await button('Hide overview').tap()
     for(const [id,x] of [['dimes-baby',mobile?107:490],['gta-two-dimes',mobile?283:690]]){
       if(mobile)await p.touchscreen.tap(x,332)
       else await p.mouse.click(x,267)
       await p.locator('dialog .showcase[data-film="'+id+'"]').waitFor()
       await button('Close').click()
     }
-    if(mobile)await button('Next').tap()
-    else await p.keyboard.press('ArrowDown')
+    if(mobile){
+      await button('Show Original films').tap()
+      await button('View 3 films').waitFor()
+      await swipeHeading(1)
+    }else await p.keyboard.press('ArrowDown')
     const choice=p.getByRole('dialog',{name:'Choose next section'})
     await choice.getByRole('button',{name:'Development'}).waitFor()
     await choice.getByRole('button',{name:'Contact'}).click()
@@ -531,11 +583,13 @@ try {
       await p.locator('dialog .showcase[data-film="byx-rush"]').waitFor()
       await button('Close').click()
     }
-    await p.mouse.wheel(0,350)
+    if(mobile)await swipe(461,260)
+    else await p.mouse.wheel(0,350)
     await choice.getByRole('button',{name:'Development'}).click()
     await snap('lab')
     await p.locator('canvas[data-zone="4"]').waitFor()
-    await p.locator('.extras button').nth(1).click()
+    if(mobile)await stack.getByRole('button',{name:'Bama Line',exact:true}).tap()
+    else await p.locator('.extras button').nth(1).click()
     await p.locator('#project-1:not([hidden])').waitFor()
     await p.waitForFunction(()=>document.querySelector('.project-capture img')?.naturalWidth>0)
     await button('Enlarge').click()
@@ -572,7 +626,8 @@ try {
     await button('Close').click()
     await snap('faith')
     await p.locator('canvas[data-zone="6"]').waitFor()
-    await p.mouse.wheel(0,390)
+    if(mobile)await swipeHeading(1)
+    else await p.mouse.wheel(0,390)
     await button('Back to start').click()
     await p.locator('canvas[data-zone="0"]').waitFor()
     console.log('Passed chapter loop from cathedral through contact to studio')

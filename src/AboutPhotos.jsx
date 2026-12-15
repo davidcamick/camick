@@ -7,8 +7,8 @@ import './about.css'
 
 const count=aboutPhotos.length
 
-export default function AboutPhotos({expanded,setExpanded}) {
-  const [index,select]=useState(0)
+export default function AboutPhotos({initial,expanded,setExpanded}) {
+  const [index,select]=useState(initial??0)
   const photo=aboutPhotos[index]
   const frame=useRef(null), start=useRef(null), swiped=useRef(false)
   const move=delta=>select(i=>(i+delta+count)%count)

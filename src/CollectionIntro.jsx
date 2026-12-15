@@ -1,6 +1,8 @@
 import React,{useRef,useState} from 'react'
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Maximize2, Play, X } from 'lucide-react'
 import { padded, projects } from './data/catalog.mjs'
+import { projectScreens } from './data/projectScreens.mjs'
+import { aboutPhotos } from './data/photos.mjs'
 import { asset } from './data/asset.js'
 
 const editions=[
@@ -9,11 +11,52 @@ const editions=[
   ['Head of video','Two Dimes Bama','I lead video at Two Dimes and film live shows for venues and fraternities around Tuscaloosa.'],
 ]
 const shortTitle={'bama-cinematic':'Season film','fsu-static':'Florida State'}
+const bio='I film Alabama Football, build apps and study public health. I’m on the pre-med track and hope to become a pediatric endocrinologist.'
+
+function PreviewStack({j}){
+  const {chapter}=j
+  const start=useRef(null)
+  // Let the browser pan the list. Only a fresh outward swipe that starts
+  // at an edge can leave the chapter, never the swipe that reached it.
+  function begin(e){
+    const el=e.currentTarget
+    start.current=e.touches.length===1?{
+      x:e.touches[0].clientX,y:e.touches[0].clientY,
+      top:el.scrollTop<=1,bottom:el.scrollHeight-el.clientHeight-el.scrollTop<=1
+    }:null
+  }
+  function finish(e){
+    const from=start.current
+    start.current=null
+    if(!from||j.walking||e.changedTouches.length!==1)return
+    const dx=from.x-e.changedTouches[0].clientX,dy=from.y-e.changedTouches[0].clientY
+    if(Math.abs(dy)<64||Math.abs(dy)<Math.abs(dx)*1.4)return
+    if(dy>0?from.bottom:from.top)j.step(Math.sign(dy),true)
+  }
+  return <div className="preview-stack" role="group" aria-label={chapter.name+' previews'}
+      onTouchStart={begin} onTouchEnd={finish} onTouchCancel={()=>{start.current=null}}>
+    {chapter.films.map(f=><button key={f.id} aria-label={'Watch '+f.title} onClick={()=>j.open(f.id)}>
+      <img src={asset(f.poster)} alt="" draggable={false}/>
+      <span className="preview-caption"><i><Play size={15} fill="currentColor"/></i>
+        <strong>{f.title}</strong>{f.duration&&<small>{f.duration}</small>}
+      </span>
+    </button>)}
+    {chapter.id==='lab'&&projects.map(([name,platform],i)=>
+      <button key={name} aria-label={name} onClick={()=>j.openPrint({project:i})}>
+        <img src={asset(projectScreens[i].src)} alt={projectScreens[i].alt} draggable={false}/>
+        <span className="preview-caption"><strong>{name}</strong><small>{platform}</small><ArrowUpRight size={17}/></span>
+      </button>)}
+    {chapter.id==='camp'&&aboutPhotos.map((photo,i)=>
+      <button key={photo.id} aria-label={'View '+photo.title} onClick={()=>j.openPrint({photo:i})}>
+        <img src={asset(photo.src)} alt={photo.alt} draggable={false} style={{objectPosition:photo.focus}}/>
+        <span className="preview-caption"><strong>{photo.title}</strong><Maximize2 size={16}/></span>
+      </button>)}
+  </div>
+}
 
 function Thumbnails({j}){
   const rail=useRef(null)
   const [end,setEnd]=useState(false)
-  const [current,setCurrent]=useState(0)
   const jump=()=>{
     const el=rail.current
     el.scrollTo({left:end?0:el.scrollLeft+el.clientWidth*.9,behavior:j.state.reduced?'instant':'smooth'})
@@ -22,9 +65,7 @@ function Thumbnails({j}){
   return <div className={'reel-rail'+(list.length>4?' extended':'')} style={{'--count':Math.min(4,list.length)}}>
     <div className="thumbs" ref={rail} role="group" aria-label={j.chapter.name+' previews'} onScroll={e=>{
       const r=e.currentTarget
-      const remaining=r.scrollWidth-r.clientWidth
-      setEnd(remaining-r.scrollLeft<8)
-      setCurrent(remaining>0?Math.max(0,Math.min(1,r.scrollLeft/remaining)):0)
+      setEnd(r.scrollWidth-r.clientWidth-r.scrollLeft<8)
     }}>
       {list.map(f=><button key={f.id} title={f.title} aria-label={'Watch '+f.title} onClick={()=>j.open(f.id)}>
         <span><img src={asset(f.poster)} alt="" onError={e=>{e.currentTarget.hidden=true}}/>
@@ -33,8 +74,7 @@ function Thumbnails({j}){
         <b>{shortTitle[f.id]||f.title}</b>
       </button>)}
     </div>
-    {j.compact?<div className="rail-track" aria-hidden="true"><i style={{width:200/list.length+'%',transform:'translateX('+current*(list.length/2-1)*100+'%)'}}/></div>:
-      list.length>4&&<button onClick={jump} aria-label={end?'First films':'More films'} className="more-thumbs">
+    {list.length>4&&<button onClick={jump} aria-label={end?'First films':'More films'} className="more-thumbs">
         {end?<ChevronLeft size={16}/>:<ChevronRight size={16}/>}
       </button>}
   </div>
@@ -51,7 +91,20 @@ export default function CollectionIntro({j}){
     {index===3&&<button onClick={()=>j.open('contact')} aria-label="Go straight to Contact">Contact <ArrowUpRight size={16}/></button>}
   </div>
 
-  // Leave the projections, workstations, photo wall and sanctuary visible.
+  if(j.compact){
+    const [role,note,body]=editions[index]||[chapter.category,null,index===5?bio:chapter.intro]
+    return <section aria-label={chapter.name+' overview'} className={'collection-intro mobile-collection mobile-'+chapter.id}>
+      <div className="preview-heading">
+        <div className="edition mono"><span>{padded(index)}</span>{role}{note&&<><i/>{note}</>}</div>
+        {close}
+        <h2>{index===5?chapter.title:chapter.name}</h2>
+        <p>{body}</p>
+      </div>
+      <PreviewStack j={j}/>
+      {links}
+    </section>
+  }
+
   if(index>=3)return <section aria-label={chapter.name+' overview'} className={'collection-intro scene-dock dock-'+chapter.id}>
     <div className="dock-title"><h2>{index===5?chapter.title:chapter.name}</h2>{close}</div>
     {index===4&&<div className="extras" role="group" aria-label="Development projects">
@@ -59,7 +112,7 @@ export default function CollectionIntro({j}){
         {name}<ArrowUpRight size={13}/>
       </button>)}
     </div>}
-    {index===5&&<p>I film Alabama Football, build apps and study public health. I’m on the pre-med track and hope to become a pediatric endocrinologist.</p>}
+    {index===5&&<p>{bio}</p>}
     {links}
   </section>
   const [role,note,body]=editions[index]
