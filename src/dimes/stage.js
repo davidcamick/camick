@@ -1,4 +1,5 @@
 import { createDisplays } from './screens.js'
+import { textureCanvas } from '../world/textureCanvas.js'
 import { stampMark } from './geometry.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -18,8 +19,7 @@ function randomStream() {
 // share one atlas so a rack full of labelled equipment takes a single draw.
 function artwork(marks) {
   const rand = randomStream()
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 2048
+  const canvas = textureCanvas(2048,2048)
   const c = canvas.getContext('2d')
   const uv = {}
   function tile(id, x, y, w, h, paint) {

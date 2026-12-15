@@ -26,11 +26,14 @@ export function atDoors(zone,p){
   const open=ease((2.94-distance)/2.29)
   return {entry:zone?0:open,exit:zone?open:0,height:floors[zone].level,level:null}
 }
-export function cabinZone(zone,p){
+export function cabinZone(zone,p,aboard=false){
   if(!floors[zone])return ''
   const {x,z}=inCar(zone,p)
   if(Math.abs(x)>1.15||(zone?z<0:z>carDepth))return ''
-  return (zone?z>=1.08:z<=2.16)?'inside':'threshold'
+  // Step clear of the entrance before boarding. Once inside, keep both
+  // button banks available up to the sill, including after a second ride.
+  const clearance=aboard ? .29 : 1.06
+  return (zone?z:carDepth-z)>=clearance?'inside':'threshold'
 }
 // The doors are both shut during vertical travel. Swap landing geometry
 // only in that interval, preserving eye height, lateral position and view.
@@ -38,7 +41,9 @@ export function rideFrame(from,to,u) {
   const closing=1-ease(u/.217),opening=ease((u-.75)/.25)
   const progress=ease((u-.224)/.51)
   const origin=floors[from].level,target=floors[to].level
-  return {entry:from?opening:closing,exit:from?closing:opening,
+  // The chapel and basement share the same side of the car. Between
+  // those two levels the studio doors stay closed for the entire ride.
+  return {entry:(from?0:closing)+(to?0:opening),exit:(from?closing:0)+(to?opening:0),
     height:origin+(target-origin)*progress,level:to,
     heave:Math.sign(target-origin)*.032*Math.sin(progress*Math.PI*2)}
 }

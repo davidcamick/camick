@@ -619,7 +619,7 @@ function liftLanding(scene,kit){
   const z=choirLift.front
   box(blackOak,[0,2.862,z-.182],[2.83,.624,.16])
   box(brass,[0,2.573,z-.273],[2.72,.046,.024])
-  plaque(scene,[0,2.867,z-.276],PI,2.38,.436,'Studio','LIFT  /  GROUND FLOOR')
+  plaque(scene,[0,2.867,z-.276],PI,2.38,.436,'Elevator','G   STUDIO     /     B4   DEVELOPMENT')
   for(const s of sides){
     box(bronze,[s*1.305,1.288,z-.182],[.21,2.576,.16])
     box(lamp,[s*1.226,1.283,z-.27],[.018,2.508,.024])

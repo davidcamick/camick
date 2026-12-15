@@ -8,14 +8,16 @@ import { chapters, films, indexOfFilm, projects, resume, reel } from '../src/dat
 import { projectScreens } from '../src/data/projectScreens.mjs'
 import { address, route, tourStep } from '../src/world/route.mjs'
 
-test('sequential navigation stops at the film wall and ends at Contact',()=>{
-  const sequence=[[1,''],[2,''],[3,''],[3,'continue'],[5,''],[6,''],[6,'contact']]
+test('sequential navigation returns to the studio for a decision after Original films',()=>{
+  const sequence=[[1,''],[2,''],[3,''],[0,'continue'],[5,''],[6,''],[6,'contact']]
   for(const [i,destination] of sequence.entries()){
     assert.deepEqual(tourStep(i,1),destination)
     assert.deepEqual(address('#'+route(...destination)),destination)
     assert.deepEqual(tourStep(i,-1),[Math.max(0,i-1),''])
   }
   assert.deepEqual(address('#lab'),[4,''])
+  assert.deepEqual(address('#films/continue'),[0,'continue'])
+  assert.deepEqual(address('#overlook/continue'),[0,'continue'])
   assert.deepEqual(address('#football/continue'),[1,''])
 })
 

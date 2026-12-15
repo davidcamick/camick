@@ -9,6 +9,7 @@ import { createLab } from '../venues/lab.js'
 import { createBedroom } from '../venues/bedroom.js'
 import { createCathedral } from '../venues/cathedral.js'
 import { primeMedia } from '../world/primeMedia.js'
+import { mobileGraphics as mobile } from '../world/textureCanvas.js'
 import { createLiftCar } from './liftCar.js'
 import { floors,atDoors } from './elevator.mjs'
 import { scope } from './house.mjs'
@@ -29,7 +30,6 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false})
   const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
   const type=hdr?T.HalfFloatType:T.UnsignedByteType
-  const mobile=matchMedia('(pointer:coarse)').matches || innerWidth<650
   const camera=new T.PerspectiveCamera(60,1,.042,480)
   const scene=new T.Scene(), outside=horizon(mobile)
   progress(15)
@@ -209,8 +209,8 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
   let width=0,height=0,clock=0,phase=0,weight=0,bank=0,turn=0,priorYaw
   let scale=1,slow=0,fast=0,zoom=0,fieldOfView
   function resize(){
-    width=canvas.clientWidth;height=canvas.clientHeight
-    const dpr=Math.min(devicePixelRatio,Math.sqrt((mobile?1050000:2300000)/(width*height)))*scale
+    width=Math.max(1,canvas.clientWidth);height=Math.max(1,canvas.clientHeight)
+    const dpr=Math.min(devicePixelRatio,Math.sqrt((mobile?800000:2300000)/(width*height)))*scale
     const w=Math.max(2,Math.floor(width*dpr)),h=Math.max(2,Math.floor(height*dpr))
     renderer.setSize(w,h,false)
     camera.aspect=width/height
@@ -230,6 +230,8 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
     rt.setSize(Math.max(2,Math.floor(w*.49)),Math.max(2,Math.floor(h*.49)))
   }
   function frame(s,dt){
+    // Safari may report a zero-size layout while the tab is being restored.
+    if(!canvas.clientWidth||!canvas.clientHeight)return
     renderWorld(s,dt)
     flight.draw(s)
     if(first){first=false;onReady()}
@@ -249,9 +251,9 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
       canvas.dataset.people=venue?.people||0
       priorYaw=null
     }
-    // Isolate performance history between worlds. A slow shader warm-up
-    // should never set the resolution for the rest of the visit.
-    if(!s.reduced&&!s.page){
+    // A deliberately throttled frame behind a phone panel is not a
+    // performance sample. Avoid reallocating targets mid-flight, too.
+    if(!s.reduced&&!s.page&&!(mobile&&(s.tour||s.overview))){
       const budget=(s.walking||s.tour) ? .031:.044
       slow=dt>budget?slow+1:Math.max(0,slow-2)
       fast=dt<((s.walking||s.tour) ? .022:.036)?fast+1:0
@@ -261,7 +263,6 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
     if(width!==canvas.clientWidth||height!==canvas.clientHeight)resize()
     const {x,z,pitch,yaw}=s.pose
     const car=(venue||ground).car
-    if(car)car.userData.update(s.liftFrame||atDoors(zone,s.pose))
     const motion=s.reduced?0:1
     clock+=dt*motion
     phase+=dt*(3.2+s.speed*1.56)
@@ -324,12 +325,20 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
     camera.fov=fieldOfView
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
+    if(car){
+      const pointer=s.captured?null:s.cabinPointer
+      // Touch has no hover. Only light the actual selection there.
+      const aim=s.cabin&&!s.ride&&(s.captured||pointer)?pickFloor(pointer?.x,pointer?.y):null
+      car.userData.update(s.liftFrame||atDoors(zone,s.pose),aim)
+    }
     if(threshold&&(zone===0||zone===5)){
       if(!zone&&gap>0)staged.get(5).update(clock,s.reduced)
       threshold.update(zone,camera,gap)
       canvas.dataset.bedroomDoor=gap.toFixed(3)
     }
-    previews.update(camera,!!s.page||s.reduced||s.followGame,zone===3&&z<7.6)
+    // Don't start decoders for screens passing through the lens or
+    // covered by a mobile overview. The printed frame is already warm.
+    previews.update(camera,!!s.page||s.reduced||s.followGame||(mobile&&(s.tour||s.overview)))
     canvas.dataset.previews=String(previews.count)
     canvas.dataset.lens=s.telescope?'telescope':s.followGame?'field':'wide'
     function renderVenue(){
@@ -390,15 +399,26 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
   }
   // Match the lens pass before tracing the pointer. Only test the screens,
   // never the tens of thousands of instanced people behind them.
+  const ray=new T.Raycaster(),p=new T.Vector2()
+  function aimRay(clientX,clientY,range){
+    if(clientX==null)p.set(0,0)
+    else {
+      const bounds=canvas.getBoundingClientRect()
+      p.set((clientX-bounds.left)/bounds.width-.5,.5-(clientY-bounds.top)/bounds.height)
+    }
+    p.multiplyScalar(2*(zone===2 ? .872+.256*p.lengthSq() : .944+.132*p.lengthSq()))
+    ray.far=range
+    ray.setFromCamera(p,camera)
+  }
+  function pickFloor(clientX,clientY){
+    const car=(venue||ground).car
+    if(!car)return null
+    aimRay(clientX,clientY,3.3)
+    return ray.intersectObjects(car.userData.buttons,false)[0]?.object.userData.floor??null
+  }
   function pick(clientX,clientY,guided=false){
     if(!targets)cacheTargets()
-    const bounds=canvas.getBoundingClientRect()
-    const p=new T.Vector2(clientX==null?0:(clientX-bounds.left)/bounds.width-.5,
-      clientY==null?0:.5-(clientY-bounds.top)/bounds.height)
-    p.multiplyScalar(2*(zone===2 ? .872+.256*p.lengthSq() : .944+.132*p.lengthSq()))
-    const ray=new T.Raycaster()
-    ray.far=guided?11:2.55
-    ray.setFromCamera(p,camera)
+    aimRay(clientX,clientY,guided?11:2.55)
     const hit=ray.intersectObjects(targets,false).find(({object})=>{
       for(let o=object;o;o=o.parent)if(!o.visible)return false
       return true
@@ -408,7 +428,10 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
     const meta=object.userData
     return {project:meta.project,keepsake:meta.keepsake,profile:!!meta.profile,film:meta.film||object.material?.userData?.film||meta.prints?.[Math.floor(faceIndex/2)]}
   }
-  return {frame,pick,prepareClub,warmUp,dispose(){
+  return {frame,pick,pickFloor,prepareClub,warmUp,suspend(){
+    previews.dispose()
+    canvas.dataset.previews='0'
+  },dispose(){
     dead=true
     notifyLight()
     media.dispose()

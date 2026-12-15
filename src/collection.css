@@ -119,19 +119,6 @@
 .backstage-list summary{cursor:pointer;color:#ffcc97;padding:9px 0}
 .backstage-list button{display:flex;width:100%;justify-content:space-between;padding:11px 0;border-top:1px solid #fff3}
 
-.lift-controls{position:absolute;left:50%;bottom:calc(var(--base) + 62px);translate:-50% 0;display:grid;gap:12px;text-align:center;z-index:4;padding:15px;border-radius:21px;background:linear-gradient(145deg,#251e19ed,#10100fee);border:1px solid #fff3;box-shadow:0 16px 48px #0005;backdrop-filter:blur(20px)}
-.lift-controls>span{font-size:10px;color:#decdb6;letter-spacing:.16em}
-.lift-controls>div{display:flex;gap:8px}
-.lift-controls button{gap:10px;white-space:nowrap;padding:10px 14px;border:1px solid #ffffff2e;background:#fff1;border-radius:13px;font-size:15px}
-.lift-controls b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid #eeac6770;color:var(--amber);font-size:12px}
-.lift-controls button:hover,.lift-controls button:focus-visible{border-color:var(--amber);background:#ffac4f21}
-.lift-controls kbd{font:11px var(--mono);border:1px solid #fff5;padding:3px 6px;border-radius:4px}
-@media(pointer:coarse),(max-width:600px){
-  .lift-controls{bottom:calc(var(--base) + 137px);padding:11px}
-  .lift-controls kbd{display:none}
-  .lift-controls button{font-size:13px;padding:7px 9px;gap:6px}
-}
-@media(max-height:500px){.lift-controls{bottom:50%;translate:-50% 50%}}
 /* Desktop keeps the displays visible below the centered film selectors.
    On phones the room cards use the same centered layout as the selectors. */
 .scene-dock .collection-links button{white-space:nowrap}
@@ -178,25 +165,23 @@
 .mobile-collection .collection-links{margin:0;gap:10px;justify-content:space-between;padding:0 3px}
 .mobile-collection .collection-links button{white-space:nowrap;gap:7px;min-height:44px;font-size:14px}
 .mobile-collection .collection-links .pill{height:46px;padding:0 16px}
-.mobile-films .collection-links{gap:5px}
-.mobile-films .collection-links button{font-size:13px;gap:4px}
-.mobile-films .collection-links .pill{padding:0 12px}
-.mobile-films .collection-links .pill svg{display:none}
+.mobile-collection .next-destination span{display:grid;gap:2px;text-align:right}
+.mobile-collection .next-destination small{font-size:10px;letter-spacing:.075em;color:#e4d9cb}
 .preview-stack{
   min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y pinch-zoom;
   overscroll-behavior:contain;scrollbar-width:none;scroll-padding:4px;
   display:flex;flex-direction:column;gap:12px;border-radius:15px;
 }
 .preview-stack::-webkit-scrollbar{display:none}
-.preview-stack button{
+.preview-stack :is(button,a){
   position:relative;isolation:isolate;overflow:hidden;flex:none;display:block;
   width:100%;aspect-ratio:16/9;border-radius:15px;background:#19191c;color:white;
 }
-.preview-stack button::after{
+.preview-stack :is(button,a)::after{
   content:'';position:absolute;inset:0;border-radius:inherit;
   box-shadow:inset 0 0 0 1px #ffffff24;pointer-events:none;
 }
-.preview-stack button:focus-visible{outline-offset:-3px}
+.preview-stack :is(button,a):focus-visible{outline-offset:-3px}
 .preview-stack img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .preview-caption{
   position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:10px;
@@ -217,10 +202,9 @@
   .journey .top-actions{gap:3px}
   .journey .mobile-collection{padding:15px 12px 12px;gap:10px}
   .mobile-collection .collection-links{padding:0;gap:7px}
-  .mobile-collection .collection-links button{font-size:13px;gap:4px}
+  .mobile-collection .collection-links button{font-size:12px;gap:4px}
   .mobile-collection .collection-links .pill{padding:0 12px}
-  .mobile-films .collection-links button{font-size:12px}
-  .mobile-films .collection-links button svg{display:none}
+  .mobile-collection .collection-links .pill svg{display:none}
   .preview-caption{gap:8px;padding:32px 10px 10px}
   .preview-caption i{width:30px;height:30px}
   .mobile-lab .preview-caption small{max-width:42%}
@@ -243,7 +227,6 @@
   .mobile-collection .collection-links{flex-wrap:wrap;padding:0;gap:4px 8px}
   .mobile-collection .collection-links button{font-size:13px;gap:5px}
   .mobile-collection .collection-links .pill{padding:0 10px}
-  .mobile-films .collection-links .pill{flex-basis:100%}
 }
 @media(max-height:380px) and (orientation:landscape){
   .journey .mobile-collection .preview-heading p{display:none}

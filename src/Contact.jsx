@@ -9,16 +9,21 @@ import './contact.css'
 
 export function ContinueTour({j}){
   return <div className="destinations">
-    <span className="eyebrow mono">After the films</span>
+    <span className="eyebrow mono">Back in the studio</span>
     <h2>Where to next?</h2>
     <button onClick={()=>j.go(4)} aria-label="Development">
       <img src={asset(projectScreens[0].src)} alt=""/>
-      <span><strong>Development</strong>Explore my apps, then get to know me.</span>
+      <span><strong>Development</strong>Explore my apps and editing tools.</span>
+      <ArrowRight size={22}/>
+    </button>
+    <button onClick={()=>j.go(5)} aria-label="About me">
+      <img src={asset(aboutPhotos[0].src)} alt=""/>
+      <span><strong>About me</strong>Visit my room and see what I do off the field.</span>
       <ArrowRight size={22}/>
     </button>
     <button onClick={()=>j.open('contact')} aria-label="Contact">
       <img src={asset(aboutPhotos[1].src)} alt=""/>
-      <span><strong>Contact</strong>Go straight to my contact details.</span>
+      <span><strong>Contact</strong>Get in touch about a project.</span>
       <ArrowRight size={22}/>
     </button>
   </div>

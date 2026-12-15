@@ -16,7 +16,7 @@ const legacy = {
 // Chapter shortcuts can jump anywhere. Sequential controls must stop for
 // a decision after the films, no matter which input initiated the tour.
 export function tourStep(index,direction){
-  if(direction>0&&index===3)return [3,'continue']
+  if(direction>0&&index===3)return [0,'continue']
   if(direction>0&&index===max)return [max,'contact']
   return [clamp(index+Math.sign(direction)),'']
 }
@@ -31,7 +31,8 @@ export function address(raw) {
   const film = films.find(f => f.id === slug)
   if (film) return [indexOfFilm(film), film.id]
   const i = clamp(chapters.findIndex(c => c.id === slug))
-  if(i===3&&page==='continue')return [i,page]
+  // Old bookmarks pointed at the film wall. The choices now live at home.
+  if((slug==='overlook'||slug==='films')&&page==='continue')return [0,page]
   return [i, ['contact','menu','reel'].includes(page) || (i && page === 'gallery') ? page : '']
 }
 

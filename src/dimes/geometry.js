@@ -1,11 +1,10 @@
 import * as T from 'three'
+import { textureCanvas } from '../world/textureCanvas.js'
 export const metal = (color, m = 0.6, r = 0.42) =>
   new T.MeshStandardMaterial({ color, metalness: m, roughness: r })
 export const lit = (c, p = 1) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(p) })
 export function graphic(w, h, draw) {
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
+  const canvas = textureCanvas(w,h)
   draw(canvas.getContext('2d'), w, h)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace

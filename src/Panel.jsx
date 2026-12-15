@@ -76,7 +76,7 @@ function Menu({j}) {
       </div>
     </div>
     <div className="menu-preview">
-      <Preview key={preview} menu film={selected.films[0] || (preview?{poster:preview===4?projectScreens[0].src:portrait}:reel)}/>
+      <Preview key={preview} film={selected.films[0] || (preview?{poster:preview===4?projectScreens[0].src:portrait}:reel)}/>
       <div><em className="mono">{selected.category}</em>
         <button onClick={()=>jump(preview)}>
           {preview?'Open '+selected.name:'Watch the reel'}<ArrowRight size={22}/>
@@ -140,12 +140,22 @@ function ExternalLink({film}) {
   </a>
 }
 
-function Embed({film}) {
+// Drive's cross-origin player can crop the video on phones while its audio
+// keeps playing. Always use the full viewer there, even on a direct film URL.
+function FilmScreen({film,external,play}) {
+  if(external)return <a className="showcase-play watch-external" aria-label={'Watch '+film.title+' in '+film.provider}
+      href={film.href} target="_blank" rel="noopener noreferrer">
+    <img src={asset(film.poster)} alt=""/>
+    <span><Play size={15} fill="currentColor"/>Watch in {film.provider}<ArrowUpRight size={16}/></span>
+    {film.duration&&<span className="film-duration mono">{film.duration}</span>}
+  </a>
+  if(play)return <Poster film={film} play={play}/>
   return <iframe allowFullScreen title={film.title} src={film.embed}
     allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin"/>
 }
 
-function Reel() {
+function Reel({compact}) {
+  const external=compact&&reel.mobileExternal
   return <article className="player">
     <div className="player-head">
       <div>
@@ -154,14 +164,14 @@ function Reel() {
       </div>
       <a className="pill primary" href={asset(resume)} target="_blank" rel="noreferrer"><Download size={16}/> 2026 résumé <small>PDF</small></a>
     </div>
-    <div className="screen" style={{backgroundImage:'url("'+asset(reel.poster)+'")'}}><Embed film={reel}/></div>
-    <div className="player-foot"><p>{reel.note}</p><ExternalLink film={reel}/></div>
+    <div className="screen" style={{backgroundImage:'url("'+asset(reel.poster)+'")'}}><FilmScreen film={reel} external={external}/></div>
+    <div className="player-foot"><p>{reel.note}</p>{!external&&<ExternalLink film={reel}/>}</div>
   </article>
 }
 
 // One silent decoder for the selected title. Keep the original still visible
 // until playback starts, including browsers that decline inline autoplay.
-function Preview({film,menu=false,paused=false,onPlaying}) {
+function Preview({film,paused=false,onPlaying}) {
   const [posterError,setPosterError]=useState(false)
   const [running,setRunning]=useState(false)
   const [allow,setAllow]=useState(false)
@@ -170,11 +180,11 @@ function Preview({film,menu=false,paused=false,onPlaying}) {
   const video=useRef(null)
   useEffect(()=>{
     const motion=matchMedia('(prefers-reduced-motion: reduce)')
-    const compact=matchMedia('(max-width: 760px)')
+    const compact=matchMedia('(pointer:coarse), (max-width:835px)')
     const connection=navigator.connection
     const update=()=>{
       setHidden(document.hidden)
-      setAllow(!motion.matches&&!connection?.saveData&&!(menu&&compact.matches))
+      setAllow(!motion.matches&&!connection?.saveData&&!compact.matches)
     }
     update()
     document.addEventListener('visibilitychange',update)
@@ -183,7 +193,7 @@ function Preview({film,menu=false,paused=false,onPlaying}) {
       document.removeEventListener('visibilitychange',update)
       for(const q of [motion,compact,connection])q?.removeEventListener?.('change',update)
     }
-  },[menu])
+  },[])
   const motion=allow&&film.preview&&!failed
   useEffect(()=>{
     const node=video.current
@@ -230,6 +240,7 @@ function Showcase({j,playing}) {
   const [selected,setSelected]=useState(()=>Math.max(0,active,list.findIndex(f=>f.id===j.selectedFilm)))
   const pos=active>=0?active:selected
   const film=list[pos]
+  const external=j.compact&&film.mobileExternal
   const touch=useRef(null), holder=useRef(null)
   useEffect(()=>{
     if(!j.compact||credits)return
@@ -302,7 +313,7 @@ function Showcase({j,playing}) {
       onTouchEnd={swipe} onTouchCancel={()=>{touch.current=null}}>
     {credits?<ArtistCredits chapter={c} select={step} back={()=>step(pos)}/>:<div className="showcase-main">
       <div className="screen feature-screen" key={'frame-'+film.id}>
-        {playing?<Embed film={film}/>:<Poster film={film} play={()=>j.open(film.id)}/>}
+        <FilmScreen film={film} external={external} play={playing?null:()=>j.open(film.id)}/>
       </div>
       <div className="film-info" aria-live="polite" aria-atomic="true">
         <div key={film.id}>
@@ -311,7 +322,7 @@ function Showcase({j,playing}) {
           <p>{film.note}</p>
         </div>
         <div className="film-links">
-          <ExternalLink film={film}/>
+          {!external&&<ExternalLink film={film}/>}
           {!playing&&<button className="context-link" aria-expanded={details} aria-controls="collection"
             onClick={()=>setDetails(!details)}><Info size={15}/>About this series</button>}
         </div>
@@ -379,7 +390,7 @@ export default function Panel({journey:j}) {
           <h2>{memory.title}</h2><p>{memory.body}</p>
           <div className="gallery-tail"><button onClick={j.close}>Back to my room</button>
           <button onClick={()=>j.open('gallery')}>About me <ArrowRight size={17}/></button></div></article>
-        :film===reel?<Reel/>:showcase?<Showcase j={j} playing={film}/>:<Profile j={j}/>}
+        :film===reel?<Reel compact={j.compact}/>:showcase?<Showcase j={j} playing={film}/>:<Profile j={j}/>}
     </div>
   </dialog>
 }

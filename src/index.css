@@ -22,7 +22,12 @@ button:active,a:active{transform:scale(.97)}
 .standby,.chapter-name{position:absolute;left:50%;translate:-50% -50%;text-align:center;pointer-events:none}
 .standby{top:47%;width:95%}
 .standby strong{display:block;font-size:min(14vw,18vh);line-height:1;letter-spacing:-.07em;margin-bottom:18px}
-.loading .standby span{color:var(--amber)}
+.fallback .stage{opacity:0!important;cursor:default}
+.journey.fallback,.recovery{background:radial-gradient(ellipse at 25% 20%,#3a3029,transparent 75%),#101014}
+.recovery{min-height:100%;display:grid;align-content:center;justify-items:center;gap:10px}
+.recovery .mono{color:var(--amber)}
+.recovery h1{margin-bottom:12px;letter-spacing:-.05em}
+.recovery :is(a,button){min-height:44px}
 .chapter-name{top:76%;font-weight:600;letter-spacing:.16em;text-shadow:0 1px 8px #000,0 1px 2px #000;white-space:nowrap}
 .finder{position:absolute;left:50%;top:50%;pointer-events:none}
 .finder i{display:block;width:4px;height:4px;background:#fff;border-radius:50%;box-shadow:0 0 4px #000;translate:-50% -50%}
@@ -55,6 +60,22 @@ button:disabled{opacity:.6;cursor:progress}
 .bottom{bottom:var(--base);height:42px}
 .place{gap:12px;text-shadow:0 1px 6px #0009}
 .live-dot{background:var(--amber);height:6px;width:6px;box-shadow:0 0 13px #ffaa44;border-radius:50%}
+.journey .swipe-intro{
+  position:absolute;top:calc(83.3% + clamp(38px,6dvh,62px));left:50%;translate:-50% 0;
+  display:flex;align-items:center;gap:7px;white-space:nowrap;pointer-events:none;
+  font-size:12px;letter-spacing:.075em;text-shadow:0 1px 5px #100a07,0 1px 12px #130e0b;
+}
+.swipe-lift{color:#ffbd72;animation:swipe-lift 2.4s ease-in-out infinite}
+@keyframes swipe-lift{
+  0%,70%,100%{opacity:.74;transform:translateY(1px)}
+  24%{opacity:1;transform:translateY(-4px)}
+  42%{opacity:.48;transform:translateY(1px)}
+  55%{opacity:1;transform:translateY(-2px)}
+}
+@media(max-height:480px){
+  .journey .swipe-intro{top:auto;bottom:max(6px,env(safe-area-inset-bottom))}
+  .journey:not(.walking):has(.swipe-intro) .actions{top:calc(100% - max(60px,env(safe-area-inset-bottom) + 54px))}
+}
 .place time{color:#c5c5c3;letter-spacing:.05em;padding-left:13px;border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
 .scroll-tip{position:absolute;left:50%;translate:-50% 0;gap:11px;height:44px;color:#eee;white-space:nowrap}
 .mouse{border:1.4px solid;border-radius:9px;width:14px;height:21px;display:grid;justify-content:center}

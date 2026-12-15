@@ -34,10 +34,11 @@ test('a single studio door leads into both destinations without changing the pas
 })
 
 test('only one landing opens at a time and both doors stay shut while changing floors',()=>{
-  for(const [from,to] of [[0,4],[0,6],[4,0],[6,0]]){
+  for(const [from,to] of [[0,4],[0,6],[4,0],[6,0],[6,4],[4,6]]){
     let height=floors[from].level
     for(let i=0;i<=400;i++){
       const r=rideFrame(from,to,i/400)
+      if(from&&to)assert.equal(r.entry,0)
       assert.equal(r.entry*r.exit,0)
       if(r.height!==floors[from].level&&r.height!==floors[to].level)
         assert.equal(r.entry+r.exit,0)
@@ -45,7 +46,21 @@ test('only one landing opens at a time and both doors stay shut while changing f
       height=r.height
     }
     close(height,floors[to].level)
+    close(rideFrame(from,to,0)[from?'exit':'entry'],1)
     close(rideFrame(from,to,1)[to?'exit':'entry'],1)
+  }
+})
+
+test('the same cabin position serves consecutive rides without stepping off',()=>{
+  for(const z of [.4,1.6,2.9]){
+    const local={x:.61,z,yaw:1.25,pitch:-.21}
+    let p=onFloor(6,local),from=6
+    for(const to of [4,6,0,4,0]){
+      p=onFloor(to,inCar(from,p))
+      assert.equal(cabinZone(to,p,true),'inside')
+      for(const key of ['x','z','yaw','pitch'])close(inCar(to,p)[key],local[key])
+      from=to
+    }
   }
 })
 

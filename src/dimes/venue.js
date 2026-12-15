@@ -1,4 +1,5 @@
 import { asset } from '../data/asset.js'
+import { sampleMap } from '../world/textureCanvas.js'
 import * as T from 'three'
 const planks=asset('/assets/dimes/wood_planks_diff.webp')
 const planksN=asset('/assets/dimes/wood_planks_nor_gl.webp')
@@ -15,9 +16,11 @@ import { metal, lit, face, workshop, graphic } from './geometry.js'
 export async function surfaces() {
   const loader = new T.TextureLoader()
   const assets = await Promise.all(
-    [planks, planksN, planksR, brick, brickN, brickR, boards, boardsN, boardsR].map((a) =>
-      loader.loadAsync(a),
-    ),
+    [planks, planksN, planksR, brick, brickN, brickR, boards, boardsN, boardsR].map(async a=>{
+      const texture=await loader.loadAsync(a)
+      texture.image=sampleMap(texture.image,512)
+      return texture
+    }),
   )
   return (n, w, h, tint, rough, strength) => {
     const [map, normalMap, roughnessMap] = assets.slice(n * 3, n * 3 + 3).map((v, i) => {

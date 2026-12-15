@@ -1,4 +1,5 @@
 import { stampMark } from './geometry.js'
+import { sampleMap } from '../world/textureCanvas.js'
 // Coordinates in a bar bay are in metres from the back wall, with the guest at +Z.
 // A shared albedo/emission atlas keeps the shelf lights, labels, signs and TVs
 // on the same three opaque draws. Real geometry provides their specular response.
@@ -380,7 +381,10 @@ function barTextures(marks) {
     ),
   )
   const texture = (g) => {
-    const t = new THREE.CanvasTexture(g.canvas)
+    // Timber uses direct pixel copies until the entire atlas is complete.
+    const image = sampleMap(g.canvas,1024)
+    if (image !== g.canvas) g.canvas.width = 0
+    const t = new THREE.CanvasTexture(image)
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 4
     return t

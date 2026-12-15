@@ -73,7 +73,7 @@ export function lighting(scene,{inside,boxes,slab},mobile,reflection,ready){
   sun.position.copy(dir).multiplyScalar(30).add(sun.target.position)
   sun.castShadow=true
   const shadow=sun.shadow
-  const size=mobile?2048:4096
+  const size=mobile?1280:4096
   shadow.mapSize.set(size,size)
   Object.assign(shadow.camera,{near:7,far:54,left:-18.6,right:21.4,top:9,bottom:-8})
   shadow.camera.updateProjectionMatrix()

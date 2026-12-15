@@ -1,12 +1,12 @@
 import * as T from 'three'
+import { textureCanvas } from '../world/textureCanvas.js'
 import { asset } from '../data/asset'
 import { films, profile as account } from '../data/catalog.mjs'
 
 // The portrait, profile and three prints share a scale of 800 pixels per metre.
 // All artwork is drawn locally, so this works in the portable build too.
 function surface(w,h) {
-  const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
+  const canvas=textureCanvas(w,h)
   const ctx=canvas.getContext('2d')
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace

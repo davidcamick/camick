@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react'
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Maximize2, Play, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, ChevronsUp, Maximize2, Play, X } from 'lucide-react'
 import { padded, projects } from './data/catalog.mjs'
 import { projectScreens } from './data/projectScreens.mjs'
 import { aboutPhotos } from './data/photos.mjs'
@@ -35,12 +35,18 @@ function PreviewStack({j}){
   }
   return <div className="preview-stack" role="group" aria-label={chapter.name+' previews'}
       onTouchStart={begin} onTouchEnd={finish} onTouchCancel={()=>{start.current=null}}>
-    {chapter.films.map(f=><button key={f.id} aria-label={'Watch '+f.title} onClick={()=>j.open(f.id)}>
-      <img src={asset(f.poster)} alt="" draggable={false}/>
-      <span className="preview-caption"><i><Play size={15} fill="currentColor"/></i>
-        <strong>{f.title}</strong>{f.duration&&<small>{f.duration}</small>}
-      </span>
-    </button>)}
+    {chapter.films.map(f=>{
+      const preview=<>
+        <img src={asset(f.poster)} alt="" draggable={false}/>
+        <span className="preview-caption"><i><Play size={15} fill="currentColor"/></i>
+          <strong>{f.title}</strong>{f.duration&&<small>{f.duration}</small>}
+          {f.mobileExternal&&<ArrowUpRight size={16}/>}
+        </span>
+      </>
+      return f.mobileExternal?
+        <a key={f.id} href={f.href} target="_blank" rel="noopener noreferrer" aria-label={'Watch '+f.title+' in '+f.provider}>{preview}</a>:
+        <button key={f.id} aria-label={'Watch '+f.title} onClick={()=>j.open(f.id)}>{preview}</button>
+    })}
     {chapter.id==='lab'&&projects.map(([name,platform],i)=>
       <button key={name} aria-label={name} onClick={()=>j.openPrint({project:i})}>
         <img src={asset(projectScreens[i].src)} alt={projectScreens[i].alt} draggable={false}/>
@@ -84,11 +90,13 @@ export default function CollectionIntro({j}){
   const {index,chapter}=j
   const close=<button className="quiet-scene" aria-label="Hide overview" onClick={()=>j.overview(false)}><X size={17}/></button>
   const button=index===4?'View projects':index===5?'About me':index===6?'Life Teen films':'View '+chapter.films.length+' films'
-  const next=['','Live & events','Original films','Development','More about me','Faith & service','Get in touch']
+  const next=['','Live & events','Original films','Back to studio','More about me','Faith & service','Get in touch']
   const links=<div className="collection-links">
     <button className="primary pill" onClick={()=>j.open('gallery')}>{button}{index===3?<Play size={13} fill="currentColor"/>:<ArrowUpRight size={16}/>}</button>
-    <button onClick={()=>index===3?j.go(4):j.step(1)}>{next[index]}<ArrowRight size={16}/></button>
-    {index===3&&<button onClick={()=>j.open('contact')} aria-label="Go straight to Contact">Contact <ArrowUpRight size={16}/></button>}
+    <button className="next-destination" onClick={()=>j.step(1)} aria-label={next[index]}>
+      {j.compact?<><span><small className="mono">Swipe or tap</small>{next[index]}</span>
+        <ChevronsUp aria-hidden="true" size={19} className="swipe-lift"/></>:<>{next[index]}<ArrowRight size={16}/></>}
+    </button>
   </div>
 
   if(j.compact){

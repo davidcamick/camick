@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { asset } from '../data/asset.js'
+import { textureCanvas } from './textureCanvas.js'
 
 // Only the closest visible exhibits get video decoders. Production monitors
 // showing the same cut sample a single texture and stay frame-locked.
@@ -12,8 +13,7 @@ function cover(texture,image,ratio) {
   return texture
 }
 function printedCard(film){
-  const c=document.createElement('canvas')
-  c.width=768;c.height=432
+  const c=textureCanvas(768,432)
   const ctx=c.getContext('2d')
   const g=ctx.createLinearGradient(0,0,768,432)
   g.addColorStop(0,'#394942');g.addColorStop(.52,'#17252b');g.addColorStop(1,'#664839')
@@ -22,6 +22,7 @@ function printedCard(film){
   ctx.fillText(film.kind.toUpperCase(),384,169,720)
   ctx.fillStyle='#fffbf1';ctx.font='600 58px Helvetica, sans-serif'
   ctx.fillText(film.title,384,245,702)
+  ctx.resetTransform()
   return c
 }
 
@@ -115,7 +116,7 @@ export function previewDeck(mobile){
     video.play()?.catch(fail)
     return source
   }
-  function update(camera,suspended,filmWall=false){
+  function update(camera,suspended){
     if(suspended||document.hidden||navigator.connection?.saveData){
       if(active.size)stop()
       return
@@ -135,8 +136,8 @@ export function previewDeck(mobile){
       const weight=d+Math.abs(clip.x)*1.8+Math.abs(clip.y)-(active.has(film.id)?.5:0)
       if(weight<(ranks.get(film)??Infinity))ranks.set(film,weight)
     }
-    // All three projections share the closing shot in Original films.
-    const budget=mobile?(filmWall?3:2):4
+    // On a phone only the closest screen needs a live video surface.
+    const budget=mobile?1:4
     const visible=[...ranks.keys()].sort((a,b)=>ranks.get(a)-ranks.get(b)).slice(0,budget)
     for(const id of active.keys())if(!visible.some(f=>f.id===id))release(id)
     for(const film of visible)if(!active.has(film.id))start(film)

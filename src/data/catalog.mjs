@@ -12,7 +12,7 @@ function drive(id, title, key, duration, kind, note) {
   const url = 'https://drive.google.com/file/d/' + key
   const base = '/assets/portfolio/' + id
   return { id, title, duration, kind, note, poster: base + '-sm.webp', preview: '/assets/loops/'+id+'-loop.mp4',
-    embed: url + '/preview', href: url + '/view', provider: 'Google Drive' }
+    embed: url + '/preview', href: url + '/view', provider: 'Google Drive', mobileExternal: true }
 }
 
 // Only artist-specific cuts have a direct link from the live credits.

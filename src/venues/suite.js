@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { chapters } from '../data/catalog.mjs'
 import { filmScreen } from '../world/filmScreen.js'
+import { mobileGraphics } from '../world/textureCanvas.js'
 import { suiteScreens } from './suitePath.mjs'
 import { suiteLight } from './suiteLight.js'
 import { gameState } from './drive.mjs'
@@ -69,8 +70,8 @@ function fitOut(root,mobile,invalidate) {
 
 function artwork(root,name,w,h,x,y,z,angle,paint,intensity=1,alpha=false,wide=1024,film=null){
   const page=document.createElement('canvas')
-  page.width=wide
-  page.height=Math.round(wide*h/w)
+  page.width=mobileGraphics?Math.min(wide,512):wide
+  page.height=Math.round(page.width*h/w)
   const c=page.getContext('2d')
   const map=new T.CanvasTexture(page)
   map.colorSpace=T.SRGBColorSpace

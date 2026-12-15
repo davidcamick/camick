@@ -70,7 +70,7 @@ try {
     const cardActions={
       football:['View 4 films','Live & events'],
       live:['View 7 films','Original films'],
-      museum:['View 3 films','Development','Contact'],
+      museum:['View 3 films','Back to studio'],
       lab:['View projects','More about me'],
       story:['About me','Faith & service'],
       faith:['Life Teen films','Get in touch']
@@ -85,7 +85,8 @@ try {
       if(mobile&&cardActions[label]){
         const links=p.locator('.collection-intro .collection-links button')
         await links.first().waitFor()
-        assert.deepEqual((await links.allInnerTexts()).map(text=>text.trim()),cardActions[label],label)
+        assert.deepEqual(await links.evaluateAll(rows=>rows.map(b=>b.getAttribute('aria-label')||b.innerText.trim())),cardActions[label],label)
+        assert.ok(await links.last().locator('.swipe-lift').isVisible())
         assert.ok(await links.first().evaluate(b=>b.classList.contains('primary')&&b.offsetHeight>=44))
       }
       const filmSelector=label==='football'||label==='live'
@@ -96,12 +97,15 @@ try {
         if(mobile){
           assert.ok(card.height>=height*.75,label+' fills at least three quarters of the viewport')
           assert.equal(await p.locator('.collection-intro :is(.thumbs,.extras,.reel-rail)').count(),0,label)
-          assert.equal(await stack.locator('button').count(),previewCounts[label],label)
+          assert.equal(await stack.locator('button,a').count(),previewCounts[label],label)
+          if(['football','live','museum'].includes(label)){
+            assert.equal(await stack.locator('a[href^="https://drive.google.com/file/d/"][href$="/view"][target="_blank"][rel~="noopener"]').count(),previewCounts[label])
+          }
           await stack.evaluate(async el=>{
             await Promise.all([...el.querySelectorAll('img')].map(img=>img.decode()))
           })
           assert.ok(await stack.evaluate(el=>{
-            const buttons=[...el.querySelectorAll('button')]
+            const buttons=[...el.querySelectorAll('button,a')]
             const cards=buttons.map(b=>b.getBoundingClientRect())
             return el.clientWidth>=el.closest('.collection-intro').clientWidth*.8&&
               /auto|scroll/.test(getComputedStyle(el).overflowY)&&el.scrollWidth<=el.clientWidth+1&&
@@ -295,6 +299,7 @@ try {
     assert.equal(await canvas.getAttribute('data-staged'),'6')
     assert.equal(await canvas.getAttribute('data-primed'),'ready')
     await snap('home')
+    if(mobile)assert.ok(await p.locator('.swipe-intro').isVisible())
     await button('Contact').click()
     for(const link of ['sms:','mailto:','https://www.instagram.com/'])await p.locator('dialog .contact a[href^="'+link+'"]').waitFor()
     await snap('contact')
@@ -328,6 +333,7 @@ try {
       await button('Explore').tap()
       await p.locator('[data-stick]').waitFor()
       assert.equal(await p.locator('.finder button').count(),0)
+      assert.equal(await p.locator('.swipe-intro,.collection-intro').count(),0)
       await button('Exit walk').tap()
     }else{
       const pose=async()=> (await canvas.getAttribute('data-pose')).split(',').map(Number)
@@ -363,11 +369,16 @@ try {
       assert.equal(await canvas.getAttribute('data-zone'),'1')
       assert.equal(await p.locator('dialog[open]').count(),0)
     }else assert.equal(await p.locator('.collection-intro .thumbs button').count(),4)
-    await button('Watch Revenge').click()
-    await p.locator('dialog .showcase[data-film="revenge"] iframe').waitFor()
     if(mobile){
+      const revenge=stack.getByRole('link',{name:'Watch Revenge in Google Drive'})
+      assert.ok((await revenge.getAttribute('href')).endsWith('161jqiYb439pP4qnf8kUWEfzrjzxVbno6/view'))
+      await button('View 4 films').tap()
       assert.equal(await p.locator('.presenting .collection-intro .preview-stack').count(),1)
       assert.ok(await stack.isHidden())
+      assert.equal(await p.locator('dialog iframe').count(),0)
+    }else{
+      await button('Watch Revenge').click()
+      await p.locator('dialog .showcase[data-film="revenge"] iframe').waitFor()
     }
     await button('Close').click()
     if(mobile){
@@ -420,8 +431,14 @@ try {
     await button('Next film').click()
     await p.locator('dialog .showcase[data-film="uga-bama-wake-up"]').waitFor()
     await p.keyboard.press('ArrowLeft')
-    await p.locator('dialog .showcase[data-film="bama-cinematic"] .showcase-play').click()
-    await p.locator('iframe[src*="1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe"]').waitFor()
+    const playSeason=p.locator('dialog .showcase[data-film="bama-cinematic"] .showcase-play')
+    if(mobile){
+      assert.match(await playSeason.getAttribute('href'),/1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe\/view$/)
+      assert.equal(await p.locator('dialog iframe').count(),0)
+    }else{
+      await playSeason.click()
+      await p.locator('iframe[src*="1JPU80gZaFEnmOituk-XxD1GGd_xtFuBe"]').waitFor()
+    }
     await button('Close').click()
     if(mobile)await swipeHeading(1)
     else {
@@ -485,6 +502,10 @@ try {
     assert.equal(await p.locator('dialog .film-picker button').count(),7)
     const currentFilm=id=>p.locator('dialog .showcase[data-film="'+id+'"]').waitFor({timeout:12000})
     await currentFilm('fetty-wap')
+    if(mobile){
+      assert.equal(await p.locator('dialog iframe,dialog video').count(),0)
+      assert.match(await p.locator('dialog .showcase-play').getAttribute('href'),/1atHEhl5HSrl0ULOfwXM4mycElXqCafsN\/view$/)
+    }
     await snap('events')
     for(const id of ['tee-grizzley','congress']){
       await button('Next film').click()
@@ -515,17 +536,36 @@ try {
       await p.locator('dialog .showcase[data-film="'+id+'"]').waitFor()
       await button('Close').click()
     }
+    const choice=p.getByRole('dialog',{name:'Choose next section'})
     if(mobile){
       await button('Show Original films').tap()
       await button('View 3 films').waitFor()
-      await swipeHeading(1)
-    }else await p.keyboard.press('ArrowDown')
-    const choice=p.getByRole('dialog',{name:'Choose next section'})
+    }
+    // Test normal motion from the actual film wall. An extra flick cannot
+    // start Football or reveal a decision over the outgoing room.
+    await p.emulateMedia({reducedMotion:'no-preference'})
+    await p.waitForTimeout(120)
+    if(mobile)await swipeHeading(1)
+    else await p.keyboard.press('ArrowDown')
+    await p.locator('canvas[data-zone="3"][data-tour=moving]').waitFor({timeout:6000})
+    assert.equal(await choice.count(),0)
+    await p.keyboard.press('ArrowDown')
+    await p.locator('canvas[data-zone="0"][data-tour=moving]').waitFor({timeout:60000})
+    assert.equal(await choice.count(),0)
     await choice.getByRole('button',{name:'Development'}).waitFor()
+    assert.equal(await canvas.getAttribute('data-tour'),'still')
+    assert.ok((await canvas.getAttribute('data-pose')).startsWith(mobile?'0.000,8.150,':'0.750,4.000,'))
+    assert.equal(new URL(p.url()).hash,'#overlook/continue')
+    await choice.getByRole('button',{name:'About me'}).waitFor()
+    await snap('studio-choice')
+    await p.emulateMedia({reducedMotion:'reduce'})
     await choice.getByRole('button',{name:'Contact'}).click()
     await p.locator('.contact a[href^="mailto:"]').waitFor()
-    assert.equal(await canvas.getAttribute('data-zone'),'3')
+    assert.equal(await canvas.getAttribute('data-zone'),'0')
     await button('Close').click()
+    await p.goBack()
+    await p.locator('canvas[data-zone="3"][data-tour=still]').waitFor()
+    await button('View 3 films').waitFor()
     if(!mobile){
       await p.emulateMedia({reducedMotion:'no-preference'})
       await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.previews)>0)
@@ -554,6 +594,10 @@ try {
       await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[1])<2.35,null,{timeout:28000})
       await p.keyboard.up('w')
       await p.locator('.finder.engaged').waitFor({timeout:8000})
+      await p.mouse.wheel(0,180)
+      await p.keyboard.press('ArrowDown')
+      assert.equal(await p.locator('main.walking canvas[data-zone="3"]').count(),1)
+      assert.equal(await p.locator('.collection-intro,dialog[open]').count(),0)
       for(const key of ['s','w']){
         await p.keyboard.press('e')
         await currentFilm('byx-rush')
@@ -657,6 +701,14 @@ try {
       await releaseLook()
       await button('Explore').waitFor()
     }
+    if(mobile){
+      await p.goto(origin+'/#room-door')
+      await button('Enter David’s room').tap()
+      await p.locator('main.walking canvas[data-zone="5"][data-tour="still"]').waitFor({timeout:10000})
+      assert.equal(await p.locator('.collection-intro,dialog[open]').count(),0)
+      await button('Exit walk').tap()
+      await button('About me').waitFor()
+    }
     await p.goto(origin+'/resume/')
     await p.locator('dialog a[href$=".pdf"]').waitFor()
     if (mobile && await access('dist/Camick-2027.html').then(()=>true,()=>false)) {
@@ -664,7 +716,23 @@ try {
       await p.locator('.journey.ready').waitFor()
       await button('Cover reel + résumé').click()
       await p.locator('dialog a[href^="blob:"]').waitFor()
-      await p.locator('iframe[src*="1W6gNDy5tgLfgEZT6KZJ6igLquwW3gAHJ"]').waitFor()
+      await p.locator('dialog a.showcase-play[href$="1W6gNDy5tgLfgEZT6KZJ6igLquwW3gAHJ/view"]').waitFor()
+      assert.equal(await p.locator('dialog iframe').count(),0)
+      await button('Close').click()
+      await swipe(461,260)
+      await button('View 4 films').waitFor()
+      await p.locator('canvas').evaluate(c=>c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+      await p.locator('.journey.fallback').waitFor({timeout:5000})
+      await button('Live & events').tap()
+      await button('Original films').tap()
+      await button('Back to studio').tap()
+      await choice.getByRole('button',{name:'About me'}).tap()
+      await button('About me').waitFor()
+      console.log('Passed mobile fallback navigation after WebGL loss')
+      await p.goto(origin+'/?lite=1#football')
+      await p.locator('.journey.fallback').waitFor()
+      await button('View 4 films').waitFor()
+      assert.equal(await p.locator('canvas[data-primed]').count(),0)
     }
     await p.close()
   }

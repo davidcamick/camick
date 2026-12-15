@@ -5,7 +5,7 @@ import { chapters, films, instagram, indexOfFilm } from './data/catalog.mjs'
 import { backstage, address, route, clamp, max, tourStep } from './world/route.mjs'
 import { homeViews, houseArea, bearing, elevation, panTelescope } from './studio/house.mjs'
 import { isPortrait, plan } from './studio/motion.mjs'
-import { atCollection, studioExit, browse, rewind, reverseFlight, guide, endpoint, shot, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
+import { studioExit, browse, rewind, reverseFlight, guide, endpoint, shot, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
 import { scrollDrive } from './world/scrollDrive.mjs'
 import { createSound } from './world/sound'
 
@@ -75,8 +75,7 @@ export function useJourney(canvas){
   }
   const s=state.current
   function overview(value){
-    if(value===s.overview)return
-    if(value&&s.walking){stop(s);unlock(s)}
+    if(value===s.overview||(value&&s.walking))return
     s.overview=value
     setSummary(value)
   }
@@ -106,6 +105,7 @@ export function useJourney(canvas){
   }
   function cabinStatus(status){
     if(status===s.cabin)return
+    s.cabinPointer=null
     s.cabin=status
     setCabin(status)
     s.invalidate=true
@@ -116,12 +116,12 @@ export function useJourney(canvas){
     cabinStatus('')
   }
   function chooseFloor(dest){
-    if(!s.walking||s.page||s.cabin!=='choose'||!floors[dest]||Boolean(dest)===Boolean(s.zone))return
+    if(!s.walking||s.page||!s.cabin||s.ride||!floors[dest]||dest===s.zone)return
     stop(s)
-    const duration=s.reduced?1.1:(dest===4||s.zone===4?3.28:2.59)
+    const levels=Math.abs(floors[dest].level-floors[s.zone].level)
+    const duration=s.reduced?1.1:2.36+levels*.23
     s.ride={from:s.zone,to:dest,duration,elapsed:0}
     cabinStatus('riding')
-    requestLook(s,canvas.current)
   }
   function ride(dt){
     const trip=s.ride
@@ -133,7 +133,6 @@ export function useJourney(canvas){
       // backing through the door. Both gates remain shut over this change.
       s.pose=onFloor(trip.to,inCar(trip.from,s.pose))
       s.zone=trip.to
-      s.arrived=false
       s.venueTime=0
       setZone(s.zone)
       change(s.zone)
@@ -149,12 +148,12 @@ export function useJourney(canvas){
     }
   }
   function board(){
-    const position=cabinZone(s.zone,s.pose)
-    if(!position){
+    const position=cabinZone(s.zone,s.pose,!!s.cabin)
+    if(position!=='inside'){
       if(s.cabin)leaveCar()
-    }else if(position==='inside'&&!s.cabin){
+    }else if(!s.cabin){
+      // Pause at the controls without releasing the player's view.
       stop(s)
-      unlock(s)
       s.focus=-1;setFocus(-1)
       cabinStatus('choose')
     }
@@ -178,7 +177,6 @@ export function useJourney(canvas){
     stop(s);s.walking=enable;s.tour=null;s.cut=0;s.progress=0;s.invalidate=true
     setTouring(false)
     if(enable){
-      s.arrived=atCollection(s.zone,s.pose)
       delete s.pose.roll
       delete s.pose.eye
       s.focus=-1;setFocus(-1)
@@ -188,17 +186,20 @@ export function useJourney(canvas){
     else if(capture)requestLook(s,canvas.current)
   }
   function land(dest){
+    const {arrival,resumeWalk}=s.tour||{}
     leaveCar()
     if(s.waitingForWing){s.waitingForWing=false;setPreparing(false)}
     s.tour=null;s.cut=0;s.progress=0;s.zone=isVenue(dest)?dest:0
     s.pose=endpoint(dest,portrait());s.venueTime=cuts[dest]?.at(-1)?.[1]||0
     s.invalidate=true;setTouring(false);setZone(s.zone)
     s.onTrack=!!s.zone
+    if(resumeWalk){mode(true);return}
     overview(!!s.zone)
+    if(arrival&&!dest)change(0,arrival,'replaceState')
   }
-  function go(i,method='pushState',replay=false,instant=false,scrolling=false){
+  function go(i,method='pushState',replay=false,instant=false,scrolling=false,arrival=''){
     const fade=s.cut,dest=clamp(i),prior=s.tour
-    const backwards=!prior&&!s.walking&&!s.social&&s.onTrack&&s.zone===dest+1
+    const backwards=!prior&&!s.walking&&!s.social&&s.onTrack&&(s.zone===dest+1||(!dest&&s.zone===3))
     if(!dest&&s.scrollOnly){
       s.scrollOnly=false
       setScrollOnly(false)
@@ -218,20 +219,27 @@ export function useJourney(canvas){
       else s.tour=browse(s.pose,s.zone,dest,portrait(),fade)
       s.tour.from=from
       s.tour.full=replay
+      s.tour.arrival=arrival
       s.shotTime=null
       s.elapsed=0;s.progress=0
       setTouring(true)
     }
-    change(dest,'',method)
+    change(dest,s.tour?'':arrival,method)
   }
   function step(direction,scrolling=false){
+    if(s.walking||s.tour?.resumeWalk||s.page)return
+    // A follow-up flick can accelerate the pullback, but must never send
+    // someone on to Football before they have seen the studio choices.
+    if(s.tour?.arrival){
+      if(direction<0)go(3,'replaceState',false,false,scrolling)
+      return
+    }
     const [dest,dialog]=tourStep(s.index,direction)
-    if(dialog){
-      // A second swipe can finish the flight. Never cover the film wall
-      // with a choice while the camera is still coming down the aisle.
-      if(s.tour){land(dest);if(scrolling)return}
-      open(dialog)
-    }else if(dest!==s.index)go(dest,'pushState',false,false,scrolling)
+    // A flick during the approach can finish that shot, but should
+    // never also dismiss the collection that has just come into view.
+    if(dialog&&s.tour){land(s.index);if(scrolling)return}
+    if(dest!==s.index)go(dest,'pushState',false,false,scrolling,dialog)
+    else if(dialog)open(dialog)
   }
   function exploreHere(){
     s.scrollOnly=false
@@ -302,7 +310,6 @@ export function useJourney(canvas){
   function transfer(code){
     leaveCar()
     const previous=s.zone
-    s.arrived=false
     s.onTrack=false
     overview(false)
     s.zone=code-10
@@ -355,9 +362,13 @@ export function useJourney(canvas){
   }
   function activate(){
     if(s.walking&&s.focus>=40){detail(s.focus);return}
-    if(s.walking&&s.cabin)return
+    if(s.walking&&s.cabin){chooseFloor(s.world.pickFloor());return}
     if(s.walking&&!s.zone&&s.focus===15){
+      // Clicking the bedroom door guides the visitor over its threshold.
+      // Once inside they can walk up to a photo or object to open it.
       go(5)
+      if(s.tour)s.tour.resumeWalk=true
+      else mode(true,true)
       return
     }
     if(s.walking&&s.focus===9){
@@ -411,7 +422,13 @@ export function useJourney(canvas){
       invalidate()
     }
     const onBlur=()=>{s.drive.reset();stop(s);drag=null;s.freeLook=false}
-    const visibility=()=>{onBlur();s.sound?.setPaused(document.hidden||!!s.page);invalidate();last=performance.now()}
+    const visibility=()=>{
+      onBlur()
+      if(document.hidden)s.world?.suspend()
+      s.sound?.setPaused(document.hidden||!!s.page)
+      invalidate()
+      last=performance.now()
+    }
     const back=()=>{
       const [i,p,place]=current()
       if(place){visit(place,true);return}
@@ -423,14 +440,22 @@ export function useJourney(canvas){
     }
     function failure(error){
       if(disposed)return
-      s.warming=false
+      const world=s.world,arrival=s.tour?.arrival
+      s.world=null
+      s.warming=s.loadingClub=false
       setPreparing(false)
       if(error)console.warn('Studio cannot render. Keeping the portfolio index active.',error)
-      finishBoot(true);setGraphics('fallback');mode(false);s.world?.dispose();s.world=null
+      finishBoot(true)
+      setGraphics('fallback')
+      mode(false)
+      land(s.index)
+      if(arrival&&!s.page)change(0,arrival,'replaceState')
+      world?.dispose()
     }
-    s.warming=true
-    bootProgress(6)
-    import('./studio/renderer').then(async ({createWorld})=>{
+    async function start(){
+      s.warming=true
+      bootProgress(6)
+      const {createWorld}=await import('./studio/renderer')
       if(disposed)return
       bootProgress(13)
       await new Promise(done=>requestAnimationFrame(done))
@@ -454,7 +479,10 @@ export function useJourney(canvas){
       bootProgress(98)
       last=performance.now()
       invalidate()
-    }).catch(failure)
+    }
+    // This address also works when the browser can't allocate a WebGL context.
+    if(new URLSearchParams(location.search).get('lite')==='1')failure()
+    else start().catch(failure)
     function tick(t){
       if(disposed)return
       raf=requestAnimationFrame(tick)
@@ -464,7 +492,7 @@ export function useJourney(canvas){
       // open console only needs a new 3D frame when controls or assets change.
       const still=s.reduced&&!s.ride&&!s.followGame&&settled&&(!s.tour||s.boothOpen)
       const idle=!s.walking&&!s.tour&&s.sunrise===1
-      if(!s.invalidate && (s.page||(s.loadingClub&&s.zone===2)||still||(idle&&t-last<32)))return
+      if(!s.invalidate && (s.page||(s.loadingClub&&s.zone===2)||still||(idle&&t-last<(s.overview&&controls.matches?65:32))))return
       const dt=clamp((t-last)*.001,.001,.083)
       last=t
       if(s.entered&&s.sunrise<1)s.sunrise=Math.min(1,s.sunrise+Math.min(dt,.045)/5.25)
@@ -479,7 +507,6 @@ export function useJourney(canvas){
       s.flightSpeed=0
       if(s.ride&&!s.page)ride(dt)
       else if(s.walking&&!s.page&&!s.boothOpen&&!s.loadingClub&&!s.telescope){
-        if(s.overview&&(s.stickX||s.stickY))overview(false)
         s.cut=Math.max(0,s.cut-dt*2.8)
         const held=k=>Number(s.keys.has('Key'+k))
         const dx=held('D')-held('A')+s.stickX,dz=held('W')-held('S')+s.stickY
@@ -501,14 +528,11 @@ export function useJourney(canvas){
           s.focus=next;setFocus(next)
           if(next>=0&&next<7&&next!==s.index)change(next,'','replaceState')
         }
-        if(!s.arrived&&atCollection(s.zone,s.pose)){
-          s.arrived=true
-          if(s.zone!==1)overview(true)
-        }
         s.sound?.step(s.speed)
       }else if(s.tour&&!s.page&&!s.loadingClub&&!s.boothOpen){
         const prev=s.pose,zone=s.zone
-        const step=Math.min(.125,s.drive.step(dt))
+        const returning=!!s.tour.arrival
+        const step=Math.min(.125,s.drive.step(dt)*(returning?1.32:1))
         const waiting=s.index===2&&zone!==2&&!wingReady&&s.tour.browsing&&
           s.tour.seam!=null&&s.elapsed+step>=s.tour.seam-.20
         if(!!s.waitingForWing!==!!waiting){
@@ -521,8 +545,10 @@ export function useJourney(canvas){
         if(wasMoving&&s.liftFrame?.exit>0)s.sound?.arrivalChime()
         if(zone===s.zone)s.flightSpeed=Math.hypot(s.pose.x-prev.x,s.pose.z-prev.z)/dt
         if(s.zone&&s.shotTime!=null)s.venueTime=s.shotTime
-        if(s.elapsed>=s.tour.duration){
-          const walkIn=s.tour.place
+        // Give the opening shot a moment in the clear before showing choices.
+        if(returning&&s.elapsed>=s.tour.duration+.46)land(0)
+        else if(!returning&&s.elapsed>=s.tour.duration){
+          const walkIn=s.tour.place||s.tour.resumeWalk
           s.tour=null;setTouring(false)
           if(walkIn)mode(true)
           else {
@@ -572,9 +598,11 @@ export function useJourney(canvas){
       if(s.warming||(s.world&&!s.entered)||s.boothOpen||e.metaKey||e.altKey||e.ctrlKey||s.page)return
       if(s.telescope&&e.key==='Escape'){telescope(false);return}
       if(e.key==='Escape'&&s.followGame){followGame(false);return}
-      if(s.cabin==='choose'&&!e.repeat){
-        if(s.zone&&['KeyE','Digit0','Enter'].includes(e.code)){chooseFloor(0);return}
-        if(!s.zone&&['Digit1','Digit2'].includes(e.code)){chooseFloor(e.code==='Digit1'?4:6);return}
+      if(s.cabin&&!e.repeat){
+        if(e.code==='Digit0'){chooseFloor(0);return}
+        if(e.code==='Digit1'){chooseFloor(6);return}
+        if(e.code==='Digit4'){chooseFloor(4);return}
+        if(e.code==='Enter'&&!e.target.closest?.('button,a')){activate();return}
       }
       if(moves.includes(e.code)){
         if(s.ride||(s.cabin==='choose'&&e.repeat))return
@@ -585,7 +613,7 @@ export function useJourney(canvas){
         if(s.telescope)telescope(false)
         // Walking remains true while a film is up, even though opening it
         // releases the pointer. Reacquire on the next movement key either way.
-        if(!e.repeat&&s.cabin!=='choose'&&!e.code.startsWith('Shift'))requestLook(s,node)
+        if(!e.repeat&&!s.cabin&&!e.code.startsWith('Shift'))requestLook(s,node)
         s.keys.add(e.code);return
       }
       if(e.repeat)return
@@ -613,7 +641,7 @@ export function useJourney(canvas){
       if(dir)step(dir,true)
     }
     function scroll(e){
-      if(s.warming||(s.world&&!s.entered)||s.boothOpen||s.page||e.ctrlKey||Math.abs(e.deltaY)<Math.abs(e.deltaX))return
+      if(s.walking||s.warming||(s.world&&!s.entered)||s.boothOpen||s.page||e.ctrlKey||Math.abs(e.deltaY)<Math.abs(e.deltaX))return
       if(e.target.closest?.('.preview-stack'))return
       travel(e.deltaY*(e.deltaMode===2?innerHeight:e.deltaMode===1?32:1))
     }
@@ -631,7 +659,7 @@ export function useJourney(canvas){
       if(!s.walking||s.page||s.boothOpen)return
       // Embedded viewers may refuse Pointer Lock. Keep mouse look usable
       // over the canvas, without double-counting a captured drag.
-      if(document.pointerLockElement===node||(s.freeLook&&!drag&&e.target===node))
+      if(document.pointerLockElement===node||(s.freeLook&&!s.cabin&&!drag&&e.target===node))
         look(e.movementX,e.movementY,.00215)
     }
     function lockError(){s.lockRequest=null}
@@ -655,14 +683,19 @@ export function useJourney(canvas){
         }
         return
       }
-      if(!s.world)return
-      if(s.walking&&s.cabin==='choose')return
-      if(s.walking&&s.overview){overview(false);requestLook(s,node);return}
+      if(!s.world){
+        if(e.pointerType==='touch')drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,onPanel:true}
+        return
+      }
       if(document.pointerLockElement===node){activate();return}
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY}
       node.setPointerCapture(e.pointerId)
     }
     function pointer(e){
+      if(s.cabin&&!s.ride&&!document.pointerLockElement&&e.pointerType==='mouse'){
+        s.cabinPointer=e.target===node&&!drag?{x:e.clientX,y:e.clientY}:null
+        invalidate()
+      }
       if(!drag||drag.onPanel||drag.id!==e.pointerId||s.page||document.pointerLockElement)return
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y
       if(!s.scrollOnly&&!s.walking&&e.pointerType==='mouse'&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)mode(true)
@@ -691,6 +724,7 @@ export function useJourney(canvas){
           }
         }
         else if(s.walking){
+          if(s.cabin){chooseFloor(s.world.pickFloor(e.clientX,e.clientY));return}
           if(s.focus===9){activate();return}
           if(!openPrint(s.world?.pick(e.clientX,e.clientY))){
             if(s.focus<0&&e.pointerType==='mouse')requestLook(s,node)

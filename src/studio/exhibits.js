@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { filmScreen } from '../world/filmScreen.js'
+import { textureCanvas } from '../world/textureCanvas.js'
 import { asset } from '../data/asset'
 import { chapters, padded } from '../data/catalog.mjs'
 
@@ -17,10 +18,8 @@ const paper = '#faf5e9'
 const weight = '"Helvetica Neue", Arial, sans-serif'
 const mono = 'Menlo, Consolas, monospace'
 
-function canvas(width, height, name) {
-  const surface = document.createElement('canvas')
-  surface.width = width
-  surface.height = height
+function canvas(width, height, name, scale=.5) {
+  const surface = textureCanvas(width,height,scale)
   const map = new T.CanvasTexture(surface)
   map.name = name
   map.colorSpace = T.SRGBColorSpace
@@ -119,7 +118,8 @@ function hang(group, prints, invalidate) {
   const height = 540
   const sizes = prints.map(print => Math.round(height * print.w / print.h))
   const width = sizes.reduce((sum, w) => sum + w + 2 * gutter, 0)
-  const map = canvas(width, height, group.name + ' · photographic prints')
+  // This atlas copies pixels within its own backing store.
+  const map = canvas(width, height, group.name + ' · photographic prints',1)
   const ctx = map.image.getContext('2d', { alpha: false })
   ctx.fillStyle = ink
   ctx.fillRect(0, 0, width, height)

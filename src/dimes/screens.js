@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { stampMark } from './geometry.js'
+import { textureCanvas, mobileGraphics } from '../world/textureCanvas.js'
 import { BINS_PER_BEAT } from './waves.js'
 
 // The laptop and all four LCDs share one texture upload. Decks 2 and 3
@@ -68,19 +69,19 @@ function raster(wave, palette, width, height) {
 }
 
 export function createDisplays(marks) {
-  const atlas=canvas(1024,1216), c=atlas.getContext('2d',{alpha:false})
+  const atlas=textureCanvas(1024,1216,.5,{alpha:false}), c=atlas.getContext('2d',{alpha:false})
   const texture=new T.CanvasTexture(atlas)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=4
   texture.name='DJ laptop and CDJ displays'
-  const cache=new WeakMap()
+  const cache=new WeakMap(), bins=mobileGraphics?BINS_PER_BEAT/2:BINS_PER_BEAT
   const strip=(track,palette,wide)=>{
     const wave=track.wave
     if (!wave?.length) return null
     let entry=cache.get(wave)
     if (!entry) cache.set(wave,entry=[])
     const slot=(wide?2:0)+(palette===palettes[1]?1:0)
-    return entry[slot] ??= wide ? raster(wave,palette,76*BINS_PER_BEAT,88) : raster(wave,palette,304,28)
+    return entry[slot] ??= wide ? raster(wave,palette,76*bins,mobileGraphics?44:88) : raster(wave,palette,304,28)
   }
   const rect=(x,y,w,h,color)=>{
     c.fillStyle=color
@@ -126,8 +127,8 @@ export function createDisplays(marks) {
     }
     rect(0,mid,w,1,'#728193')
     if (stripImage) {
-      const start=(8+position-beats/2)*BINS_PER_BEAT
-      c.drawImage(stripImage,start,0,beats*BINS_PER_BEAT,stripImage.height,0,0,w,h)
+      const start=(8+position-beats/2)*bins
+      c.drawImage(stripImage,start,0,beats*bins,stripImage.height,0,0,w,h)
     }
     rect(0,0,center,h,'#03091161')
     for(let b=first; b<=first+beats+1; b++) {

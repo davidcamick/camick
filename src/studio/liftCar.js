@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { floors } from './elevator.mjs'
 
 // The same car is rendered at both ends of the shaft. Shade it in cabin
 // coordinates, so even its brushed reflections survive the change of scene.
@@ -116,33 +117,53 @@ function enamel(width,height){
   return {ctx,map,type,clear}
 }
 
-const stops=[[6,'01','Chapel'],[0,'G','Studio'],[4,'B4','Development']]
+const stops=[6,0,4]
 const amber='#ffbb6e'
-function annunciator(screen,buttons){
+function annunciator(screen){
   let previous
   return (height,level)=>{
     const at=Math.round(height)
     const id=at+':'+level
     if(id===previous)return
     previous=id
-    const destination=stops.find(s=>s[0]===level)
+    const destination=floors[level]
     const floor=at<0?'B'+(-at):at?'01':'G'
     const {type,clear,ctx}=screen
     clear()
     type(floor,225,156,109,amber)
     ctx.fillStyle='#936332'
     ctx.fillRect(418,46,3,132)
-    type(destination?destination[2].toUpperCase():at?'RETURN':'SELECT FLOOR',764,128,52)
-    type(destination?'L E V E L    '+destination[1]:at?'G    /    S T U D I O':'S T U D I O',764,180,24,amber)
-    buttons.clear()
-    for(const [i,[code,number,name]] of stops.entries()){
-      const y=100+i*180
-      const lit=level===code
-      const c=buttons.ctx
-      c.beginPath();c.arc(176,y-24,48,0,Math.PI*2)
-      c.strokeStyle=lit?amber:'#807463';c.lineWidth=lit?7:3;c.stroke()
-      buttons.type(number,176,y-8,47,lit?amber:'#eadcc9')
-      buttons.type(name.toUpperCase(),176,y+66,26,lit?amber:'#eadcc9')
+    type(destination?destination.name.toUpperCase():'SELECT FLOOR',754,110,48)
+    type(destination?'L E V E L    '+destination.sign:'←   SIDE BUTTONS   →',754,171,35,amber)
+  }
+}
+
+// Each raised key has its own touch surface. The two banks share a single
+// enamel atlas, repainted only on floor, selection or pointer changes.
+function buttonFaces({clear,ctx:c,type},zone){
+  let lastLevel,lastAim
+  return (level,aim)=>{
+    if(level===lastLevel&&aim===lastAim)return
+    lastLevel=level;lastAim=aim
+    clear()
+    for(const [i,code] of stops.entries()){
+      const y=100+i*200
+      const here=level==null&&zone===code
+      const pressed=level===code
+      const lit=pressed||(!here&&aim===code)
+      const finish=c.createLinearGradient(0,y-100,0,y+100)
+      finish.addColorStop(0,lit?'#794825':'#302d2b')
+      finish.addColorStop(1,lit?'#3e2515':'#171513')
+      c.fillStyle=finish;c.fillRect(0,y-100,512,200)
+      c.beginPath();c.arc(100,y,69,0,Math.PI*2)
+      c.strokeStyle=lit?'#fff1c8':here?'#736c60':amber
+      c.lineWidth=lit?8:5
+      c.shadowColor='#ff892d';c.shadowBlur=lit?22:here?0:8;c.stroke()
+      c.shadowBlur=0
+      c.fillStyle=lit?amber:'#181615';c.fill()
+      type(floors[code].sign,100,y+20,57,lit?'#21160b':here?'#bdae99':'#fff2dd')
+      type(code===4?'Development':floors[code].name,196,y+(here||pressed?2:16),45,here?'#cebea8':'#fff7e7','left')
+      if(here||pressed)type(here?'HERE':'SELECTED',198,y+49,27,amber,'left')
     }
   }
 }
@@ -159,15 +180,25 @@ export function createLiftCar(zone=0){
     pieces.push(geo.translate(x,y,z))
   }
   const box=(kind,x,y,z,w,h,d)=>add(kind,new T.BoxGeometry(w,h,d),x,y,z)
-  const plate=(map,x,y,z,width,height,yaw=0)=>{
-    const mesh=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map}))
+  const plate=(map,x,y,z,width,height,yaw=0,row=null)=>{
+    const geo=new T.PlaneGeometry(width,height)
+    if(row!=null){
+      const uv=geo.attributes.uv
+      for(let i=0;i<uv.count;i++)uv.setY(i,(2-row+uv.getY(i))/3)
+    }
+    const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map}))
     mesh.position.set(x,y,z)
     mesh.rotation.y=yaw
     car.add(mesh)
+    if(row!=null){
+      mesh.userData.floor=stops[row]
+      car.userData.buttons.push(mesh)
+    }
   }
   const sides=[-1,1]
-  const screen=enamel(1024,224),buttons=enamel(352,570)
-  const indicate=annunciator(screen,buttons)
+  car.userData.buttons=[]
+  const screen=enamel(1024,224),buttons=enamel(512,600)
+  const indicate=annunciator(screen),illuminate=buttonFaces(buttons,zone)
 
   // Honed stone floor, inset bronze edge, coffered ceiling and luminous raft.
   box(stone,0,-.036,1.6,2.88,.096,3.2)
@@ -196,8 +227,14 @@ export function createLiftCar(zone=0){
     add(bronze,new T.CylinderGeometry(.038,.038,2.56,16).rotateX(Math.PI/2),s*1.249,.922,1.6)
     box(bronze,s*1.388,1.446,1.6,.04,2.48,.372)
     box(black,s*1.367,1.446,1.6,.026,2.452,.338)
-    plate(buttons.map,s*1.352,1.402,1.6,.316,.512,-s*Math.PI/2)
-    for(let i=0;i<5;i++)box(steel,s*1.351,1.956+i*.013,1.6,.009,.005,.206)
+    box(bronze,s*1.349,1.55,1.6,.067,1.075,.889)
+    box(black,s*1.314,1.55,1.6,.016,1.039,.853)
+    for(let i=0;i<3;i++){
+      const y=1.55+(1-i)*.319
+      box(bronze,s*1.291,y,1.6,.036,.307,.775)
+      plate(buttons.map,s*1.272,y,1.6,.768,.3,-s*Math.PI/2,i)
+    }
+    for(let i=0;i<5;i++)box(steel,s*1.351,2.202+i*.013,1.6,.009,.005,.206)
   }
   for(const end of sides){
     const z=end===1?0:3.2
@@ -258,11 +295,12 @@ export function createLiftCar(zone=0){
   const body=new T.Mesh(mergeGeometries(pieces),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}))
   pieces.forEach(piece=>piece.dispose())
   car.add(body)
-  car.userData.update=({entry,exit,height,level})=>{
+  car.userData.update=({entry,exit,height,level},aim)=>{
     gap.set(entry,exit)
     uniforms.floorHeight.value=height
     indicate(height,level)
+    illuminate(level,aim)
   }
-  car.userData.update({entry:0,exit:0,height:zone===4?-4:zone===6?1:0,level:zone||null})
+  car.userData.update({entry:0,exit:0,height:floors[zone].level,level:null})
   return car
 }

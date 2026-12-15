@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { textureCanvas } from '../world/textureCanvas.js'
 import { gameState, driveTime, plays, playIndex } from './drive.mjs'
 import { pressLine } from './pressLine.js'
 import { crimson, roundel, scriptA } from './alabamaMark.js'
@@ -143,8 +144,7 @@ function batch(root,name,map=null,lit=false){
 }
 
 function surface(w,h){
-  const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
+  const canvas=textureCanvas(w,h,h>w?.75:.5)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8

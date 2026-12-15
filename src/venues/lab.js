@@ -531,7 +531,7 @@ function liftLanding(kit) {
     rect(0,0,960,126,'#091722')
     rect(0,0,165,126,'#f8b36b')
     text('B4',82,86,62,'#081421',true,'center')
-    text('↑   STUDIO   /   G',558,86,61,'#deefff',false,'center')
+    text('↑   G   STUDIO   /   01   CHAPEL',558,81,44,'#deefff',false,'center')
   },768)
   group(0,0,front-.28,PI,()=>surfacePlane('Studio',2.51,.33,0,2.803,0,sign))
 }

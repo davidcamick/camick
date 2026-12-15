@@ -1,6 +1,7 @@
 import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace
 } from 'three'
+import { mobileGraphics } from '../world/textureCanvas.js'
 
 // A single coarse mip produces square steps as a bright reflection moves
 // between texels. Reconstruct the specular footprint from four overlapping
@@ -16,7 +17,9 @@ vec3 softMirror(sampler2D source,vec2 uv,float level){
 
 // Three metres of substrate per repeat. Every feature, including the ends of
 // the trowel strokes, is deposited on a torus so adjoining slabs can share UVs.
-const N = 1024, mask = N - 1
+// Scale the procedural source as well as its upload. Each intermediate
+// noise layer is a full tile of floating-point data during startup.
+const N = mobileGraphics ? 512 : 1024, mask = N - 1, density=N/1024
 const idx = (x, y) => (x & mask) + (y & mask) * N
 const ease = t => t*t*(3 - 2*t)
 const cache = new Map()
@@ -70,8 +73,8 @@ function burnish(out, rand) {
   for (let pass=0; pass<29; pass++) {
     const cx=rand()*N, cy=rand()*N, start=rand()*Math.PI*2
     const size=85+rand()*147, direction=rand()-.55
-    for (let blade=0; blade<42; blade++) {
-      const r=size+rand()*69, angle=start+rand()*1.3, count=r*(.34+rand()*1.52)
+    for (let blade=0; blade<42*density; blade++) {
+      const r=(size+rand()*69)*density, angle=start+rand()*1.3, count=r*(.34+rand()*1.52)
       const intensity=(direction+rand()-.5)*.37
       for(let i=0; i<count; i++) {
         const t=i/count, a=angle+i/r, radius=r+1.7*t
@@ -79,9 +82,9 @@ function burnish(out, rand) {
       }
     }
   }
-  for(let mark=0; mark<290; mark++) {
+  for(let mark=0; mark<290*density; mark++) {
     const x=rand()*N, y=rand()*N, a=rand()*Math.PI, dx=Math.cos(a), dy=Math.sin(a)
-    const length=7+rand()**3*103, pressure=(rand()-.22)*.7
+    const length=(7+rand()**3*103)*density, pressure=(rand()-.22)*.7
     for(let j=0; j<length; j++) {
       const t=j/length
       line(x+j*dx,y+j*dy,pressure*t*(1-t)*(1+rand()*3))
@@ -92,7 +95,7 @@ function burnish(out, rand) {
 // Open pinholes are concentrated where air got trapped. The polished surface
 // instead has quartz and darker aggregate exposed by grinding.
 function aggregate(pigment, relief, zones, rand, floor) {
-  const count = floor ? 32000 : 14000
+  const count = (floor ? 32000 : 14000)*density*density
   for(let i=0; i<count; i++) {
     const x=rand()*N, y=rand()*N
     const cavity = rand() < (floor ? .04 : .76)
@@ -141,7 +144,7 @@ export function concrete(floor=false) {
   for(let y=0,p=0; y<N; y++) {
     for(let x=0; x<N; x++,p++) {
       const mineral=clouds[p], abrasion=finish[p]
-      const bed=slab[idx(x+N+mineral*19,y+N+mineral*14)]
+      const bed=slab[idx(x+N+mineral*19*density,y+N+mineral*14*density)]
       const grain=(rand()+rand()-1)
       const deposit=Math.max(0,Math.min(1,(mineral+bed*.48-.25)*4))
       const drip=Math.max(0,abrasion+.39*bed-.21)

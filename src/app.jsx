@@ -1,6 +1,6 @@
 import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronLeft, ChevronRight, ScanLine, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronsUp, ScanLine, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
 import { chapters, padded, instagram, profile, films } from './data/catalog.mjs'
 import { scriptPath, scriptViewBox, crimson } from './venues/alabamaMark.js'
 import { gameState } from './venues/drive.mjs'
@@ -57,22 +57,12 @@ function Broadcast({state}){
     <span>Q4　{play.clock}</span><span>{play.down}</span>
   </div>
 }
-function FloorPanel({journey:j}) {
-  return <section className="lift-controls" aria-label="Elevator floors">
-    <span className="mono">Choose a floor</span>
-    <div>{(j.zone?[0]:[4,6]).map((id,i)=><button key={id} onClick={()=>j.chooseFloor(id)}
-      aria-label={floors[id].name} aria-keyshortcuts={j.zone?'E':String(i+1)}>
-      <b className="mono">{floors[id].sign}</b>{floors[id].name}
-      <kbd>{j.zone?'E':i+1}</kbd>
-    </button>)}</div>
-  </section>
-}
 function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
   const venue=isVenue(index)
   const sceneTitle=j.touring&&!j.replaying?chapter.name:j.spot||chapter.name
   // Keep the phone list's scroll position while a dialog covers it.
-  const show=j.summary&&venue&&!j.touring&&!j.following&&(!j.page||j.compact)&&!(walking&&index===1)
+  const show=!walking&&j.summary&&venue&&!j.touring&&!j.following&&(!j.page||j.compact)
   const entrance=!j.zone&&j.focus===15?'Enter David’s room':null
   const prompt=j.focus>=50?keepsakes[j.focus-50]?.title:j.focus>=40?projects[j.focus-40]?.[0]:j.focus===9?(j.scoping?'Leave telescope':'Look through telescope'):j.focus===8?'Watch game':j.focusedTitle||entrance|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
     index===0?'Cover reel + résumé':venue&&chapter.films.length?'View '+chapter.films.length+' films':chapter.name)
@@ -93,8 +83,8 @@ function Controls({journey:j}) {
     </header>
     <h1 className="sr">{index?chapter.title:'David Camick — Videographer, developer and student'}</h1>
     {j.graphics==='fallback' && !index && <div className="standby">
-      <strong>{index?chapter.title:'CAMICK'}</strong>
-      <span className="mono">{j.graphics==='loading'?'Lighting the studio':'Videographer / Developer / Student'}</span>
+      <strong>CAMICK</strong>
+      <span className="mono">Videographer / Developer / Student</span>
     </div>}
     {j.social&&<section aria-label="Instagram" className="profile-access">
       <p role="status" className="sr">David Camick on Instagram. {profile.bio.join('. ')}. {profile.tags.join(' ')}</p>
@@ -102,12 +92,17 @@ function Controls({journey:j}) {
         View {films.find(f=>f.id===film).title}
       </button>)}
     </section>}
-    {walking&&j.cabin==='choose'&&<FloorPanel journey={j}/>}
+    {walking&&j.cabin&&j.cabin!=='riding'&&<nav aria-label="Elevator floors">
+      {[6,0,4].filter(id=>id!==j.zone).map(id=><button className="skip" key={id}
+        aria-keyshortcuts={String(Math.abs(floors[id].level))} onClick={()=>j.chooseFloor(id)}>
+        {floors[id].sign} · {floors[id].name}
+      </button>)}
+    </nav>}
     {walking&&!j.cabin&&(j.zone!==0||j.spot)&&<button className="return mono" onClick={j.backToStudio}><ArrowLeft size={14}/>{j.locked?'B · ':''}Studio</button>}
     {j.scoping&&<div className="eyepiece" aria-hidden="true"/>}
     {show&&<CollectionIntro key={index} j={j}/>}
-    {walking?(show||j.cabin==='choose'?null:<div className={'finder'+(j.focus>=0?' engaged':'')}>
-      {!j.scoping&&<i/>}
+    {walking?(j.cabin==='riding'?null:<div className={'finder'+(j.focus>=0?' engaged':'')}>
+      {!j.scoping&&(!j.cabin||j.locked||!j.compact)&&<i/>}
       {j.focus>=0&&<button onClick={j.activate} className="mono"><kbd>E</kbd>{prompt} <ArrowUpRight size={14}/></button>}
     </div>):<>
     {index>0 && !show && <div className="chapter-name mono" aria-live="polite" key={sceneTitle}>{padded(index)} &nbsp; / &nbsp; {sceneTitle}</div>}
@@ -122,22 +117,26 @@ function Controls({journey:j}) {
       </button>
     </>}
     {!j.compact&&venue&&j.touring&&<div className="tour-meter"><i/></div>}
-    {!j.state.tour?.place&&!show&&(!index||!j.touring)&&<div className="actions" key={'actions'+index}>
+    {!j.touring&&!show&&<div className="actions" key={'actions'+index}>
       {j.social?<><button aria-label="Back to studio" className="round" onClick={()=>go(0)}><ArrowLeft size={18}/></button>
         <a className="pill primary" href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>@davidcamick <ArrowUpRight size={16}/></a></>:!index?<><button className="pill primary" onClick={()=>open('reel')}><Play size={16} fill="currentColor" strokeWidth={1.8}/>Cover reel + résumé</button>
-        {!j.scrollOnly&&<button className="pill secondary" disabled={j.graphics==="loading"} onClick={()=>j.graphics==="fallback"?open("menu"):mode(true,true)}>Explore <Footprints size={17}/></button>}</>:
+        {j.graphics==='fallback'?<button className="pill secondary" onClick={()=>go(1)}>Browse work <ArrowUpRight size={17}/></button>:
+          !j.scrollOnly&&<button className="pill secondary" disabled={j.graphics==='loading'} onClick={()=>mode(true,true)}>Explore <Footprints size={17}/></button>}</>:
         <>{!j.compact&&<button className="round" aria-label="Previous location" onClick={()=>j.step(-1)}><ChevronLeft size={20}/></button>}
         <button className="pill primary" onClick={()=>j.overview(true)}>Show {chapter.name}<ArrowUpRight size={18}/></button>
         {!j.compact&&<button className="round" aria-label={index===max?'Get in touch':index===3?'Choose next section':'Next location'} onClick={()=>j.step(1)}><ChevronRight size={20}/></button>}</>}
     </div>}
-    {!index&&!j.compact&&<Waypoints index={index} go={go}/>}
+    {j.compact&&!show&&!j.social&&!j.touring&&!j.page&&<span className="swipe-intro mono">
+      <ChevronsUp size={20} className="swipe-lift" aria-hidden="true"/>Swipe to browse
+    </span>}
+    {!index&&!j.compact&&!j.touring&&<Waypoints index={index} go={go}/>}
     </>}
     {!walking&&venue&&j.graphics==='ready'&& <button onClick={j.touring?j.finish:j.replay} className={'replay mono'+(j.touring?' in-flight':'')}>
       {j.touring?<><SkipForward size={14}/>{j.replaying?'Skip tour':'Skip'}</>:<><RotateCcw size={14}/>Full tour</>}
     </button>}
     <footer className="bottom">
       {j.scoping?<span className="scope-hint mono">{j.locked?'Move mouse':'Drag'} to pan</span>:walking?<><Stick s={j.state}/><span className="move-hint mono">WASD move &nbsp; / &nbsp; {j.locked?"Mouse":"Drag"} look &nbsp; / &nbsp; Shift run &nbsp; / &nbsp; Esc exit</span></>:<Location/>}
-      {!walking&&!j.compact && <button className="scroll-tip mono" onClick={()=>j.step(1)}>
+      {!walking&&!j.compact&&!j.state.tour?.arrival && <button className="scroll-tip mono" onClick={()=>j.step(1)}>
         <i className="mouse"/>
         <span>Scroll {index===max?'to contact':index===3?'to choose':'to browse'}</span>
       </button>}

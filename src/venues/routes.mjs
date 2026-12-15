@@ -419,8 +419,8 @@ export function rewind(zone,dest,portrait){
   return reverseFlight(trip,trip.duration)
 }
 
-// Only offer the collection at the natural viewing point. A walk down a
-// corridor, past a print or into a green room must never open a modal.
+// Geometric check for the tour endpoints. Walking into one of these
+// viewing areas never opens a collection.
 export function atCollection(zone,p){
   if(!isVenue(zone))return false
   const end=endpoint(zone)

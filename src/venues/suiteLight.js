@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { concrete, reflectionFilter } from '../studio/materials.js'
 import { asset } from '../data/asset.js'
+import { sampleMap } from '../world/textureCanvas.js'
 
 // The suite has its own local surface model. Each solid stores base colour
 // in instanceColor, with its finish in a second instanced attribute. Use
@@ -232,7 +233,10 @@ export function suiteLight(root,mobile,invalidate) {
   // Clones share the source, but the studio owns its sampler lifetime.
   const clone=t=>{const x=t.clone();x.needsUpdate=true;return x}
   const texture=name=>{
-    const t=new T.TextureLoader().load(asset('/assets/dimes/wood_planks_'+name+'.webp'),invalidate)
+    const t=new T.TextureLoader().load(asset('/assets/dimes/wood_planks_'+name+'.webp'),map=>{
+      map.image=sampleMap(map.image,512)
+      invalidate?.()
+    })
     t.wrapS=t.wrapT=T.RepeatWrapping
     if(name==='diff')t.colorSpace=T.SRGBColorSpace
     t.anisotropy=mobile?2:4

@@ -77,7 +77,7 @@ export function createThreshold(renderer,studioScene,bedroomScene,den,type,mobil
     pane.position.set(fromRoom?0:x,1.305,Math.max(z,eye.z+camera.near*1.55))
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     renderer.getDrawingBufferSize(size)
-    const scale=Math.min(1,Math.sqrt((mobile?850000:1800000)/(size.x*size.y)))
+    const scale=Math.min(1,Math.sqrt((mobile?520000:1800000)/(size.x*size.y)))
     const w=Math.max(2,Math.round(size.x*scale)),h=Math.max(2,Math.round(size.y*scale))
     target.setSize(w,h)
     if(!crop(pane,w,h))return

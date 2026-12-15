@@ -84,7 +84,7 @@
 .quick{display:flex;align-items:center;gap:0 24px;margin-top:16px;flex-wrap:wrap}
 .quick button{min-height:44px;font-size:15px;letter-spacing:-.022em}
 .menu-preview{position:relative;overflow:hidden;border-radius:14px;background:#191a1d}
-.menu-preview img,.menu-preview video,.screen iframe,.showcase-play,.showcase-play img,.showcase-play video{
+.menu-preview img,.menu-preview video,.showcase-play,.showcase-play img,.showcase-play video{
   position:absolute;inset:0;width:100%;height:100%;border:none;object-fit:cover
 }
 .menu-preview div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:24px;background:linear-gradient(transparent 45%,#060707ef)}
@@ -101,6 +101,7 @@
 .player-foot{margin-top:14px}
 .player-foot p:not(.mono){font-size:15px}
 .screen{position:relative;aspect-ratio:16/9;background:center / cover #08090b;width:100%;overflow:hidden;border-radius:12px}
+.screen iframe{position:absolute;inset:0;display:block;border:0;width:100%;height:100%}
 .film-link,.context-link{font-size:14px;min-height:44px;flex-shrink:0;gap:6px;letter-spacing:-.01em}
 .film-link{color:#ffbf84}
 
@@ -116,7 +117,14 @@
 .feature-screen{grid-area:screen;box-shadow:0 0 0 1px #ffffff1f,0 16px 44px #0004;animation:film-in .42s var(--ease)}
 @keyframes film-in{from{opacity:.38;transform:scale(.986)}}
 .showcase-play{background:linear-gradient(145deg,#38281f,#171613 48%,#131211);isolation:isolate}
-.panel button.showcase-play:focus-visible{outline-offset:-5px}
+.panel .showcase-play:focus-visible{outline-offset:-5px}
+.watch-external img{filter:brightness(.84)}
+.watch-external span:first-of-type{
+  position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;
+  padding:0 15px;border:1px solid #ffffff66;border-radius:30px;background:#0a0b0de3;color:var(--paper);
+  font-size:clamp(13px,3.6vw,16px);letter-spacing:-.018em;font-weight:550
+}
+.watch-external span:first-of-type svg:last-child{color:var(--amber)}
 .panel img{animation:film-in .45s var(--ease)}
 .panel video{opacity:0;transition:opacity .3s}
 .panel video.running{opacity:1}
@@ -257,6 +265,10 @@
 /* On touch screens the selector is a native horizontal strip. Keep the
    two arrows outside so changing the selected film never moves them. */
 @media(max-width:835px),(pointer:coarse){
+  /* Keep the inline YouTube surface clear of transformed or filtered ancestors. */
+  .panel.playing[open],.playing .panel-content,.playing .feature-screen{animation:none}
+  .panel.playing{background:#0a0c0ef5;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .playing .feature-screen:has(iframe){min-height:min(200px,100dvh - 82px)}
   .film-nav .film-picker{
     position:relative;gap:8px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;
     overscroll-behavior-x:contain;touch-action:pan-x pinch-zoom
