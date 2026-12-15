@@ -1,6 +1,6 @@
 import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, ScanLine, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, ScanLine, Footprints, Gamepad2, Play, X, RotateCcw, SkipForward, ArrowLeft, Instagram, ArrowRight } from 'lucide-react'
 import { chapters, padded, instagram, profile, films } from './data/catalog.mjs'
 import { scriptPath, scriptViewBox, crimson } from './venues/alabamaMark.js'
 import { gameState } from './venues/drive.mjs'
@@ -42,6 +42,17 @@ function Waypoints({index,go}) {
       <span className="mono">{padded(i+1)} &nbsp; {name}</span><i/>
     </button>)}</nav>
 }
+function TourNav({j}) {
+  return <nav className="tour-nav" aria-label="Tour navigation">
+    <button disabled={!j.index} onClick={()=>j.step(-1)}><ArrowLeft size={17}/>Back</button>
+    <div className="tour-progress" role="progressbar" aria-label="Tour progress" aria-valuemin={0}
+        aria-valuenow={j.index} aria-valuemax={max} aria-valuetext={j.chapter.name}>
+      <span className="mono">{j.index?<>{padded(j.index)} <em>/ {padded(max)}</em></>:<><ArrowUp size={13}/> Swipe up</>}</span>
+      <div>{chapters.slice(1).map(({id},i)=><i key={id} className={i<j.index?'visited':''}/>)}</div>
+    </div>
+    <button onClick={()=>j.step(1)}>Next<ArrowRight size={17}/></button>
+  </nav>
+}
 function Broadcast({state}){
   const [play,setPlay]=useState(()=>gameState(state.venueTime))
   useEffect(()=>{
@@ -71,8 +82,8 @@ function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
   const venue=isVenue(index)
   const sceneTitle=j.touring&&!j.replaying?chapter.name:j.spot||chapter.name
-  const show=j.summary&&venue&&!j.touring&&!j.following&&!j.page
-  const entrance=!j.zone&&({4:'View projects',5:'Enter David’s room',15:'Enter David’s room',6:'Life Teen films'})[j.focus]
+  const show=j.summary&&venue&&!j.touring&&!j.following&&!j.page&&!(walking&&index===1)
+  const entrance=!j.zone&&j.focus===15?'Enter David’s room':null
   const prompt=j.focus>=50?keepsakes[j.focus-50]?.title:j.focus>=40?projects[j.focus-40]?.[0]:j.focus===9?(j.scoping?'Leave telescope':'Look through telescope'):j.focus===8?'Watch game':j.focusedTitle||entrance|| (j.focus===7?'@davidcamick':j.focus===10?'Return to studio':j.focus===11?'Midfield suite':j.focus===12?'Go backstage':j.focus===13?'Film museum':
     index===0?'Cover reel + résumé':venue&&chapter.films.length?'View '+chapter.films.length+' films':chapter.name)
   return <>
@@ -114,7 +125,7 @@ function Controls({journey:j}) {
       {cuts[index].map(([title,seconds])=><button key={title} onClick={()=>j.seek(seconds)} aria-label={'Go to '+title} title={title}
         aria-current={title===j.spot||(title==='Game view'&&j.spot==='Saban Field')?'step':undefined}><span>{title}</span></button>)}
     </nav>}
-    {index===1&&j.zone===1&&!j.touring&&j.spot==='Saban Field'&&j.graphics==='ready'&&<>
+    {!j.compact&&index===1&&j.zone===1&&!j.touring&&j.spot==='Saban Field'&&j.graphics==='ready'&&<>
       {j.following&&<Broadcast state={j.state}/>}
       <button className="game-view mono" aria-pressed={j.following} onClick={()=>j.followGame(!j.following)}>
         {j.following?<><ArrowLeft size={15}/>Back to suite</>:<><ScanLine size={16}/>Watch game</>}
@@ -125,24 +136,25 @@ function Controls({journey:j}) {
       {j.social?<><button aria-label="Back to studio" className="round" onClick={()=>go(0)}><ArrowLeft size={18}/></button>
         <a className="pill primary" href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>@davidcamick <ArrowUpRight size={16}/></a></>:!index?<><button className="pill primary" onClick={()=>open('reel')}><Play size={16} fill="currentColor" strokeWidth={1.8}/>Cover reel + résumé</button>
         {!j.scrollOnly&&<button className="pill secondary" disabled={j.graphics==="loading"} onClick={()=>j.graphics==="fallback"?open("menu"):mode(true,true)}>Explore <Footprints size={17}/></button>}</>:
-        <><button className="round" aria-label="Previous location" onClick={()=>go(index-1)}><ChevronLeft size={20}/></button>
+        <>{!j.compact&&<button className="round" aria-label="Previous location" onClick={()=>j.step(-1)}><ChevronLeft size={20}/></button>}
         <button className="pill primary" onClick={()=>j.overview(true)}>Show {chapter.name}<ArrowUpRight size={18}/></button>
-        <button className="round" aria-label={index===max?'Back to start':'Next location'} onClick={()=>go(index===max?0:index+1)}>{index===max?<ArrowUp size={18}/>:<ChevronRight size={20}/>}</button></>}
+        {!j.compact&&<button className="round" aria-label={index===max?'Get in touch':index===3?'Choose next section':'Next location'} onClick={()=>j.step(1)}><ChevronRight size={20}/></button>}</>}
     </div>}
-    {!index&&<Waypoints index={index} go={go}/>}</>}
+    {!index&&!j.compact&&<Waypoints index={index} go={go}/>}
+    {j.compact&&!j.social&&!j.state.tour?.place&&<TourNav j={j}/>}</>}
     {!walking&&venue&&j.graphics==='ready'&& <button onClick={j.touring?j.finish:j.replay} className={'replay mono'+(j.touring?' in-flight':'')}>
       {j.touring?<><SkipForward size={14}/>{j.replaying?'Skip tour':'Skip'}</>:<><RotateCcw size={14}/>Full tour</>}
     </button>}
     <footer className="bottom">
       {j.scoping?<span className="scope-hint mono">{j.locked?'Move mouse':'Drag'} to pan</span>:walking?<><Stick s={j.state}/><span className="move-hint mono">WASD move &nbsp; / &nbsp; {j.locked?"Mouse":"Drag"} look &nbsp; / &nbsp; Shift run &nbsp; / &nbsp; Esc exit</span></>:<Location/>}
-      {!walking && <button className="scroll-tip mono" onClick={()=>go(index===max?0:index+1)}>
+      {!walking&&!j.compact && <button className="scroll-tip mono" onClick={()=>j.step(1)}>
         <i className="mouse"/>
-        <span><span className="scroll-word">Scroll</span><span className="swipe-word">Swipe up</span> {index===max?'to restart':'to browse'}</span>
+        <span>Scroll {index===max?'to contact':index===3?'to choose':'to browse'}</span>
       </button>}
-      {j.graphics!=='fallback'&&!j.scrollOnly&& <button className="walk-toggle mono" aria-label={walking?"Exit walk":"Walk"} aria-pressed={walking} onClick={()=>walking?j.leaveWalk():mode(true,true)}>
+      {j.graphics!=='fallback'&&(walking||(!j.scrollOnly&&!j.compact))&& <button className="walk-toggle mono" aria-label={walking?"Exit walk":"Walk"} aria-pressed={walking} onClick={()=>walking?j.leaveWalk():mode(true,true)}>
         {walking?<><X size={16}/>Exit walk</>:<><span className="keys" aria-hidden="true">{[...'WASD'].map(k=><kbd key={k}>{k}</kbd>)}</span><Gamepad2 className="gamepad" size={21}/><span>Walk</span></>}
       </button>}
-      {j.graphics==='fallback'&&<button className="walk-toggle mono" onClick={()=>open('menu')}>All work <ArrowUpRight size={15}/></button>}
+      {j.graphics==='fallback'&&!j.compact&&<button className="walk-toggle mono" onClick={()=>open('menu')}>All work <ArrowUpRight size={15}/></button>}
     </footer>
     {walking&&!j.scoping && <span className="stick-label mono"><Footprints size={15}/> Drag to move</span>}
   </>

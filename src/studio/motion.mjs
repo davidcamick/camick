@@ -1,15 +1,16 @@
 import { lobby } from './elevator.mjs'
-import { houseWalls, scope } from './house.mjs'
+import { homeViews, houseWalls, scope } from './house.mjs'
 // XZ coordinates in metres. Positive Y rotation turns from -Z toward -X.
 const { PI, min, max, hypot, sqrt } = Math
+// The lab and chapel share a lift. The bedroom has its own door.
+const entrances = [homeViews.elevator, homeViews['room-door'], homeViews.elevator]
+  .map(({x,z,yaw,pitch}) => [x,z,yaw,pitch])
 const stops = [
   [.75, 4.0, .106, .044],
   [3.43, -6.9, -PI/2, .046],
   [3.68, .52, -PI/2+.12, .057],
   [3.43, 6.9, -PI/2, .046],
-  [0, -6.65, 0],
-  [-2, 6.65, PI],
-  [0, -7.67, PI, .064],
+  ...entrances,
   [-1.38,.53,1.4,0]
 ]
 
@@ -19,9 +20,7 @@ const portraitStops = [
   [-.22, -6.9, -PI/2, .02],
   [-.46, 1.86, -PI/2+.216, .02],
   [-.22, 6.9, -PI/2, .02],
-  [0, -5.02, 0],
-  [-2, 4.55, PI],
-  [0, -8.24, PI, .06],
+  ...entrances,
   [-.96,.604,1.4,0]
 ]
 export function makePose(index, portrait = false) {
@@ -43,8 +42,7 @@ const boxes = [
   [-3.75, 3.75, -4, -3.4],   // divider
   [-3.45, 3.45, -3.4, -2.95], // bench
   [-6.02, -4.88, -1.32, 1.42], // sofa
-  [-4.34, -3.56, -.64, .88], // coffee table
-  [-1.6, 1.6, -10.79, -8.7] // workstation
+  [-4.34, -3.56, -.64, .88] // coffee table
 ]
 const circles = [
   scope,

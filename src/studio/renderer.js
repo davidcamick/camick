@@ -172,7 +172,7 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
     const views=[[1,0],[1,8.1],[1],[2],[2,0],[3],[4],[5],[6]]
     for(const [n,[i,seconds]] of views.entries()){
       if(!staged.has(i))continue
-      await prepared.get(i)
+      await Promise.all([prepared.get(i),staged.get(i).screensReady])
       if(dead)return
       const pose=seconds==null?endpoint(i):shot(i,seconds)
       renderWorld({...ready,pose,zone:i,label:i===2?'Backstage':''},1/60)
@@ -281,8 +281,8 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
     if(s.liftFrame)camera.position.y+=(s.liftFrame.heave||0)*motion
     if(zone===2&&!s.walking&&camera.aspect<.84){
       // Keep the DJ above the collection card on portrait displays.
-      const centred=1-T.MathUtils.smoothstep(Math.abs(x),.05,1.9)
-      camera.rotation.x-=.315*centred*T.MathUtils.smoothstep(-z,13.85,14.64)
+      const centred=1-T.MathUtils.smoothstep(Math.abs(x),.05,5.6)
+      camera.rotation.x-=.315*centred*T.MathUtils.smoothstep(-z,13.65,14.42)
     }
     const gap=zone===0||zone===5?doorOpening(zone,s.pose):0
     const studioFov=tourFov(camera.aspect)
@@ -295,7 +295,7 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
     zoom=s.reduced?target:T.MathUtils.damp(zoom,target,5.4,dt)
     // Use metres travelled, independent of walking gait and footfalls.
     const rush=s.tour?.browsing&&!s.reduced?T.MathUtils.smoothstep(s.flightSpeed,0,9):0
-    let desired=wide+rush*(camera.aspect<.84?6:9)
+    let desired=wide+rush*(camera.aspect<.84?3:9)
     if(!zone&&s.telescope){
       // Stand at the objective, past the front rim. The optical view uses
       // the same live terrain, window lights, snowfall and airborne haze.
@@ -329,7 +329,7 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress){
       threshold.update(zone,camera,gap)
       canvas.dataset.bedroomDoor=gap.toFixed(3)
     }
-    previews.update(camera,!!s.page||s.reduced||s.followGame)
+    previews.update(camera,!!s.page||s.reduced||s.followGame,zone===3&&z<7.6)
     canvas.dataset.previews=String(previews.count)
     canvas.dataset.lens=s.telescope?'telescope':s.followGame?'field':'wide'
     function renderVenue(){

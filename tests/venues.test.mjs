@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { advance, nearby, crossing, cuts, gateZ, guide, shot, tracks, locationLabel, isVenue } from '../src/venues/routes.mjs'
 import { suiteInside, suiteScreens } from '../src/venues/suitePath.mjs'
 import { filmFaces, feeds, clubInside } from '../src/dimes/backPath.mjs'
-import { museumInside, filmWalls, exhibits, displayY } from '../src/venues/museumPath.mjs'
+import { museumInside, filmWalls, exhibits } from '../src/venues/museumPath.mjs'
+import { cathedral, archive, choirLift, pewRows } from '../src/venues/cathedralPath.mjs'
 import { chapters } from '../src/data/catalog.mjs'
-import { makePose } from '../src/studio/motion.mjs'
+import { makePose, tourFov } from '../src/studio/motion.mjs'
 
 const pose=(x,z,yaw=0,pitch=0)=>({x,z,yaw,pitch})
 const facingRight=-Math.PI/2
@@ -18,9 +19,9 @@ test('interactions require looking directly at an object at arm’s reach',()=>{
   assert.equal(nearby(0,pose(0,-2.41)),0)
   assert.equal(nearby(0,pose(0,-2.41,0,-1.3)),-1)
   assert.equal(nearby(0,pose(-2.43,.33,1.4)),7)
-  assert.equal(nearby(0,pose(0,-5.32,Math.PI)),6)
-  assert.equal(nearby(0,pose(0,-8.2)),4)
-  assert.equal(nearby(0,pose(-2,9.65,Math.PI)),5)
+  assert.equal(nearby(0,pose(0,-5.32,Math.PI)),-1)
+  assert.equal(nearby(0,pose(0,-8.2)),-1)
+  assert.equal(nearby(0,pose(-2,9.65,Math.PI)),-1)
   assert.equal(nearby(2,pose(30.4,-12.4,facingRight)),2)
   assert.equal(nearby(2,pose(30.4,-10.2,facingRight)),-1)
 })
@@ -114,7 +115,7 @@ test('guidance and replay synchronize with every cut, on desktop and portrait',(
 test('tour stops identify the correct rooms, with no proximity prompts at rest',()=>{
   assert.deepEqual(cuts[1].map(c=>c[0]),['Suite entrance','Midfield suite','Film wall','Game view'])
   assert.deepEqual(cuts[2].map(c=>c[0]),['Backstage','Production','Stage wing','DJ booth','Main stage'])
-  assert.deepEqual(cuts[3].map(c=>c[0]).filter(name=>chapters[3].films.some(f=>f.title===name)),chapters[3].films.map(f=>f.title).reverse())
+  assert.deepEqual(cuts[3].map(c=>c[0]),['Film museum','Motion picture camera','Dimes Baby','The slate','GTA 6 in real life','Film collection'])
   for(const zone of zones)for(const [name,seconds] of cuts[zone]){
     const p=shot(zone,seconds)
     const label=locationLabel(zone,p.z,p.x)
@@ -127,11 +128,11 @@ test('tour stops identify the correct rooms, with no proximity prompts at rest',
 test('every film screen is within reach from a clear spot and requires a direct sightline',()=>{
   assert.equal(suiteScreens.length,chapters[1].films.length)
   assert.deepEqual(new Set(filmFaces.map(row=>row[0])),new Set(chapters[2].films.map(f=>f.id)))
-  assert.equal(filmWalls.length,chapters[3].films.length)
+  assert.equal(filmWalls.filter(([,,yaw])=>yaw!==0).length,2)
   const displays=[null,
     suiteScreens.map(([side,z])=>[side*5.16,1.55,z,side*facingRight]),
     [...filmFaces,...feeds].map(face=>face.slice(1)),
-    filmWalls.map(([x,z,yaw])=>[x,displayY,z,yaw])
+    filmWalls.map(([x,z,yaw,,y])=>[x,y,z,yaw])
   ]
   for(const zone of zones)for(const [x,y,z,yaw] of displays[zone]){
     const eye=zone===2?2.81:1.56
@@ -149,5 +150,44 @@ test('every film screen is within reach from a clear spot and requires a direct 
     assert.equal(nearby(zone,{...viewer,pitch:1.54}),-1)
     assert.equal(nearby(zone,{...viewer,yaw:yaw+Math.PI}),-1)
     assert.equal(nearby(zone,at(4.2)),-1)
+  }
+})
+
+test('the final museum view fits three equally sized, independently reachable films and their plaques',()=>{
+  const wall=filmWalls.filter(([,,yaw])=>yaw===0)
+  assert.deepEqual(wall.map(f=>f[5]).sort(),chapters[3].films.map(f=>f.id).sort())
+  assert.equal(new Set(wall.map(f=>f[3])).size,1)
+  const p=shot(3,Infinity)
+  const viewer={...p}
+  advance(3,viewer,0,2.35-p.z)
+  assert.equal(nearby(3,viewer),3)
+  for(const [x,z,yaw,w,y] of wall){
+    const bottom=y-w*9/32-.37,top=y+w*9/32
+    const plaquePitch=Math.atan2(bottom+.143-1.56,1.46)
+    assert.equal(nearby(3,pose(x,z+1.46,yaw,plaquePitch)),3)
+    for(const aspect of [1280/780,390/844,360/800]){
+      const half=Math.max(67,tourFov(aspect))*Math.PI/360
+      assert.ok(Math.abs(x-p.x)+w/2<(p.z-z)*Math.tan(half)*aspect)
+      for(const h of [bottom,top])assert.ok(Math.abs(Math.atan2(h-p.eye,p.z-z)-p.pitch)<half)
+    }
+  }
+})
+
+test('Life Teen stands are accessible on foot in the vestibule, before the pews',()=>{
+  assert.equal(archive.length,chapters[6].films.length)
+  for(const {x,y,z,yaw,w} of archive){
+    assert.ok(z+w/2<choirLift.front&&z-w/2>pewRows.at(-1)+.54)
+    assert.ok(!cathedral.inside(x,z))
+    const visitor=shot(6,0)
+    const px=x+Math.sin(yaw)*1.56,pz=z+Math.cos(yaw)*1.56
+    advance(6,visitor,0,pz-visitor.z)
+    advance(6,visitor,px-visitor.x,0)
+    assert.ok(Math.hypot(visitor.x-px,visitor.z-pz)<1e-5)
+    assert.equal(nearby(6,{...visitor,yaw,pitch:0,eye:y}),6)
+    assert.equal(locationLabel(6,visitor.z,visitor.x),'Covecrest films')
+  }
+  for(const z of [4.18,6.57,8.96]){
+    assert.ok(cathedral.inside(3.25,z))
+    assert.equal(nearby(6,pose(1.8,z,facingRight)),-1)
   }
 })

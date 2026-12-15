@@ -1,0 +1,18 @@
+.project-detail figure{margin:4px 0 10px}
+.project-capture{border-radius:12px;overflow:hidden;background:#0d0f12;box-shadow:0 0 0 1px #ffffff22}
+.project-capture img{width:100%;height:auto;max-width:none;display:block}
+.project-capture.zoomed{
+  overflow:auto;overscroll-behavior:contain;max-height:55dvh;touch-action:pan-x pan-y pinch-zoom;
+  scrollbar-color:#ffffff70 #151719;scrollbar-width:thin
+}
+.project-capture.zoomed img{width:1200px}
+.project-capture:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.project-detail figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#c6c6c4;font-size:13px;line-height:1.35}
+.project-detail figcaption button{min-height:46px;flex-shrink:0;gap:6px;color:var(--paper);font-size:14px}
+.project-detail figcaption button:hover{color:var(--amber)}
+.pane-lab .project-detail p:not(.mono){max-width:68ch}
+@media(max-width:660px){
+  .pane-lab .project>div{margin-inline:0}
+  .project-detail figcaption{font-size:12px}
+  .project-capture.zoomed img{width:970px}
+}

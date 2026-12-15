@@ -115,7 +115,7 @@ export function previewDeck(mobile){
     video.play()?.catch(fail)
     return source
   }
-  function update(camera,suspended){
+  function update(camera,suspended,filmWall=false){
     if(suspended||document.hidden||navigator.connection?.saveData){
       if(active.size)stop()
       return
@@ -135,7 +135,9 @@ export function previewDeck(mobile){
       const weight=d+Math.abs(clip.x)*1.8+Math.abs(clip.y)-(active.has(film.id)?.5:0)
       if(weight<(ranks.get(film)??Infinity))ranks.set(film,weight)
     }
-    const visible=[...ranks.keys()].sort((a,b)=>ranks.get(a)-ranks.get(b)).slice(0,mobile?2:4)
+    // All three projections share the closing shot in Original films.
+    const budget=mobile?(filmWall?3:2):4
+    const visible=[...ranks.keys()].sort((a,b)=>ranks.get(a)-ranks.get(b)).slice(0,budget)
     for(const id of active.keys())if(!visible.some(f=>f.id===id))release(id)
     for(const film of visible)if(!active.has(film.id))start(film)
     for(const f of faces){

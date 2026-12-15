@@ -13,6 +13,13 @@ const legacy = {
   events: [2, 'gallery'], work: [1, 'gallery'], profile: [5, 'gallery'],
   roster: [2, 'gallery'], kit: [4, 'gallery'], wrap: [0, 'contact'], stats: [1, 'gallery']
 }
+// Chapter shortcuts can jump anywhere. Sequential controls must stop for
+// a decision after the films, no matter which input initiated the tour.
+export function tourStep(index,direction){
+  if(direction>0&&index===3)return [3,'continue']
+  if(direction>0&&index===max)return [max,'contact']
+  return [clamp(index+Math.sign(direction)),'']
+}
 export function address(raw) {
   const [slug, page] = raw.replace(/^[/#]+/, '').split('/')
   if(slug==='backstage'){
@@ -24,6 +31,7 @@ export function address(raw) {
   const film = films.find(f => f.id === slug)
   if (film) return [indexOfFilm(film), film.id]
   const i = clamp(chapters.findIndex(c => c.id === slug))
+  if(i===3&&page==='continue')return [i,page]
   return [i, ['contact','menu','reel'].includes(page) || (i && page === 'gallery') ? page : '']
 }
 

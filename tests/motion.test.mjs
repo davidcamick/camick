@@ -15,7 +15,7 @@ function check({x,z}) {
   for (const [x0,x1,z0,z1] of [
     ...houseWalls,
     [-3.75,3.75,-4,-3.4], [-3.45,3.45,-3.4,-2.95], [-6.02,-4.88,-1.32,1.42],
-    [-4.34,-3.56,-.64,.88], [-1.6,1.6,-10.79,-8.7]
+    [-4.34,-3.56,-.64,.88]
   ]) {
     space.push(Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1)))
   }
@@ -59,6 +59,16 @@ test('both glass doors and the listening room open from either side and close af
       assert.equal(houseArea(p.x,p.z),sign===-1?outside:'')
     }
   }
+})
+
+test('the floor behind the sign is clear all the way to the north pier', () => {
+  const p = {x:0,z:-5}
+  move(p,0,-9)
+  near(p.z,-10.7)
+  move(p,2,0)
+  near(p.x,2)
+  check(p)
+  checkRoute({...p,yaw:0,pitch:0},0,false)
 })
 
 test('the terrace wraps from the studio lounge to the north window with continuous railing',()=>{
@@ -149,7 +159,7 @@ test('the sign and exhibit edges stay inside phone, tablet and desktop cameras',
   // Each entry gives a centre point and half-width vector of a real wall sign.
   const signs = [
     [0,2.37,-3.23,3.27,0], [7.99,3.11,-6.9,0,2.94], [7.99,3.11,0,0,2.94],
-    [7.99,3.11,6.9,0,2.94], [0,2.31,-10.99,1.975,0], [-2,1.7,10.86,2.23,0], [0,1.48,-4.05,1.59,0],
+    [7.99,3.11,6.9,0,2.94], [-5.94,2.864,10.886,1.39,0], [1.65,2.798,10.961,.973,0], [-5.94,2.864,10.886,1.39,0],
     [-4.06,1.56,.07,1.125*Math.cos(1.4),-1.125*Math.sin(1.4)]
   ]
   for (const aspect of [320/760,390/844,768/1024,.84,1,1024/920,1180/740,16/9,21/9]) {

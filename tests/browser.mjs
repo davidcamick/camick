@@ -8,13 +8,38 @@ import assert from 'node:assert/strict'
 // profiles, or third-party film providers during continuous integration.
 const server=await preview({preview:{host:'127.0.0.1',port:4173,strictPort:true}})
 const origin='http://127.0.0.1:4173'
-const browser=await chromium.launch({channel:process.env.CAMICK_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+const angle=process.platform==='darwin'&&process.env.CAMICK_METAL==='1'?'metal':'swiftshader'
+const browser=await chromium.launch({channel:process.env.CAMICK_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--use-angle='+angle]})
 await mkdir('review',{recursive:true})
 const errors=[]
 try {
   for(const [name,width,height,mobile] of [['desktop',1180,740,false],['phone',390,844,true]]){
     const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?1:.85})
     p.setDefaultTimeout(90000)
+    // Headless macOS can refuse Pointer Lock even with focus. On that
+    // backend only, check that mouse movement still steers after every
+    // refusal. CI and browsers granting the lock must use actual capture.
+    if(angle==='metal')await p.addInitScript(()=>{
+      window.lockErrors=0
+      document.addEventListener('pointerlockerror',()=>window.lockErrors++)
+    })
+    async function capture(action){
+      const previous=await p.evaluate(()=>window.lockErrors)
+      await action()
+      const result=await p.waitForFunction(count=>{
+        const hint=document.querySelector('.move-hint')?.textContent
+        if(document.pointerLockElement===document.querySelector('canvas')&&hint?.includes('Mouse look'))return 'locked'
+        if(count!=null&&window.lockErrors>count&&hint?.includes('Drag look'))return 'fallback'
+      },previous,{timeout:13000})
+      const locked=(await result.jsonValue())==='locked'
+      if(!locked)console.log('Headless macOS declined pointer capture. Testing free look.')
+      return locked
+    }
+    async function releaseLook(){
+      if(await p.evaluate(()=>!!document.pointerLockElement))await p.evaluate(()=>document.exitPointerLock())
+      else await p.keyboard.press('Escape')
+      await p.locator('main:not(.walking)').waitFor()
+    }
     // Keep software-rendered CI deterministic between interactions.
     await p.emulateMedia({reducedMotion:'reduce'})
     p.on('console',m=>{if(m.text().includes('Studio cannot render'))errors.push(m.text())})
@@ -30,6 +55,12 @@ try {
         const card=await p.locator('.collection-intro').boundingBox()
         assert.ok(Math.abs(card.x+card.width/2-width/2)<1,'Film selector centered horizontally')
         assert.ok(Math.abs(card.y+card.height/2-height/2)<1,'Film selector centered vertically')
+        if(mobile){
+          const rail=p.locator('.collection-intro .thumbs')
+          assert.ok(await rail.evaluate(el=>el.scrollWidth>el.clientWidth&&
+            [...el.children].every(b=>b.clientWidth>=120&&b.clientHeight>=80)))
+          assert.ok(card.y+card.height<(await p.locator('.tour-nav').boundingBox()).y)
+        }
       }
       const layout=await p.evaluate(()=>[...document.querySelectorAll('main > .heading, main > .actions > button, main > .actions > a, main > header button,dialog[open] h2')].filter(el=>el.offsetWidth>0).map(el=>{
         const b=el.getBoundingClientRect()
@@ -284,13 +315,27 @@ try {
     await button('Watch Revenge').click()
     await p.locator('dialog .showcase[data-film="revenge"] iframe').waitFor()
     await button('Close').click()
-    await button('Watch game').click()
-    await p.locator('canvas[data-lens="field"]').waitFor()
-    await p.locator('.game-clock .tide-mark path').waitFor()
-    if(!mobile)await snap('zoom')
-    await button('Back to suite').click()
-    await p.locator('canvas[data-lens="wide"]').waitFor()
-    if(!mobile){
+    if(mobile){
+      assert.equal(await button('Watch game').count(),0)
+      assert.equal(await p.locator('.tour-progress').getAttribute('aria-valuenow'),'1')
+      await button('Back').tap()
+      await p.locator('canvas[data-zone="0"]').waitFor()
+      await button('Next').tap()
+      await button('View 4 films').waitFor()
+    }else{
+      await button('Watch game').click()
+      await p.locator('canvas[data-lens="field"]').waitFor()
+      await p.locator('.game-clock .tide-mark path').waitFor()
+      await snap('zoom')
+      await button('Back to suite').click()
+      await p.locator('canvas[data-lens="wide"]').waitFor()
+      await button('Go to Midfield suite').click()
+      await p.keyboard.down('w')
+      try{
+        await p.locator('main.walking canvas[data-location="Saban Field"]').waitFor()
+        assert.equal(await p.locator('.collection-intro').count(),0)
+      }finally{await p.keyboard.up('w')}
+      await releaseLook()
       await button('Full tour').click()
       await p.locator('canvas[data-tour=moving]').waitFor()
       await button('Skip tour').click()
@@ -411,10 +456,24 @@ try {
     await currentFilm('tee-grizzley')
     await button('Close').click()
     const aisle=await fly('aisle',()=>p.keyboard.press('ArrowDown'))
-    for(const label of ['Film museum','Fall rush 2026','GTA 6 in real life','Dimes Baby'])assert.ok(aisle.includes(label),label)
+    for(const label of ['Film museum','Film collection','GTA 6 in real life','Dimes Baby'])assert.ok(aisle.includes(label),label)
     await button('View 3 films').waitFor()
     await p.locator('canvas[data-zone="3"]').waitFor()
     await snap('museum')
+    for(const [id,x] of [['dimes-baby',mobile?107:490],['gta-two-dimes',mobile?283:690]]){
+      if(mobile)await p.touchscreen.tap(x,332)
+      else await p.mouse.click(x,267)
+      await p.locator('dialog .showcase[data-film="'+id+'"]').waitFor()
+      await button('Close').click()
+    }
+    if(mobile)await button('Next').tap()
+    else await p.keyboard.press('ArrowDown')
+    const choice=p.getByRole('dialog',{name:'Choose next section'})
+    await choice.getByRole('button',{name:'Development'}).waitFor()
+    await choice.getByRole('button',{name:'Contact'}).click()
+    await p.locator('.contact a[href^="mailto:"]').waitFor()
+    assert.equal(await canvas.getAttribute('data-zone'),'3')
+    await button('Close').click()
     if(!mobile){
       await p.emulateMedia({reducedMotion:'no-preference'})
       await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.previews)>0)
@@ -439,10 +498,7 @@ try {
     if(!mobile){
       // Walk to an actual projection in mouse-look mode. Opening a film
       // should release the cursor. WASD must reacquire it on every return.
-      const look=()=>p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas')&&
-        document.querySelector('.move-hint')?.textContent.includes('Mouse look'),null,{timeout:13000})
-      await p.keyboard.down('w')
-      await look()
+      await capture(()=>p.keyboard.down('w'))
       await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[1])<2.35,null,{timeout:28000})
       await p.keyboard.up('w')
       await p.locator('.finder.engaged').waitFor({timeout:8000})
@@ -454,8 +510,7 @@ try {
         await p.locator('dialog iframe').waitFor()
         await button('Close').click()
         await button('Exit walk').waitFor()
-        await p.keyboard.press(key)
-        await look()
+        await capture(()=>p.keyboard.press(key))
         const yaw=Number((await canvas.getAttribute('data-pose')).split(',')[2])
         const dx=key==='s'?12:-12
         await canvas.dispatchEvent('mousemove',{movementX:dx,movementY:0,bubbles:true})
@@ -463,25 +518,28 @@ try {
           yaw-dx*.00215,{timeout:12000})
       }
       console.log('WASD restored mouse look after closing the film twice')
-      await p.evaluate(()=>document.exitPointerLock())
+      await releaseLook()
       await p.waitForFunction(()=>!document.pointerLockElement,null,{timeout:12000})
       console.log('Museum after mouse release',await p.evaluate(()=>[location.hash,document.querySelector('main').className,
         document.querySelector('.move-hint')?.textContent,document.querySelector('.replay')?.textContent]))
       await button('Full tour').waitFor({timeout:12000})
       await button('Go to The slate').click()
       await snap('slate')
-      await button('Go to Fall rush 2026').click()
+      await button('Go to Film collection').click()
       await snap('rush')
       await p.mouse.click(590,370)
       await p.locator('dialog .showcase[data-film="byx-rush"]').waitFor()
       await button('Close').click()
     }
-    await button('Menu').click()
-    await p.locator('dialog .index-row').nth(4).click()
+    await p.mouse.wheel(0,350)
+    await choice.getByRole('button',{name:'Development'}).click()
     await snap('lab')
     await p.locator('canvas[data-zone="4"]').waitFor()
     await p.locator('.extras button').nth(1).click()
     await p.locator('#project-1:not([hidden])').waitFor()
+    await p.waitForFunction(()=>document.querySelector('.project-capture img')?.naturalWidth>0)
+    await button('Enlarge').click()
+    await button('Fit').click()
     await button('Close').click()
     await button('View projects').click()
     await p.locator('dialog').getByText('Feed Bama',{exact:true}).waitFor()
@@ -506,13 +564,8 @@ try {
     await button('Close').click()
     await snap('story')
     await p.locator('canvas[data-zone="5"]').waitFor()
-    await button('Meet Lion').click()
-    await p.locator('.memory-text').waitFor()
-    await button('Back to my room').click()
-    if(!mobile){
-      await button('Go to Lion').click()
-      await snap('lion')
-    }
+    assert.doesNotMatch(await p.locator('.collection-intro').innerText(),/printer|Atlanta|Lion/i)
+    assert.equal(await button('Go to Lion').count(),0)
     await p.goto(origin+'/#faith/gallery')
     await p.locator('dialog .showcase[data-film="covecrest-5"]').waitFor()
     assert.equal(await p.locator('dialog .film-picker button').count(),3)
@@ -520,34 +573,33 @@ try {
     await snap('faith')
     await p.locator('canvas[data-zone="6"]').waitFor()
     await p.mouse.wheel(0,390)
+    await button('Back to start').click()
     await p.locator('canvas[data-zone="0"]').waitFor()
-    console.log('Passed chapter loop from cathedral to studio')
+    console.log('Passed chapter loop from cathedral through contact to studio')
     if(!mobile){
       await checkLift(p,origin,snap)
       // Isolate pointer capture from the compositor screenshot pass.
       await p.keyboard.press('Home')
       await p.waitForFunction(()=>document.querySelector('canvas').dataset.pose.startsWith('0.750,4.000,'))
       const pose=async()=> (await canvas.getAttribute('data-pose')).split(',').map(Number)
-      // Chromium grants Pointer Lock on a real Playwright button click.
-      await button('Explore').click()
-      await p.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'))
+      const locked=await capture(()=>button('Explore').click())
       const before=(await pose())[2]
       await p.evaluate(()=>{
         window.lockedDelta=0
         document.addEventListener('mousemove',e=>{if(document.pointerLockElement)window.lockedDelta+=e.movementX})
       })
-      await p.mouse.move(835,300,{steps:4})
+      if(locked)await p.mouse.move(835,300,{steps:4})
       const delta=await p.evaluate(()=>window.lockedDelta)
       console.log('Playwright horizontal delta under pointer lock', delta)
       // Some headless backends deliver absolute cursor coordinates with zero
       // movement under lock. Exercise the same relative input path explicitly.
       if(Math.abs(delta)<8){
-        console.log('Testing an explicit relative mouse event while locked')
+        console.log('Testing a relative mouse event')
         await canvas.dispatchEvent('mousemove',{movementX:96,movementY:26,bubbles:true})
       }
       const expected=before-(delta+(Math.abs(delta)<8?96:0))*.00215
       await p.waitForFunction(target=>Math.abs(Number(document.querySelector('canvas').dataset.pose.split(',')[2])-target)<.004,expected,{timeout:12000})
-      await p.evaluate(()=>document.exitPointerLock())
+      await releaseLook()
       await button('Explore').waitFor()
     }
     await p.goto(origin+'/resume/')

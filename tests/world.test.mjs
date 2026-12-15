@@ -4,8 +4,31 @@ import { readFileSync, existsSync } from 'node:fs'
 import { NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
 import { concrete } from '../src/studio/materials.js'
 import { solve } from '../src/studio/transport.mjs'
-import { chapters, films, indexOfFilm, resume, reel } from '../src/data/catalog.mjs'
-import { address, route } from '../src/world/route.mjs'
+import { chapters, films, indexOfFilm, projects, resume, reel } from '../src/data/catalog.mjs'
+import { projectScreens } from '../src/data/projectScreens.mjs'
+import { address, route, tourStep } from '../src/world/route.mjs'
+
+test('sequential navigation stops at the film wall and ends at Contact',()=>{
+  const sequence=[[1,''],[2,''],[3,''],[3,'continue'],[5,''],[6,''],[6,'contact']]
+  for(const [i,destination] of sequence.entries()){
+    assert.deepEqual(tourStep(i,1),destination)
+    assert.deepEqual(address('#'+route(...destination)),destination)
+    assert.deepEqual(tourStep(i,-1),[Math.max(0,i-1),''])
+  }
+  assert.deepEqual(address('#lab'),[4,''])
+  assert.deepEqual(address('#football/continue'),[1,''])
+})
+
+test('each project has a distinct, locally bundled screen and a detailed description',()=>{
+  assert.equal(projectScreens.length,projects.length)
+  assert.equal(new Set(projectScreens.map(p=>p.src)).size,projects.length)
+  for(const [i,screen] of projectScreens.entries()){
+    assert.ok(screen.alt.includes(projects[i][0]))
+    assert.ok(screen.story.length>=2)
+    const image=readFileSync('public'+screen.src)
+    assert.equal(image.toString('ascii',8,12),'WEBP')
+  }
+})
 
 test('filmography and providers',()=>{
   assert.deepEqual(chapters.map(c=>c.films.length),[0,4,7,3,0,0,3])

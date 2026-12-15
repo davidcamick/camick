@@ -79,9 +79,6 @@ export function lighting(scene,{inside,boxes,slab},mobile,reflection,ready){
   shadow.camera.updateProjectionMatrix()
   shadow.bias=-.00012;shadow.normalBias=.012;shadow.radius=2.25
   scene.add(sun,sun.target)
-  const bulb=new T.PointLight(0xffb468,1.8,2.3,2)
-  bulb.position.set(-1.025,1.27,-10.21)
-  scene.add(bulb)
   const shape=mobile?[22,8,32]:[32,11,44]
   const [nx,ny,nz]=shape
   const data=new Uint16Array(nx*ny*nz*16)

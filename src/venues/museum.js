@@ -3,12 +3,11 @@ import { chapters, padded } from '../data/catalog.mjs'
 import { filmScreen } from '../world/filmScreen.js'
 import { workshop, collection } from './museumCollection.js'
 import { polishedFloor } from './museumSurfaces.js'
-import { exhibits, filmWalls, displayY } from './museumPath.mjs'
+import { exhibits, filmWalls } from './museumPath.mjs'
 
 const {PI,cos,sin}=Math
 const signs=[-1,1]
-// Save the feature for the large screen at the end of the gallery.
-const films=['dimes-baby','gta-two-dimes','byx-rush'].map(id=>chapters[3].films.find(f=>f.id===id))
+const films=new Map(chapters[3].films.map(f=>[f.id,f]))
 
 function architecture(kit){
   const {box,tube,pose,text,black,iron,bronze,gold,ebony,stone,warm,dim,burgundy}=kit
@@ -77,6 +76,17 @@ function architecture(kit){
   box(ebony,[0,3.594,.132],[6.82,.367,.512])
   box(bronze,[0,3.418,.386],[6.81,.026,.044])
   box(dim,[0,3.453,.388],[4.15,.015,.024])
+  // A continuous recessed wall behind the three brass frames. The two
+  // banks of fluted lamps echo the sconces on the approach.
+  box(ebony,[0,1.71,.065],[4.06,3.42,.13])
+  for(const s of signs){
+    box(bronze,[s*1.484,1.109,.146],[.57,.055,.04])
+    for(let i=-3;i<=3;i++){
+      const x=s*(1.484+i*.075),h=.484-.072*Math.abs(i)
+      tube(i%2?gold:dim,[x,1.109-h,.188],[x,1.109+h,.188],.019,.019,8)
+      for(const d of signs)box(bronze,[x,1.109+d*h,.189],[.049,.071,.052])
+    }
+  }
   // Entrance facing back toward the studio.
   pose([0,0,19.5],PI,()=>{
     box(stone,[0,2.1,-.05],[6.8,4.2,.10])
@@ -98,11 +108,29 @@ function architecture(kit){
     tube(warm,[x,3.712,z],[x,3.708,z],.112,.112)
   }
 }
+function endFrame({box,text,black,gold,bronze,dim},film,w,h){
+  box(black,[0,-.152,-.032],[w+.133,h+.454,.052],.014)
+  for(const s of signs){
+    box(bronze,[s*(w/2+.054),-.152,0],[.024,h+.452,.029])
+    box(gold,[s*(w/2+.034),0,.008],[.009,h+.076,.012])
+    box(gold,[0,s*(h/2+.034),.008],[w+.076,.009,.012])
+  }
+  box(bronze,[0,h/2+.062,0],[w+.132,.023,.033])
+  box(dim,[0,-h/2-.375,.004],[w+.13,.01,.021])
+  text(film.title+' · screening',[0,-h/2-.227,.002],w,.282,(c,t)=>{
+    const centre=w*500
+    t(film.title,centre,98,142,{weight:500,tracking:1,max:w*1000-46})
+    c.fillStyle='#edc78e';c.beginPath()
+    c.moveTo(centre-257,189);c.lineTo(centre-257,251);c.lineTo(centre-207,220);c.fill()
+    t('PLAY  /  '+film.duration,centre+47,222,67,{ink:'#edc78e',tracking:7})
+  },1.23).userData.film=film.id
+}
 function screenings(root,kit,invalidate){
   const {box,pose,text,ebony,bronze,gold,black,dim}=kit
-  filmWalls.forEach(([x,z,a,w],i)=>{
-    const film=films[i],h=w*9/16
-    pose([x,displayY,z],a,()=>{
+  filmWalls.forEach(([x,z,a,w,y,id],i)=>{
+    const film=films.get(id),h=w*9/16
+    pose([x,y,z],a,()=>{
+      if(a===0)return endFrame(kit,film,w,h)
       box(ebony,[0,.109,-.165],[w+.542,h+.82,.11])
       box(black,[0,0,-.088],[w+.172,h+.168,.144],.02)
       for(const s of signs){
@@ -115,13 +143,8 @@ function screenings(root,kit,invalidate){
       box(dim,[0,-h/2-.129,-.053],[w-.05,.019,.01])
       text(film.title+' · marquee',[0,h/2+.37,.004],w,.399,(c,t)=>{
         const width=w*1000
-        if(film.id==='byx-rush'){
-          c.fillStyle='#e6b878';c.fillRect(7,122,449,155)
-          t('FEATURE',233,205,75,{ink:'#251a14',tracking:4,max:408})
-        }else{
-          t(padded(i+1),145,204,119,{ink:'#e7b876',tracking:7})
-          c.fillStyle='#bb854b';c.fillRect(347,97,4,200)
-        }
+        t(padded(i+1),145,204,119,{ink:'#e7b876',tracking:7})
+        c.fillStyle='#bb854b';c.fillRect(347,97,4,200)
         t(film.title.toUpperCase(),width/2,148,148,{tracking:16,max:width-996})
         t(film.kind.toUpperCase(),width/2,301,66,{ink:'#edc78e',tracking:12,max:width-996})
         t(film.duration,width-209,205,103,{tracking:4,ink:'#dfc3a0'})
@@ -135,7 +158,7 @@ function screenings(root,kit,invalidate){
       },.79,512).userData.film=film.id
     })
     const screen=filmScreen(film,w,h,invalidate)
-    screen.position.set(x,displayY,z)
+    screen.position.set(x,y,z)
     screen.rotation.y=a
     root.add(screen)
   })

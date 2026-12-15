@@ -2,13 +2,20 @@
 // Side displays and showcases alternate to leave an unbroken central aisle.
 const {sin, cos, PI, abs}=Math
 
-// x, z, orientation around Y, width
-export const filmWalls=[[-3.20,14.6,PI/2,3.54],[3.2,8.6,-PI/2,3.54],[0,.20,0,3.86]]
+export const displayY=1.64
+// x, z, yaw, width, centre height, film. The side bays lead to three
+// matching projections framed together inside the velvet proscenium.
+export const filmWalls=[
+  [-3.20,14.6,PI/2,3.54,displayY,'dimes-baby'],
+  [3.2,8.6,-PI/2,3.54,displayY,'gta-two-dimes'],
+  [-.985,.20,0,1.8,2.73,'dimes-baby'],
+  [.985,.20,0,1.8,2.73,'gta-two-dimes'],
+  [0,.20,0,1.8,1.253,'byx-rush']
+]
 export const exhibits=[
   [2.05,14.6,-1.10],[-2.05,8.6,1.10],
   [-2.21,3.45,.84],[2.21,3.45,-.84]
 ]
-export const displayY=1.64
 export const museumTrack=[
   [0,-.10,18.43,-.12,.051,1.56,0],
   [1.67,.40,16.02,-.854,-.12,1.47,.012],
@@ -24,13 +31,13 @@ export const museumTrack=[
   [14,0,6.,0,.025,1.57,0]
 ]
 export const museumCuts=[['Film museum',.3],['Motion picture camera',2.37],
-  ['Dimes Baby',3.95],['The slate',7.14],['GTA 6 in real life',8.98],['Fall rush 2026',14]]
+  ['Dimes Baby',3.95],['The slate',7.14],['GTA 6 in real life',8.98],['Film collection',14]]
 export function museumLabel(x,z){
   if(z>16.8)return 'Film museum'
   if(z>11.6)return (x>1.32||(x>.27&&z>14.98))?'Motion picture camera':'Dimes Baby'
   if(z>6.35)return (x< -1.32||(x< -.2&&z>9.11))?'The slate':'GTA 6 in real life'
   if(z<5&&z>2&&abs(x)>1)return x<0?'Cinema optics':'Film reels'
-  return 'Fall rush 2026'
+  return 'Film collection'
 }
 export function museumInside(x,z){
   if(abs(x)>2.82||z<.575||z>19.13)return false
@@ -54,10 +61,11 @@ export function museumNearby({x,z,yaw,pitch=0,eye=1.56}){
       abs(eye+d*sin(pitch)-cy)<=halfHeight
   }
   if(lookingAt(0,19.35,PI,2.42,1.4,1.4))return 10
-  return filmWalls.some(([x,z,a,w])=>{
+  return filmWalls.some(([x,z,a,w,y])=>{
     const h=w*9/32
-    return lookingAt(x,z,a,w,displayY,h) ||
-      lookingAt(x,z,a,1.1,displayY-h-.26,.093) ||
-      lookingAt(x,z,a,w,displayY+h+.37,.198)
+    if(lookingAt(x,z,a,w,y,h))return true
+    if(a===0)return lookingAt(x,z,a,w,y-h-.227,.141)
+    return lookingAt(x,z,a,1.1,y-h-.26,.093) ||
+      lookingAt(x,z,a,w,y+h+.37,.198)
   })?3:-1
 }

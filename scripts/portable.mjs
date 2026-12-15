@@ -5,9 +5,10 @@ import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { aboutPhotos } from '../src/data/photos.mjs'
 import { films, resume } from '../src/data/catalog.mjs'
+import { projectScreens } from '../src/data/projectScreens.mjs'
 
 const clubFiles=(await readdir('dist/assets/dimes')).filter(f=>/\.(webp|png|mp3)$/.test(f))
-const files=[...clubFiles.map(f=>'/assets/dimes/'+f),'/mark.svg',...films.map(f=>f.preview).filter(Boolean),resume,'/assets/clients/ALABAMA.jpg',...aboutPhotos.map(p=>p.src),
+const files=[...projectScreens.map(s=>s.src),...clubFiles.map(f=>'/assets/dimes/'+f),'/mark.svg',...films.map(f=>f.preview).filter(Boolean),resume,'/assets/clients/ALABAMA.jpg',...aboutPhotos.map(p=>p.src),
   ...films.filter(f=>f.poster.startsWith('/')).map(f=>f.poster)]
 const mime={'.mp4':'video/mp4','.png':'image/png','.mp3':'audio/mpeg','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.pdf':'application/pdf'}
 const data={}

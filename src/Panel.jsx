@@ -6,17 +6,20 @@ import { keepsakes } from './venues/bedroomPath.mjs'
 import { backstage } from './world/route.mjs'
 import { CONTACT } from './data/site'
 import ArtistCredits from './ArtistCredits'
+import ProjectDetail from './ProjectDetail'
+import { projectScreens } from './data/projectScreens.mjs'
+import Contact, { ContinueTour } from './Contact'
 
 import AboutPhotos from './AboutPhotos'
 import { aboutPhotos } from './data/photos.mjs'
 
 const portrait = aboutPhotos[0].src
 
-function ContactLinks({direct=false}) {
+function ContactLinks() {
   return <div className="contact-links">
-    <a href={'mailto:'+email}><Mail size={17}/>{direct&&<strong>Email</strong>}<span>{email}</span></a>
-    <a href={'sms:'+CONTACT.phone}><MessageCircle size={17}/>{direct&&<strong>Text</strong>}<span>{CONTACT.phoneLabel}</span></a>
-    <a href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/>{direct&&<strong>Instagram</strong>}<span>@davidcamick</span></a>
+    <a href={'mailto:'+email}><Mail size={17}/><span>{email}</span></a>
+    <a href={'sms:'+CONTACT.phone}><MessageCircle size={17}/><span>{CONTACT.phoneLabel}</span></a>
+    <a href={instagram} target="_blank" rel="noreferrer"><Instagram size={17}/><span>@davidcamick</span></a>
   </div>
 }
 
@@ -56,6 +59,9 @@ function Menu({j}) {
         <button onClick={()=>j.visit('room-door')}><DoorOpen size={17}/>David’s room</button>
         <button onClick={()=>j.visit('fireside')}><Disc3 size={17}/>Listening room</button>
       </div>}
+      {j.graphics==='ready'&&j.compact&&!j.walking&&j.zone!==0&&<div className="house-links">
+        <button onClick={j.exploreHere}><DoorOpen size={17}/>Walk here</button>
+      </div>}
       {j.index===2&&j.graphics==='ready'&&<div className="house-links">
         <button onClick={()=>{j.state.launchDecks=true;j.close()}}><Disc3 size={17}/>DJ booth</button>
         <FlashControl j={j}/>
@@ -70,7 +76,7 @@ function Menu({j}) {
       </div>
     </div>
     <div className="menu-preview">
-      <Preview key={preview} menu film={selected.films[0] || (preview?{poster:portrait}:reel)}/>
+      <Preview key={preview} menu film={selected.films[0] || (preview?{poster:preview===4?projectScreens[0].src:portrait}:reel)}/>
       <div><em className="mono">{selected.category}</em>
         <button onClick={()=>jump(preview)}>
           {preview?'Open '+selected.name:'Watch the reel'}<ArrowRight size={22}/>
@@ -82,7 +88,7 @@ function Menu({j}) {
 
 function Software({initial=0}) {
   const [active,setActive]=useState(initial??0)
-  return <div className="projects">{projects.map(([title,kind,body,url],i)=>{
+  return <div className="projects">{projects.map(([title,kind,,url],i)=>{
     const open=active===i
     return <article key={title} className="project">
       <h3><button aria-expanded={open} aria-controls={'project-'+i} onClick={()=>setActive(open?-1:i)}>
@@ -92,7 +98,7 @@ function Software({initial=0}) {
         <ChevronDown size={18}/>
       </button></h3>
       <div id={'project-'+i} hidden={!open}>
-        <p>{body}</p>
+        {open&&<ProjectDetail index={i}/>}
         {url&&<a className="film-link" href={url} target="_blank" rel="noreferrer">
           {title==='Soar'?'App Store':'River Pitch results'} <ArrowUpRight size={16}/>
         </a>}
@@ -105,7 +111,7 @@ function Footer({j}) {
   const next=chapters[j.index+1]
   return <div className="gallery-tail">
     <button onClick={j.close}>Return to scene</button>
-    <button onClick={()=>next?j.go(j.index+1):j.open('contact')}>{next?.name || 'Get in touch'}<ArrowRight size={20}/></button>
+    <button onClick={()=>j.step(1)}>{j.index===4?'More about me':next?.name || 'Get in touch'}<ArrowRight size={20}/></button>
   </div>
 }
 
@@ -225,6 +231,17 @@ function Showcase({j,playing}) {
   const pos=active>=0?active:selected
   const film=list[pos]
   const touch=useRef(null), holder=useRef(null)
+  useEffect(()=>{
+    if(!j.compact||credits)return
+    // The parent dialog is still hidden when the first film mounts.
+    const id=requestAnimationFrame(()=>{
+      const selected=holder.current?.querySelector('.film-picker [aria-current]')
+      if(!selected)return
+      const rail=selected.parentNode
+      rail.scrollTo({left:selected.offsetLeft+(selected.offsetWidth-rail.clientWidth)/2,behavior:j.state.reduced?'instant':'smooth'})
+    })
+    return ()=>cancelAnimationFrame(id)
+  },[pos,j.compact,j.state,credits])
   const showCredits=()=>{
     // Unmount the remote player to stop the soundtrack while reading.
     if(playing)j.open('gallery')
@@ -281,7 +298,7 @@ function Showcase({j,playing}) {
     if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)move(dx<0?1:-1)
   }
   return <article ref={holder} className="showcase" data-film={credits?undefined:film.id}
-      onTouchStart={e=>{touch.current=e.touches.length===1?e.touches[0]:null}}
+      onTouchStart={e=>{touch.current=e.touches.length===1&&!e.target.closest('.film-picker')?e.touches[0]:null}}
       onTouchEnd={swipe} onTouchCancel={()=>{touch.current=null}}>
     {credits?<ArtistCredits chapter={c} select={step} back={()=>step(pos)}/>:<div className="showcase-main">
       <div className="screen feature-screen" key={'frame-'+film.id}>
@@ -311,7 +328,7 @@ function Showcase({j,playing}) {
         <span className="film-position mono">{padded(pos+1)} <span>/ {padded(list.length)}</span></span>
         <div className="film-picker">{list.map((f,i)=>
           <button key={f.id} onClick={()=>step(i)} aria-label={'Select '+f.title} title={f.title}
-            aria-current={i===pos?'true':undefined}><i/></button>)}</div>
+            aria-current={i===pos?'true':undefined}>{j.compact?<><img src={asset(f.poster)} alt="" onError={e=>{const src=asset('/assets/about/overlook.webp');if(e.currentTarget.getAttribute('src')!==src)e.currentTarget.src=src}}/><span>{f.title}</span></>:<i/>}</button>)}</div>
         <button className="round" aria-label="Next film" onClick={()=>step(pos+1)}><ArrowRight size={20}/></button>
       </nav>
     </div>}
@@ -325,7 +342,7 @@ export default function Panel({journey:j}) {
   const film=page==='reel'?reel:films.find(f=>f.id===page)
   const viewing=film && film!==reel
   const showcase=(page==='gallery' && j.chapter.films.length>0)||viewing
-  const label=memory?.title || film?.title || (page==='gallery'?j.chapter.name:page==='menu'?'Portfolio index':'Contact David')
+  const label=memory?.title || film?.title || (page==='gallery'?j.chapter.name:page==='menu'?'Portfolio index':page==='continue'?'Choose next section':'Contact David')
   const section=showcase?'showcase-'+j.chapter.id:page==='gallery'?j.chapter.id:page
   useEffect(()=>{
     const el=panel.current
@@ -357,13 +374,7 @@ export default function Panel({journey:j}) {
       <button ref={close} className="round" aria-label="Close" onClick={j.close}><X size={20}/></button>
     </div>
     <div className="panel-content" key={section} role="region" aria-label={label} tabIndex={0}>
-      {page==='menu'?<Menu j={j}/>:page==='contact'?
-        <div className="contact"><span className="eyebrow mono">David Camick &nbsp; / &nbsp; Tuscaloosa, AL</span>
-          <h2>Get in touch</h2>
-          <p>Have a game, a show or a project in mind? Send me the date, the location and what you’d like me to make.</p>
-          <ContactLinks direct/>
-          <button className="pill secondary" onClick={()=>j.open('reel')}>Cover reel + résumé <ArrowUpRight size={17}/></button>
-        </div>
+      {page==='menu'?<Menu j={j}/>:page==='contact'?<Contact j={j}/>:page==='continue'?<ContinueTour j={j}/>
         :memory?<article className="memory-text"><span className="eyebrow mono">David Camick · At home</span>
           <h2>{memory.title}</h2><p>{memory.body}</p>
           <div className="gallery-tail"><button onClick={j.close}>Back to my room</button>

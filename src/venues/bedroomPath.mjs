@@ -57,37 +57,38 @@ function inside(x,z){
 }
 function label(x,z){
   if(z>6.25)return 'Bedroom door'
-  if(z<1.12)return 'Photo wall'
+  if(z<1.12||(x<-.49&&z<2.45))return 'Photo wall'
   if(x< -1.17)return z>4.66?'3D printer':'Editing desk'
   if(x>1.5&&z>4.35)return 'Camera shelf'
   if(Math.hypot(x-.76,z-2.28)<1.35)return 'Lion'
   return 'Bedroom'
 }
 const end=[-.17,4.88,-.018,-.125,1.44,0]
+// The short route keeps moving toward the photographs. The personal
+// keepsakes still respond to a visitor exploring the room on foot.
 const arrival=[
   [0,0,7.48,0,.015,1.57,0],
-  [.76,-.02,6.12,.12,-.041,1.55,.006],
-  [1.54,.03,5.33,.58,-.124,1.46,.012],
-  [2.29,-.26,4.61,.17,-.174,1.33,-.008],
-  [2.97,-.51,4.19,-.341,-.205,1.32,-.01],
-  [3.95,...end]
+  [.54,-.01,6.45,.04,-.017,1.55,.002],
+  [1.22,-.10,5.42,.064,-.083,1.49,.001],
+  [2.16,...end]
 ]
 const track=[
   arrival[0],
-  [1.36,0,5.81,.29,-.08,1.52,.008],
-  [2.87,-.93,4.98,1.59,-.156,1.4,.012],
-  [4.23,-1.26,4.74,.96,-.161,1.42,0],
-  [5.83,-1.29,3.64,.24,-.025,1.48,-.007],
-  [7.51,-.64,2.42,-.403,.054,1.51,0],
-  [8.76,-.71,2.11,-.94,-.38,1.25,.004],
-  [10.13,-.57,2.97,-1.185,-.536,.99,0],
-  [11.54,-.02,3.81,-1.39,-.103,1.23,-.007],
-  [13.25,.96,4.73,-1.76,-.009,1.37,0],
-  [15.06,.04,5.04,-.46,-.155,1.41,.008],
-  [16.42,...end]
+  [1.4,-.18,5.79,.43,-.072,1.52,.004],
+  [2.48,-.90,4.97,.98,-.124,1.48,.005],
+  [3.38,-1.26,4.27,1.25,-.115,1.47,0],
+  [4.81,-1.19,3.12,.31,-.012,1.51,-.004],
+  [6.12,-.89,2.17,-.47,.06,1.54,0],
+  [7.45,-.57,3.24,-.76,.02,1.52,.003],
+  [8.94,.78,4.55,-1.56,-.035,1.48,.003],
+  [9.83,1.56,4.98,-1.71,-.054,1.46,0],
+  [11.23,.63,5.16,-.62,-.112,1.44,-.004],
+  [12.56,...end]
 ]
-const cuts=[['Bedroom door',0],['3D printer',2.87],['Editing desk',4.23],['Photo wall',7.51],['Lion',10.13],['Camera shelf',13.25],['Bedroom',16.42]]
-export const bedroom={track,cuts,arrival,inside,crossing:(x,z)=>Math.abs(x)<=.68&&z>=8,nearby,label}
+const cuts=[['Bedroom door',0],['Editing desk',3.38],['Photo wall',6.12],['Camera shelf',9.83],['Bedroom',12.56]]
+// The studio enters on the exact plane. Require actual travel back past
+// that plane to exit, even when switching to walk mid-flight.
+export const bedroom={track,cuts,arrival,inside,crossing:(x,z)=>Math.abs(x)<=.68&&z>8,nearby,label}
 
 
 // The two sides of the pocket door have opposite local forward axes.

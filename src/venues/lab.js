@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { projects, padded } from '../data/catalog.mjs'
+import { projectScreens } from '../data/projectScreens.mjs'
+import { asset } from '../data/asset.js'
 import { concrete } from '../studio/materials.js'
 import { stations, lift } from './labPath.mjs'
 
@@ -263,114 +265,30 @@ function panel(width,height,draw,res=1024,strength=1){
   return new T.MeshBasicMaterial({map,color:new T.Color(strength,strength,strength)})
 }
 
-function dashboard(i,mobile) {
-  const [name,kind]=projects[i]
-  const action=['Detect plays','Sync cameras','Training log','Shop Ahead','Field reports'][i]
-  const summary=['Broadcast to timeline','Multi-camera sync','Jump tracking','Business pitch','Inventory alerts'][i]
-  const key=['#ff9363','#65e5f8','#b8dd86','#ffd070','#8fc3fc'][i]
-  const ice='#b7d9e5',dim='#557789',grid='#243f4b'
-  return panel(1024,555,(c,rect,text)=>{
-    rect(0,0,1024,555,'#071522')
-    rect(0,0,1024,59,'#112532')
-    rect(0,0,9,59,key)
-    text('DC    /    DEVELOPMENT',32,39,24,ice)
-    text('0'+(i+1)+'    /    05',992,39,22,key,false,'right')
-    text(name,31,142,71,'#f0f8fc',true)
-    text(kind.toUpperCase(),991,138,24,ice,false,'right')
-    rect(32,169,960,1,dim)
-    for(let j=0;j<48;j++)rect(36+13*j,201,1,249,'#142836')
-    for(let j=0;j<20;j++)rect(36,201+13*j,612,1,'#142836')
-    const line=(points,width,color)=>{
-      c.beginPath()
-      points.forEach(([x,y],n)=>n?c.lineTo(x,y):c.moveTo(x,y))
-      c.strokeStyle=color;c.lineWidth=width;c.stroke()
-    }
-    const circle=(x,y,r,width,color,start=0,end=TAU)=>{
-      c.beginPath();c.arc(x,y,r,start,end)
-      c.lineWidth=width;c.strokeStyle=color;c.stroke()
-    }
-    if(i<2){
-      // Two related Premiere workflows. Clip detection and multicamera alignment.
-      for(let j=0;j<5;j++){
-        const y=242+40*j
-        text((j===4?'A':'V')+(j+1),43,y+19,16,ice)
-        if(j===4){
-          for(let x=93;x<641;x+=3){
-            const v=3+12*abs(sin(x)*cos(x*.08))
-            rect(x,y+13-v,2,v*2,key)
-          }
-        }else{
-          let x=87+(i?j*29:0)
-          for(let k=0;x<623;k++){
-            const w=Math.min(638-x,44+abs(111*cos(k*2.3+j*9)))
-            rect(x,y,w,29,k===1?key:j%2?'#316378':'#215264')
-            rect(x,y,w,2,k===1?'#ffe5c8':ice)
-            if(w>73)text('C'+padded(4+j*8+k),x+6,y+21,15,k===1?'#131f2c':ice)
-            x+=w+6
-          }
-        }
-      }
-      for(let x=90;x<640;x+=16)rect(x,203,1.7,((x-90)%64)?6:14,dim)
-      rect(315,217,2,229,'#f7f3de')
-      rect(310,213,12,9,'#f7f3de')
-    }else if(i===2){
-      for(let j=0;j<3;j++) {
-        const r=88-21*j
-        circle(177,327,r,16,grid)
-        circle(177,327,r,16,[key,'#63bcc8','#ffac73'][j],-1.57,3.4-j*.91)
-      }
-      text('↑',177,342,47,ice,true,'center')
-      const points=[]
-      for(let j=0;j<13;j++){
-        const x=325+24*j,y=398-11*j+18*sin(1.7*j)
-        rect(x-4,y,8,421-y,'#366474')
-        points.push([x,y])
-        circle(x,y,4,3,key)
-      }
-      line(points,3,key)
-    }else if(i===3){
-      const list=['SEARCH','CART','CHECKOUT','PICKUP']
-      list.forEach((item,j)=>{
-        const x=46+153*j
-        rect(x,276,128,92,'#142f3c')
-        rect(x,276,128,3,key)
-        text('0'+(j+1),x+12,311,19,key)
-        text(item,x+12,349,20,ice)
-        if(j!==3)rect(x+128,322,25,3,key)
-      })
-      for(let j=0;j<86;j++)rect(58+j*6,399,2+j%3,j%4?24:35,dim)
-    }else{
-      for(let j=0;j<9;j++){
-        const x=39+67*j
-        let y=200+13*(j%4)
-        for(let k=0;k<5;k++){
-          const h=12+33*abs(sin(j+k*4))
-          rect(x,y,51,h,grid);y+=h+11
-        }
-      }
-      line([[45,389],[201,389],[201,268],[403,268],[403,356],[595,356]],4,key)
-      for(const [x,y] of [[201,389],[403,268],[595,356]]){
-        circle(x,y,19,2,key);circle(x,y,5,7,'#f7bb81')
-      }
-    }
-    rect(686,199,1,246,dim)
-    text(action,723,234,32,key,true)
-    const code=[
-      ['findPlays(feed)','  .byQuarter()','  .toSequence()'],
-      ['align(cameras)','  .timecode()','  .sync()'],
-      ['log(session)','  .jumpHeight','  .history'],
-      ['order.basket','  .checkout()','  .collect()'],
-      ['check(stock)','  .shortages()','  .notify()']
-    ][i]
-    code.forEach((s,j)=>text(s,723,285+35*j,22,j===0?ice:'#78c1cc'))
-    for(let j=0;j<36;j++)rect(724+7*j,408,4,22,j<18+i*4?key:dim)
-    rect(32,475,960,1,dim)
-    text(summary,34,524,25,'#c3dbea')
-    text('OPEN PROJECT    ↗',990,524,24,key,false,'right')
-  },mobile?768:1024,1.13)
+// Load once per desk. The side displays reuse these same five GPU maps.
+// A missing preview leaves the project name and platform on the terminal.
+function monitors(mobile,invalidate) {
+  const materials = projects.map(([title,platform],i)=>panel(1440,780,(_,rect,text)=>{
+    rect(0,0,1440,780,'#0a1820')
+    text(padded(i+1)+'   /   DEVELOPMENT',74,106,38,'#efb474')
+    text(title,68,404,125,'#eefaff',true)
+    text(platform,76,488,44,'#99c9db')
+  },mobile?768:1024,1.08))
+  const ready=Promise.all(materials.map(async ({map},i)=>{
+    const image = new Image()
+    image.src=asset(projectScreens[i].src)
+    // A stalled optional image should never block entry to the portfolio.
+    const limit=setTimeout(()=>image.removeAttribute('src'),8000)
+    try { await image.decode() } catch { return }
+    finally { clearTimeout(limit) }
+    map.image.getContext('2d').drawImage(image,0,0,1440,780)
+    map.needsUpdate=true
+    invalidate?.()
+  }))
+  return {materials,ready}
 }
 
-function workstations(kit,mobile) {
+function workstations(kit,displays) {
   const {group,pipe,box,surfacePlane}=kit
   const keys=panel(640,218,(_,rect,text)=>{
     rect(0,0,640,218,'#0c0f12')
@@ -405,7 +323,7 @@ function workstations(kit,mobile) {
       box(black,0,y,-.083,w+.12,h+.115,.152)
       box(steel,0,y,-.018,w+.062,h+.058,.028)
       box(black,0,y,-.008,w+.053,h+.052,.013)
-      const terminal=surfacePlane(projects[i][0],w,h,0,y,0,dashboard(i,mobile))
+      const terminal=surfacePlane(projects[i][0],w,h,0,y,0,displays[i])
       terminal.userData.project=i
       // Short-travel keyboard, trackball and backlit function pad.
       group(-.09,.902,.419,0,()=>{
@@ -618,7 +536,7 @@ function liftLanding(kit) {
   group(0,0,front-.28,PI,()=>surfacePlane('Studio',2.51,.33,0,2.803,0,sign))
 }
 
-function hall(kit,clock,mobile) {
+function hall(kit,clock,mobile,displays) {
   const {group,box,pipe,surfacePlane}=kit
   const server=new T.ShaderMaterial({
     uniforms:{clock},vertexShader:planeVert,
@@ -659,45 +577,6 @@ function hall(kit,clock,mobile) {
       text(kind,1210,y,32,'#a6c8cf',false,'right')
     })
   },mobile?768:1024)
-  const source=[
-    [
-      'function groupPlays(clips) {',
-      '  const sequence = new Map()',
-      '  for (const clip of clips) {',
-      '    const key = clip.quarter',
-      '    const plays = sequence.get(key) || []',
-      '    plays.push(clip)',
-      '    sequence.set(key, plays)',
-      '  }',
-      '  return sequence',
-      '}'
-    ],[
-      'function align(cameras) {',
-      '  const times = cameras.map(c => c.timecode)',
-      '  const start = Math.min(...times)',
-      '  return cameras.map(camera => ({',
-      '    source: camera.id,',
-      '    offset: camera.timecode - start,',
-      '    length: camera.duration',
-      '  }))',
-      '}'
-    ]
-  ]
-  const prints=projects.slice(0,2).map(([name],i)=>panel(768,430,(_,rect,text)=>{
-    rect(0,0,768,430,'#091520')
-    text(name+'   /   '+(i?'sync.js':'timeline.js'),30,50,28,'#ffb476')
-    rect(30,73,708,2,'#345e71')
-    source[i].forEach((line,n)=>{
-      const y=116+30*n
-      text(padded(n+1),32,y,18,'#6694aa')
-      let start=83
-      for(const word of line.split(/(\b(?:function|const|new|for|of|return)\b)/)){
-        const keyword=/^(function|const|new|for|of|return)$/.test(word)
-        text(word,start,y,23,keyword?'#f0aa7b':n===0?'#77dbe8':'#b4dbe3')
-        start+=word.length*13.85
-      }
-    })
-  },mobile?512:768,.83))
   for(const s of sides){
     box(black,7.22*s,3.5,5.5,.28,7.0,17.4)
     for(let j=0;j<7;j++){
@@ -712,7 +591,7 @@ function hall(kit,clock,mobile) {
         }
         box([1.76,.68,.21],1.17,1.61,.228,.019,2.79,.016)
         box(black,0,4.1,.135,2.32,1.68,.122)
-        surfacePlane('Editor',2.22,1.24,0,4.14,.202,prints[(j+1)%2])
+        surfacePlane('Product preview',2.22,1.20,0,4.14,.202,displays[(j+(s<0?2:0))%displays.length])
         box(copper,0,5.19,.137,2.37,.043,.14)
         for(let k=0;k<6;k++)box(slate,0,5.41+.21*k,.08,2.36,.092,.191)
       })
@@ -726,7 +605,7 @@ function hall(kit,clock,mobile) {
       box(black,x,1.63,-1.89,2.35,3.23,.159)
       surfacePlane('Server bank',2.15,2.91,x,1.62,-1.804,server)
       box(slate,x,4.2,-2.41,2.37,1.79,.94)
-      surfacePlane('Code wall',2.22,1.24,x,4.18,-1.92,prints[j])
+      surfacePlane('Product preview',2.22,1.20,x,4.18,-1.92,displays[j+(s<0?2:0)])
       box(warm,x,3.24,-1.81,2.23,.027,.074)
       for(let k=0;k<3;k++){
         pipe(k===1?copper:steel,[x-.29+k*.29,5.1,-2.51],[x-.29+k*.29,7,-2.51],.093)
@@ -844,25 +723,25 @@ function atmosphere(scene,mobile,clock) {
   scene.add(motes)
 }
 
-export function createLab(mobile) {
+export function createLab(mobile,invalidate) {
   const scene=new T.Scene()
   scene.name='B4 • Development'
   scene.background=new T.Color(0x060c14)
   const clock={value:0}, textures=maps()
   const surface=hardware(textures), kit=fabrication(scene,surface)
   liftLanding(kit)
-  hall(kit,clock,mobile)
-  workstations(kit,mobile)
+  const displays=monitors(mobile,invalidate)
+  hall(kit,clock,mobile,displays.materials)
+  workstations(kit,displays.materials)
   const spin=projection(scene,kit,clock,mobile)
   atmosphere(scene,mobile,clock)
   kit.finish()
   const reflect=resinFloor(scene,mobile,textures)
   return {
-    scene, reflect,
+    scene, reflect, screensReady:displays.ready,
     update(t,reduced){
       clock.value=reduced?0:t
       spin(clock.value)
     }
   }
 }
-

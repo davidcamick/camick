@@ -7,6 +7,7 @@ export async function checkLift(p,origin,snap){
   const stage=p.locator('main.walking > canvas.stage')
   const pose=async()=> (await stage.getAttribute('data-pose')).split(',').map(Number)
   const button=name=>p.getByRole('button',{name,exact:true})
+  const floor=name=>p.locator('.lift-controls').getByRole('button',{name,exact:true})
   async function walk(key,until){
     await p.keyboard.down(key)
     try{await until()}
@@ -16,7 +17,7 @@ export async function checkLift(p,origin,snap){
     // Lock must have been released on entry or the mouse click would land
     // on the crosshair instead of the selected floor.
     await p.waitForFunction(()=>!document.pointerLockElement)
-    await button(name).click()
+    await floor(name).click()
     await p.setViewportSize(small)
     await p.locator('main.walking > canvas[data-zone="'+zone+'"][data-lift="arrived"]').waitFor()
     const [x,z,yaw]=await pose()
@@ -40,8 +41,7 @@ export async function checkLift(p,origin,snap){
     // The normal Studio shortcut outside the lift is not the floor button.
     // Wait until the camera is back inside before looking for the latter.
     await walk('s',async()=>{
-      await p.waitForFunction(()=>+document.querySelector('canvas.stage').dataset.pose.split(',')[1]>14.65)
-      await button('Studio').waitFor()
+      await floor('Studio').waitFor()
     })
     await p.setViewportSize(full)
     await choose('Studio',0)

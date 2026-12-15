@@ -8,7 +8,6 @@ import { concrete } from './materials.js'
 import { linearLights } from './light.js'
 import { cameraRig } from './camera.js'
 import { tree } from './tree.js'
-import { workstation } from './workstation.js'
 import { lounge } from './lounge.js'
 import { exhibits } from './exhibits.js'
 
@@ -128,6 +127,12 @@ export function room(invalidate){
   box(walls,den.x,-.16,11.19,den.width,.31,.39)
   box(aluminum,den.x,-.016,11.19,den.width,.03,.396)
   box(walls,0,2.7,-11.19,4.9,5.4,.38,cast)
+  // Continue the window sill and cast-concrete joints across the north pier.
+  box(aluminum,0,.09,-11,4.84,.18,.22)
+  box(tie,0,2.7,-10.998,.008,5.4,.004)
+  for(let k=1;k<4;k++)box(tie,0,k*1.35,-10.998,4.9,.008,.004)
+  for(const x of [-2.22,-.23,.23,2.22])for(let k=0;k<4;k++)
+    for(const dy of [.26,1.09])form(x,k*1.35+dy,-10.998)
   proxy(-9.89,-.17,-1.595,3.78,.3,24.91,cast)
   proxy(-.1,-.17,-12.525,15.8,.3,3.05,cast)
   for(const side of [-1,1]){
@@ -228,9 +233,6 @@ export function room(invalidate){
   }
   add(tree(4),-5.85,-3.65)
   proxy(-5.85,.34,-3.65,.66,.68,.66)
-  add(workstation(),0,-10.2)
-  proxy(0,.74,-10.2,3.18,.1,1.1,oak)
-  proxy(0,1.25,-10.45,1.33,.72,.11,iron)
   inside.add(exhibits(invalidate))
   inside.traverse(o=>{
     if(o.isMesh){

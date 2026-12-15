@@ -27,14 +27,14 @@ export const gateZ=i=>(i-2)*6.9
 export const tracks=[null,suiteTrack,clubTrack,museumTrack,...suites.map(s=>s.track)]
 const keys=['x','z','yaw','pitch','eye','roll']
 export const shot=(zone,t)=>sampleTrack(tracks[zone],t)
-function sampleTrack(line,t){
+function sampleTrack(line,t,fromRest=false){
   let n=1
   while(n<line.length-1 && line[n][0]<t)n++
   const a=line[n-1],b=line[n],prev=line[max(0,n-2)],next=line[min(n+1,line.length-1)]
   const duration=b[0]-a[0],u=clamp((t-a[0])/duration,0,1)
   const out={}
   for(let j=1;j<=6;j++){
-    const ma=duration*(b[j]-prev[j])/(b[0]-prev[0])
+    const ma=fromRest&&n===1?0:duration*(b[j]-prev[j])/(b[0]-prev[0])
     const mb=n===line.length-1?0:duration*(next[j]-a[j])/(next[0]-a[0])
     out[keys[j-1]]=a[j]+(b[j]-a[j])*smooth(u)+u*(1-u)*((1-u)*ma-u*mb)
   }
@@ -75,16 +75,51 @@ const arrivals=[null,[
   [2.55,...museumTrack.at(-1).slice(1)]
 ],...suites.map(s=>s.arrival)]
 
-// A narrow screen crops both walls out of the wide shot. Lead each bay by
-// a few metres on phones, keeping the vanishing point ahead throughout.
-const portraitAisle=[
-  [0,0,18.85,.44,.034,1.60,0],
-  [.41,.04,17.14,.56,.016,1.62,.005],
-  [1.19,0,12.82,-.39,.001,1.59,-.008],
-  [1.53,-.04,10.94,-.55,.014,1.55,-.004],
-  [2.24,0,7.37,-.075,.033,1.55,.004],
-  [2.77,...museumTrack.at(-1).slice(1)]
-]
+// On a phone, edge motion fills much more of the view. Keep the dolly
+// close to the centreline and bank very little. Look into each bend early
+// so the camera can turn at a steady pace instead of whipping around it.
+const portraitArrivals=[null,[
+  [0,-.08,19.10,-.014,.01,1.56,0],
+  [.46,.01,14.60,.013,.037,1.57,.001],
+  [.98,.10,9.53,.005,.015,1.58,.001],
+  [1.42,.02,5.86,-.04,-.067,1.64,-.002],
+  [1.84,-.037,3.52,-.018,-.152,1.73,0],
+  [2.22,...suiteTrack.at(-1).slice(1)]
+],[
+  [0,29.90,-8.52,-.08,.028,2.81,0],
+  [.41,29.65,-12.22,.31,.019,2.81,.005],
+  [.79,28.19,-14.56,.83,.008,2.82,.008],
+  [1.22,23.41,-14.98,1.32,.004,2.82,.004],
+  [1.68,17.18,-14.95,1.57,.01,2.83,0],
+  [2.10,11.31,-14.88,1.81,.014,2.84,.002],
+  [2.52,5.83,-14.81,2.17,-.018,2.91,.005],
+  [2.94,1.93,-14.81,2.66,-.044,3.05,.004],
+  [3.28,.43,-15.04,3.03,-.038,3.18,.001],
+  [3.61,...clubTrack.at(-1).slice(1)]
+],[
+  // Lead each side screen by a few metres to keep it inside the crop.
+  [0,0,18.85,.545,.032,1.60,0],
+  [.38,.02,17.26,.50,.022,1.60,.002],
+  [.94,.01,13.92,-.122,.011,1.59,-.003],
+  [1.38,-.02,10.98,-.451,.014,1.57,-.002],
+  [1.98,0,7.05,-.108,.025,1.57,.001],
+  [2.38,...museumTrack.at(-1).slice(1)]
+],[
+  lab.arrival[0],
+  [.34,-.01,15.01,-.009,.04,1.56,0],
+  [.87,-.12,11.52,-.048,.115,1.52,-.003],
+  [1.46,-.19,7.64,.021,.168,1.57,.001],
+  [2.06,...lab.arrival.at(-1).slice(1)]
+],null,[
+  // Look into the entrance bay while there is still enough distance to
+  // see the films in portrait, then raise the view toward the vault.
+  cathedral.arrival[0],
+  [.28,0,22.86,-.23,.03,1.57,.001],
+  [.56,-.04,20.99,-.46,.056,1.59,.002],
+  [1.11,-.14,15.83,-.13,.17,1.62,-.002],
+  [1.55,-.10,11.81,-.016,.26,1.59,-.001],
+  [2.06,...cathedral.arrival.at(-1).slice(1)]
+]]
 
 // A short push out of the current view carries motion across the change of
 // coordinate systems. Stay inside the collision hull even from a manual stop.
@@ -97,13 +132,22 @@ function depart(start,zone){
 
 function approach(start,dest,portrait,doorway){
   const path=plan(start,dest,portrait,doorway)
-  const turn=Math.acos(cos((doorway||makePose(dest,portrait)).yaw-start.yaw))
-  const seconds=max(turn*.67,doorway?min(2.45,.57+path.lengthMetres*.098):min(2.65,path.duration*.74))
+  const angle=(doorway||makePose(dest,portrait)).yaw-start.yaw
+  const turn=Math.atan2(sin(angle),cos(angle))
+  const travel=doorway?min(2.45,.57+path.lengthMetres*.098):min(2.65,path.duration*.74)
+  const seconds=max(abs(turn)*(portrait&&doorway?1.16:.67),travel*(portrait?.81:1))
   function sample(t){
     const u=clamp(t/seconds,0,1),p={}
     path(u,p)
     const lift=sin(PI*u)**2
-    p.eye=1.56+((start.eye??1.56)-1.56)*(1-smooth(u))+.086*lift
+    if(portrait&&doorway){
+      // The angle to the centre of the door changes very quickly in
+      // the last metre. Ease the pan over the entire approach instead.
+      p.yaw=start.yaw+turn*smooth(u*(1-u*(1-u)))
+      p.pitch=start.pitch*(1-smooth(u))+.035*lift
+      p.roll=-.004*Math.sign(turn)*lift
+    }
+    p.eye=1.56+((start.eye??1.56)-1.56)*(1-smooth(u))+(portrait?.04:.086)*lift
     p.roll=(p.roll||0)+(start.roll||0)*(1-smooth(u))
     return p
   }
@@ -114,15 +158,16 @@ function approach(start,dest,portrait,doorway){
 // Only the incoming push from a different chapter needs a lens transition.
 // The reversible shaft transfer itself happens entirely behind closed doors.
 function liftFlight(start,zone,dest,portrait,fade,full=false) {
-  const line=full?tracks[dest]:arrivals[dest]
+  const compact=portrait&&!full
+  const line=full?tracks[dest]:compact?portraitArrivals[dest]:arrivals[dest]
   const departTime=zone?.38:0, exit=zone&&depart(start,zone)
   const boarding=zone?{x:lobby.x,z:5.66,yaw:PI,pitch:.097}:start
   const landing=sampleTrack(line,0)
   const seat=onFloor(0,inCar(dest,landing))
   const path=plan(boarding,dest,portrait,null,seat)
-  const approach=zone?(full?2.15:1.04):Math.min(2.67,Math.max(1.4,path.duration))
-  const travel=full?2.86:1.48, boarded=departTime+approach
-  const reveal=boarded+travel,entryTime=full?line.at(-1)[0]:2.91
+  const approach=zone?(full?2.15:compact?.89:1.04):Math.min(compact?2.38:2.67,Math.max(1.4,path.duration))
+  const travel=full?2.86:compact?1.07:1.48, boarded=departTime+approach
+  const reveal=boarded+travel,entryTime=full||compact?line.at(-1)[0]:2.91
   const duration=reveal+entryTime
   return {browsing:!full,duration,seam:departTime||null,boarded,reveal,
     sample(time,s){
@@ -139,7 +184,7 @@ function liftFlight(start,zone,dest,portrait,fade,full=false) {
         path(u,p)
         // Look down the car sooner than the push-in finishes.
         const aim=Math.atan2(sin(PI-boarding.yaw),cos(PI-boarding.yaw))
-        p.yaw=boarding.yaw+aim*smooth(min(1,u*1.22))
+        p.yaw=boarding.yaw+aim*smooth(min(1,u*(compact?1:1.22)))
         p.eye=(boarding.eye??1.56)*(1-smooth(u))+landing.eye*smooth(u)
         s.pose=p
       }else if(t<reveal){
@@ -147,11 +192,11 @@ function liftFlight(start,zone,dest,portrait,fade,full=false) {
         s.liftFrame=rideFrame(0,dest,u)
         s.zone=u<.5?0:dest
         s.pose={...(s.zone?landing:seat)}
-        s.pose.pitch+=.088*sin(PI*u)**2
+        s.pose.pitch+=(compact?.04:.088)*sin(PI*u)**2
       }else{
         const u=clamp((t-reveal)/entryTime,0,1)
         s.zone=dest
-        s.pose=sampleTrack(line,u*line.at(-1)[0])
+        s.pose=sampleTrack(line,u*line.at(-1)[0],compact)
         s.shotTime=tracks[dest].at(-1)[0]-(duration-t)
       }
     }
@@ -175,7 +220,8 @@ function bedroomFlight(start,zone,portrait,fade,full=false){
   const path=plan(aligned,5,portrait,null,throughDoor(enter,true))
   const approach=pre??min(1.16,max(.25,path.lengthMetres*.48))
   const crossingTime=departTime+turnTime+approach
-  const duration=crossingTime+(full?.4:.23)+line.at(-1)[0]
+  const entryTime=portrait&&!full?1.6:line.at(-1)[0]
+  const duration=crossingTime+(full?.4:.23)+entryTime
   return {duration,browsing:!full,seam:departTime||null,crossingTime,
     sample(time,s){
       const t=clamp(time,0,duration)
@@ -199,9 +245,9 @@ function bedroomFlight(start,zone,portrait,fade,full=false){
         s.pose=p
       }else{
         s.zone=5
-        const position=t-(duration-line.at(-1)[0])
+        const position=t-(duration-entryTime)
         s.shotTime=bedroom.track.at(-1)[0]-(duration-t)
-        s.pose=position<0?{...enter,z:8+(line[0][2]-8)*(t-crossingTime)/(full?.4:.23)}:sampleTrack(line,position)
+        s.pose=position<0?{...enter,z:8+(line[0][2]-8)*(t-crossingTime)/(full?.4:.23)}:sampleTrack(line,position*line.at(-1)[0]/entryTime)
       }
     }
   }
@@ -210,12 +256,12 @@ function bedroomFlight(start,zone,portrait,fade,full=false){
 export function browse(start,zone,dest,portrait,fade=0){
   if(dest===5)return bedroomFlight(start,zone,portrait,fade)
   if(serves(dest))return liftFlight(start,zone,dest,portrait,fade)
-  const track=dest===3&&portrait?portraitAisle:arrivals[dest]
+  const track=portrait?portraitArrivals[dest]:arrivals[dest]
   const outgoingZone=zone!==0
   const entering=!!track&&!outgoingZone
   const door=entering&&dest<=3?{x:7.47,z:gateZ(dest),yaw:-PI/2,pitch:0}:null
-  // A studio-to-studio trip never changes scenes, including the long move
-  // around the sign between the desk and the portrait.
+  // A studio-to-studio trip never changes scenes, including a long
+  // move around the sign from one side of the room to the other.
   let studio
   if(!outgoingZone)studio=approach(start,dest,portrait,door)
   else if(!track){
@@ -346,10 +392,7 @@ export function nearby(zone,pose,tall=false){
     if(aim(-b,z+3.39,x,a,3.62))return 0
     const nx=sin(1.4),nz=cos(1.4)
     if(aim(-a*nx-b*nz,(x+4.06)*nx+(z-.07)*nz,(x+4.06)*nz-(z-.07)*nx,a*nz-b*nx,1.15,2.27,tall ? .54 : .72,tall ? 2.9 : 2.41))return 7
-    if(aim(b,-4.04-z,x,a,2.85))return 6
-    if(aim(-b,z+10.19,x,a,1.55,2.42))return 4
     if(aim(b,11.19-z,x-1.65,a,.98,3.6,0,3))return 15
-    if(aim(b,10.9-z,x+2,a,2.16))return 5
     for(const i of [1,2,3]){
       if(aim(a,7.95-x,z-gateZ(i),b,1.44,1.7))return i+10
       if(aim(a,7.88-x,z-gateZ(i),b,3.02))return i

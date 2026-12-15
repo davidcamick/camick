@@ -1,5 +1,5 @@
-/* The glass floats on the optical centre in both walk and scroll modes.
-   Keep its footprint small so the rest of the scene stays in focus. */
+/* Centre each collection on the scene, except where the wall itself
+   is the selector in Original films. */
 .collection-intro{
   position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:2;
   width:clamp(470px,40vw,578px);padding:clamp(24px,2vw,32px);
@@ -32,7 +32,6 @@
 .thumbs button{flex:0 0 calc((100% + var(--gap)) / var(--count) - var(--gap));min-width:0;flex-direction:column;align-items:stretch;scroll-snap-align:start;gap:6px;border-radius:7px}
 .thumbs button:focus-visible{outline-offset:-2px}
 .thumbs button>span{aspect-ratio:1.61;position:relative;overflow:hidden;border-radius:7px;box-shadow:inset 0 0 0 1px #fff2;background:linear-gradient(150deg,#72543e,#19221d)}
-.camp-plate{position:absolute;inset:0;display:grid;place-items:center;background-size:cover;background-position:center 58%;color:var(--paper);font:500 28px var(--mono);text-shadow:0 1px 10px #121824a0}
 .thumbs img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;transition:transform .5s var(--ease)}
 .thumbs img[hidden]{display:none}
 .thumbs span:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 32%,#090805a8);border-radius:inherit;border:1px solid #ffffff1c}
@@ -44,6 +43,8 @@
 .thumbs b{font-size:12px;line-height:1.3;font-weight:500;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .more-thumbs{position:absolute;right:-12px;top:calc(50% - 11px);translate:0 -50%;width:31px;height:31px;background:#211f1ff0;border:1px solid #fff5;border-radius:50%;z-index:1}
 .collection-links,.extras{display:flex;align-items:center;gap:22px}
+.collection-links{margin-top:19px}
+.collection-links button+button{min-height:44px}
 .collection-links .pill{height:45px;min-height:40px;padding:0 18px;font-size:14px;gap:9px}
 .collection-links button+button{font-size:14px;font-weight:500;gap:8px}
 .extras{gap:7px;flex-wrap:wrap}
@@ -56,13 +57,6 @@
 .journey .pane-memory{width:min(540px,90vw)}
 .memory-text{padding:8px 0 16px}
 .memory-text h2{font-size:clamp(32px,4vw,50px)}
-.contact .contact-links{display:grid;gap:0;margin-top:24px}
-.contact .contact-links a{border-top:1px solid #fff3;padding:16px 0;justify-content:flex-start;gap:15px}
-.contact .contact-links a:hover{color:var(--amber)}
-.contact .contact-links a svg{color:#ffc078}
-.contact .contact-links a:last-child{border-bottom:1px solid #fff3}
-.contact-links strong{font-size:14px;width:80px;letter-spacing:-.01em}
-.contact .contact-links a span{margin-left:auto}
 .journey .top-actions{gap:clamp(16px,1.7vw,32px)}
 @media(max-width:1020px){
   .brand span,.chapter .sound>span:last-child{display:none}
@@ -70,57 +64,48 @@
 }
 @media(max-width:835px),(pointer:coarse){
   .journey .scene-cuts,.journey .replay:not(.in-flight),.journey .brand span,.journey .place{display:none}
-  .journey .scroll-tip{left:50%;translate:-50% 0;display:flex;height:43px;gap:10px}
-  .scroll-tip .scroll-word{display:none}
-  .scroll-tip .swipe-word{display:inline}
-  .scroll-tip .mouse{border:0;height:19px;width:12px}
-  .scroll-tip .mouse:before{width:8px;height:8px;rotate:45deg;background:none;border-bottom:1.5px solid;border-right:1.5px solid;border-radius:0;animation:swipe-hint 1.9s ease-in-out infinite}
-  @keyframes swipe-hint{0%,100%{transform:translate(0,0)}45%{transform:translate(4px,4px)}}
-  .journey.chapter:not(.broadcast) .game-view{top:calc(var(--top) + 52px)}
   .journey .collection-intro{width:min(440px,calc(100% - 28px));padding:19px;border-radius:23px}
   .collection-intro h2{font-size:clamp(30px,8.5vw,39px);margin:11px 0 7px}
   .collection-intro p{font-size:14px;line-height:1.38}
   .collection-intro .edition{font-size:9px;letter-spacing:.05em;gap:6px}
   .collection-intro .edition i{width:10px}
   .reel-rail,.extras{margin:14px 0}
-  .thumbs{--gap:6px}
-  .thumbs b{font-size:11px}
-  .thumbs small{font-size:9px;bottom:6px;right:5px}
-  .thumbs svg{left:5px;bottom:5px;width:12px}
-  .extras button{font-size:12px;padding:10px 8px}
-  .collection-links{gap:17px}
-  .collection-links .pill{font-size:13px;height:42px;padding:0 15px}
+  .thumbs{--gap:10px;touch-action:pan-x pinch-zoom;padding-bottom:2px}
+  .thumbs button{flex-basis:clamp(123px,45%,179px);gap:7px}
+  .thumbs button>span{border-radius:10px}
+  .thumbs b{font-size:14px;line-height:1.45;letter-spacing:-.02em}
+  .thumbs small{font-size:11px;bottom:8px;right:8px}
+  .thumbs svg{left:8px;bottom:8px;width:16px;height:16px}
+  .rail-track{height:3px;margin:9px 0 0;background:#fff2;border-radius:3px;overflow:hidden}
+  .rail-track i{height:100%;background:#ffd09a;display:block;border-radius:inherit}
+  .collection-links{gap:17px;margin-top:14px}
+  .collection-links .pill{font-size:13px;height:44px;padding:0 15px}
   .collection-links button+button{font-size:13px}
-  .journey .top-actions{gap:11px}
-  .journey .sound{width:30px}
   .journey .sound>span:last-child{display:none}
-  .journey .menu-button{height:38px;padding:0 13px;gap:9px}
+  .journey .menu-button{height:44px;padding:0 14px;gap:9px}
   .journey .contact-links a span{font-size:13px}
 }
 @media(max-width:370px){
   .journey .brand img{width:36px}
   .journey .collection-intro{padding:14px}
   .journey .menu-button i{display:none}
-  .journey .top-actions{gap:9px}
   .collection-links{gap:11px}
   .collection-links .pill{padding:0 11px}
   .collection-links button+button{font-size:12px}
   .collection-intro .edition{font-size:8px}
-  .extras button{font-size:11px;padding:9px 6px}
 }
 @media(max-height:650px){
   .journey .collection-intro{width:min(440px,calc(100% - 28px));padding:min(4vw,18px)}
   .collection-intro h2{font-size:30px;margin:8px 0 5px}
   .collection-intro p{font-size:13px}
   .reel-rail,.extras{margin:10px 0}
-  .collection-links .pill{height:39px}
+  .collection-links .pill{height:44px}
   .journey .collection-intro~.stick-label{display:none}
 }
 @media(max-height:550px){
   .journey .collection-intro{width:min(410px,calc(100% - 28px));padding:14px;border-radius:19px}
-  .journey .collection-intro .edition,.journey .collection-intro .thumbs b{display:none}
-  .journey .collection-intro .extras{margin:8px 0;gap:5px}
-  .journey .collection-intro .extras button{padding:8px;font-size:11px}
+  .journey .collection-intro .edition{display:none}
+  .journey .collection-intro .thumbs b{font-size:12px}
   .journey .collection-intro h2{margin-top:0;font-size:26px}
   .journey .collection-intro p{font-size:12px}
   .journey .collection-intro .quiet-scene{top:1px;right:1px}
@@ -161,3 +146,119 @@
   .lift-controls button{font-size:13px;padding:7px 9px;gap:6px}
 }
 @media(max-height:500px){.lift-controls{bottom:50%;translate:-50% 50%}}
+/* Lower controls leave the model and in-world screens unobstructed. */
+.journey .scene-dock{
+  top:auto;bottom:calc(var(--base) + 56px);translate:-50% 0;
+  width:min(714px,calc(100% - 36px));padding:12px 54px 12px 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;border-radius:24px
+}
+.scene-dock .dock-title h2{margin:0;font-size:clamp(21px,2.2vw,30px);white-space:nowrap}
+.scene-dock .collection-links{margin:0;gap:20px}
+.scene-dock .collection-links button{white-space:nowrap}
+.scene-dock .quiet-scene{top:50%;translate:0 -50%;right:6px}
+.scene-dock .collection-links button:not(.pill) svg{color:#ffbc77}
+@media(max-width:835px),(pointer:coarse){
+  .tour-nav{
+    position:absolute;left:50%;translate:-50% 0;bottom:var(--base);z-index:3;
+    display:grid;grid-template-columns:1fr 1.18fr 1fr;align-items:center;width:min(419px,calc(100% - 32px));
+    border-radius:40px;padding:6px;background:linear-gradient(120deg,#211f1ec9,#0d0e11d6);
+    -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid #ffffff47;
+    box-shadow:inset 0 1px 1px #ffffff21,0 5px 30px #0004;touch-action:pan-x
+  }
+  .tour-nav button{height:46px;gap:8px;border-radius:34px;font-size:15px;font-weight:500;letter-spacing:-.016em}
+  .tour-nav button:disabled{cursor:default;opacity:.47}
+  .tour-nav button:last-child{color:#151311;background:var(--paper);font-weight:600}
+  .tour-nav button:first-child:active:not(:disabled){background:#fff2}
+  .tour-progress{display:grid;gap:6px;justify-items:center}
+  .tour-progress .mono{display:flex;align-items:center;font-size:12px;font-weight:600;letter-spacing:.045em;gap:5px}
+  .tour-progress em{font-style:normal;color:#e2dbd4;font-weight:400}
+  .tour-progress div{display:flex;gap:3px;width:75%;max-width:92px}
+  .tour-progress i{flex:1;height:3px;background:#fff4;border-radius:4px;overflow:hidden}
+  .tour-progress i.visited{background:#ffbe79}
+  .journey:has(.tour-nav) .actions{top:auto;bottom:calc(var(--base) + 80px);transform:none}
+  .journey:has(.tour-nav) .chapter-name{top:auto;bottom:calc(var(--base) + 141px);translate:-50% 0}
+  .journey .tour-meter{bottom:0}
+  .journey .replay.in-flight{height:44px;font-size:11px}
+  .journey .scene-dock{
+    width:min(425px,calc(100% - 28px));bottom:calc(var(--base) + 75px);padding:14px 16px;
+    align-items:stretch;flex-direction:column;gap:10px;border-radius:22px
+  }
+  .scene-dock .quiet-scene{top:0;translate:0}
+  .scene-dock .collection-links{justify-content:space-between;gap:8px}
+  .scene-dock .collection-links button{gap:5px}
+  .scene-dock .collection-links .pill{padding:0 12px}
+  .scene-dock .collection-links button:first-child svg{display:none}
+  .collection-intro .quiet-scene{width:44px;height:44px}
+  .journey .top-actions{gap:6px}
+  .journey .sound,.journey .social-toggle{width:44px}
+}
+@media(max-width:375px){
+  .journey .scene-dock{padding:12px}
+  .scene-dock .collection-links button svg{display:none}
+  .scene-dock .collection-links .pill{padding:0 10px;font-size:12px}
+  .tour-nav button{font-size:14px;gap:5px}
+  .tour-progress .mono{font-size:10px}
+  .journey .top-actions{gap:3px}
+}
+@media(max-height:650px) and (max-width:835px){
+  .journey .collection-intro:not(.scene-dock) .thumbs button>span{height:clamp(56px,11dvh,80px);aspect-ratio:auto}
+  .journey .collection-links{margin-top:10px}
+  .journey .scene-dock .collection-links{margin-top:0}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .journey:has(.tour-nav){--top:max(4px,env(safe-area-inset-top));--base:max(5px,env(safe-area-inset-bottom))}
+  .journey .tour-nav{width:min(350px,90vw);padding:3px}
+  .journey .tour-nav button{height:44px}
+  .journey:has(.tour-nav) .actions{bottom:calc(var(--base) + 59px)}
+  .journey:has(.tour-nav) .chapter-name{bottom:calc(var(--base) + 110px)}
+  .journey:has(.tour-nav) .collection-intro:not(.scene-dock){top:49%;padding:10px 16px}
+  .journey:has(.tour-nav) .collection-intro:not(.scene-dock) p{display:none}
+  .journey:has(.tour-nav) .collection-intro .thumbs button>span{height:clamp(40px,14dvh,65px);aspect-ratio:auto}
+  .journey:has(.tour-nav) .thumbs button{gap:3px;flex-basis:38%}
+  .journey:has(.tour-nav) .rail-track{margin-top:4px}
+  .journey:has(.tour-nav) .collection-intro .reel-rail{margin:5px 0}
+  .journey:has(.tour-nav) .collection-links{margin:4px 0 0}
+  .journey:has(.tour-nav) .scene-dock{padding:3px 44px 3px 10px;bottom:calc(var(--base) + 55px)}
+  .journey:has(.tour-nav) .scene-dock .collection-links{margin:0}
+  .journey:has(.tour-nav) .scene-dock h2{display:none}
+  .journey:has(.tour-nav) .scene-dock .dock-title{position:absolute;inset:0;pointer-events:none}
+  .journey:has(.tour-nav) .scene-dock .quiet-scene{pointer-events:auto;top:3px}
+}
+.scene-dock.dock-lab,.scene-dock.dock-camp{flex-wrap:wrap;row-gap:9px}
+.scene-dock.dock-camp p,.scene-dock .extras{width:100%;order:3;margin:0}
+.scene-dock.dock-camp p{font-size:15px}
+.scene-dock .extras{flex-wrap:nowrap;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x pinch-zoom}
+.scene-dock .extras button{white-space:nowrap;scroll-snap-align:start;min-height:44px;flex-shrink:0;padding:0 12px}
+.scene-dock .extras button:focus-visible{outline-offset:-2px}
+@media(min-width:836px) and (pointer:fine){
+  .journey .dock-faith{bottom:var(--base);max-width:min(660px,76vw)}
+  .journey:has(.dock-faith) .bottom .scroll-tip{display:none}
+  .journey:has(.dock-faith) .walk-toggle .keys{display:none}
+  .journey .dock-lab,.journey .dock-camp{padding:10px 51px 10px 20px}
+  .journey .dock-lab .quiet-scene,.journey .dock-camp .quiet-scene{top:10px;translate:0}
+  .journey .dock-lab .extras{justify-content:space-between}
+}
+@media(max-width:835px),(pointer:coarse){
+  .scene-dock.dock-camp p,.scene-dock .extras{order:0}
+  .journey .scene-dock.dock-lab,.journey .scene-dock.dock-camp{flex-wrap:nowrap}
+  .journey .scene-dock.dock-camp p{font-size:14px}
+  .journey .scene-dock:not(.dock-films) .collection-links{justify-content:flex-start;gap:clamp(13px,6vw,29px)}
+  .scene-dock .extras button{padding:0 10px;font-size:13px}
+  .scene-dock .extras{mask-image:linear-gradient(90deg,#000 94%,transparent);padding-right:16px}
+  .journey .dock-faith .quiet-scene{top:7px;right:3px}
+  .journey .dock-faith{padding:7px 52px 7px 12px;width:fit-content;max-width:calc(100% - 24px)}
+  .journey .dock-faith .dock-title{position:absolute;inset:0;pointer-events:none}
+  .dock-faith .quiet-scene{pointer-events:auto}
+  .dock-faith h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@media(max-width:375px){
+  .journey .scene-dock:not(.dock-films) .collection-links{gap:12px}
+  .journey .scene-dock .collection-links button{font-size:12px}
+}
+@media(max-height:650px){
+  .journey .dock-camp p{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .journey:has(.tour-nav) .scene-dock .extras{display:none}
+  .journey:has(.tour-nav) .scene-dock:not(.dock-films) .collection-links{justify-content:center}
+}

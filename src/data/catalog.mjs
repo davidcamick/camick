@@ -81,7 +81,7 @@ export const chapters = [
   },
   {
     id: 'camp', name: 'About me', title: 'David Camick', category: 'About me',
-    intro: 'I grew up near Atlanta. Now I’m a public health major on the pre-med track at the University of Alabama. I plan to become a pediatric endocrinologist.',
+    intro: 'I’m a public health major on the pre-med track at the University of Alabama. I plan to become a pediatric endocrinologist.',
     detail: 'My Catholic faith is central to my life. Outside of class, I travel with Alabama Football, film shows in Tuscaloosa and build apps for the people I work with.',
     films: [],
   },

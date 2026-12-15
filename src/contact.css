@@ -1,0 +1,67 @@
+.panel.pane-continue{width:min(545px,94vw)}
+.destinations{padding:0 4px 10px}
+.destinations button{
+  display:grid;grid-template-columns:90px 1fr auto;align-items:center;gap:19px;text-align:left;
+  width:100%;padding:17px 0;border-top:1px solid #fff3
+}
+.destinations button:last-child{padding-bottom:0}
+.destinations img{width:100%;height:72px;object-fit:cover;border-radius:11px}
+.destinations button:last-child img{object-position:50% 30%}
+.destinations button span{font-size:14px;line-height:1.35;color:#ddd}
+.destinations button strong{font-size:24px;font-weight:500;letter-spacing:-.035em;display:block;color:var(--paper);margin-bottom:4px}
+.destinations svg,.contact h2 span,.direct-lines a svg:first-child,.contact-work small{color:var(--amber)}
+.destinations button:hover strong,.direct-lines a:hover,.contact-tail button:hover{color:var(--amber)}
+
+.panel.pane-contact{width:min(93vw,1030px);background:linear-gradient(110deg,#201c1c,#141414ed 72%);--inset:clamp(17px,2vw,30px)}
+.pane-contact .contact{display:grid;grid-template-columns:minmax(0,1fr) 1.2fr;gap:clamp(24px,4vw,62px);padding:0}
+.contact figure{position:relative;margin:0;border-radius:16px;overflow:hidden;isolation:isolate}
+.contact figure img{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-1;animation:portrait-in .96s var(--ease)}
+@keyframes portrait-in{from{transform:scale(1.065)}}
+.contact figcaption{
+  display:grid;align-content:end;gap:9px;padding:24px;letter-spacing:-.04em;
+  height:100%;font-size:clamp(25px,2.6vw,42px);font-weight:550;
+  background:linear-gradient(0deg,#090706da,transparent 48%)
+}
+.contact figcaption span{display:flex;align-items:center;gap:10px}
+.contact-copy{min-width:0;padding:8px 1.3vw 0 0}
+.panel .contact h2{font-size:clamp(48px,5.75vw,86px);margin:0 0 16px;letter-spacing:-.068em}
+.contact-copy .direct-lines{margin-top:26px;border-block:1px solid #fff3}
+.direct-lines>div{display:flex;align-items:center;gap:14px}
+.direct-lines a{display:flex;flex:1;gap:15px;min-height:60px;justify-content:flex-start;font-size:clamp(18px,1.6vw,24px);letter-spacing:-.034em}
+.direct-lines a svg{width:20px;height:20px}
+.direct-lines a svg:last-child{margin-left:auto}
+.direct-lines>div a svg:last-child{margin-left:0;width:16px;height:16px}
+.direct-lines>div button{width:44px;height:44px;border-radius:50%;background:#fff1}
+.direct-lines>div button:hover,.contact-work :is(a,button):hover{background:#fff2}
+.direct-lines>a{border-top:1px solid #fff3}
+.direct-lines [role=status]:not(:empty){display:block;font-size:13px;color:var(--amber);padding-bottom:10px}
+.contact-work,.contact-tail{display:flex;align-items:center;gap:12px}
+.contact-work{margin-top:20px}
+.contact-work>*{min-height:45px;font-size:15px;border-radius:50px;border:1px solid #fff4;padding:0 19px}
+.contact-work small{font-size:10px}
+.contact-tail{justify-content:space-between;flex-wrap:wrap;margin-top:20px;gap:0 10px}
+.contact-tail button{font-size:14px;letter-spacing:-.015em;min-height:44px}
+.contact-tail button:first-child{color:#ccc}
+@media(max-width:760px){
+  .pane-contact .contact{grid-template-columns:1fr;gap:18px}
+  .contact figure{height:clamp(110px,22dvh,230px);border-radius:13px}
+  .contact figcaption{padding:14px;font-size:23px;gap:4px;text-shadow:0 1px 5px #0008;background:linear-gradient(35deg,#060404c9,transparent 68%)}
+  .contact-copy{padding:0}
+  .panel .contact h2{font-size:clamp(37px,10.3vw,58px);margin-bottom:10px}
+  .panel .contact p:not(.mono){font-size:15px;line-height:1.36}
+  .contact-copy .direct-lines,.contact-work{margin-top:15px}
+  .direct-lines a{font-size:18px;min-height:50px;gap:10px}
+  .direct-lines>div{gap:5px}
+  .contact-work{gap:8px}
+  .contact-work>*{flex:1;font-size:14px;gap:7px;white-space:nowrap;padding:0 7px}
+  .contact-tail{margin-top:10px}
+  .contact-tail button{font-size:13px;gap:4px}
+  .destinations button{grid-template-columns:68px 1fr auto;gap:13px}
+  .destinations button strong{font-size:21px}
+  .destinations button span{font-size:13px}
+}
+@media(max-width:375px){
+  .destinations button{grid-template-columns:1fr auto}
+  .destinations img,.direct-lines>div a svg:last-child,.contact-work small{display:none}
+  .contact-tail button{font-size:12px}
+}

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { chapters } from '../data/catalog.mjs'
 import { filmScreen } from '../world/filmScreen.js'
 import { concrete } from '../studio/materials.js'
-import { archive, piers, choirLift } from './cathedralPath.mjs'
+import { archive, piers, choirLift, pewRows } from './cathedralPath.mjs'
 
 const {PI,sin,cos,hypot}=Math
 const tau=2*PI,sides=[-1,1]
@@ -190,8 +190,8 @@ function surfaces(rose,lights,mobile){
             (1.+(h-.0016)*190.),paint,marble);
           shade=.91-.63*spot(x-4.6,.86)*spot(pier,.78);
           shade*=1.-.66*smoothstep(1.31,1.91,x)*(1.-smoothstep(3.32,4.11,x))
-            *smoothstep(9.72,10.8,z)*(1.-smoothstep(20.31,21.33,z));
-          shade*=1.-.63*spot(P.x-3.25,.44)*smoothstep(2.9,3.9,z)*(1.-smoothstep(9.38,10.42,z));
+            *smoothstep(9.72,10.8,z)*(1.-smoothstep(${pewRows.at(-1).toFixed(3)},${(pewRows.at(-1)+.96).toFixed(3)},z));
+          shade*=1.-.63*spot(P.x-3.39,.44)*smoothstep(16.42,17.4,z)*(1.-smoothstep(21.78,22.5,z));
           shade*=1.-.57*spot(P.x+3.21,.64)*spot(z-4.42,1.22);
           shade*=.45+.55*smoothstep(2.24,2.86,z);
         }
@@ -511,8 +511,8 @@ function sanctuary(kit){
     candle(3.483*s,1.73,.483,.544)
   }
   // Oak pews with book rests, kneelers, end caps and cross inlays.
-  for(const s of sides)for(let i=0;i<10;i++){
-    const z=10.652+1.084*i,x=s*2.624
+  for(const s of sides)for(const z of pewRows){
+    const x=s*2.624
     box(oak,[x,.461,z],[2.262,.095,.433])
     box(walnut,[x,.731,z+.216],[2.285,.562,.073],0,.125)
     box(oak,[x,1.026,z+.251],[2.33,.084,.103])
@@ -601,8 +601,8 @@ function screenings(scene,kit,invalidate){
     for(const s of sides){
       box(brass,at(s*(w/2+.021),0,-.006),[.033,h+.058,.035],yaw)
       box(brass,at(0,s*(h/2+.019),-.006),[w+.068,.035,.036],yaw)
-      const [u,,v]=at(s*.74,0,-.097)
-      post(brass,u,v,0,.82,.041)
+      const [u,,v]=at(s*w*.38,0,-.097)
+      post(brass,u,v,0,y-h/2-.28,.041)
       box(bronze,[u,.048,v],[.223,.095,.5],yaw)
     }
     const filmPlane=filmScreen(film,w,h,invalidate)

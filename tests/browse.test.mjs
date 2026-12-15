@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browse, rewind, reverseFlight, advance, crossing, endpoint, guide, isVenue, tracks } from '../src/venues/routes.mjs'
+import { browse, rewind, reverseFlight, advance, crossing, endpoint, guide, isVenue, tracks, shot, locationLabel } from '../src/venues/routes.mjs'
 import { scrollDrive } from '../src/world/scrollDrive.mjs'
 import { suiteInside } from '../src/venues/suitePath.mjs'
 import { clubInside } from '../src/dimes/backPath.mjs'
@@ -116,6 +116,42 @@ test('both side screens cross the phone view while the camera advances down the 
   }
 })
 
+test('portrait arrivals shorten every chapter, limit banking and avoid abrupt turns',()=>{
+  for(let dest=1;dest<=6;dest++){
+    const from=dest-1
+    const trip=browse(endpoint(from,true),from,dest,true)
+    assert.ok(trip.duration<4.5&&trip.duration<browse(endpoint(from),from,dest,false).duration)
+    let prev
+    for(let i=0;i<trip.duration*60;i++){
+      const s={}
+      trip.sample(i/60,s)
+      assert.ok(Math.abs(s.pose.roll||0)<.01)
+      if(prev?.zone===s.zone){
+        assert.ok(Math.abs(s.pose.yaw-prev.pose.yaw)*60<1.5)
+        assert.ok(Math.abs(s.pose.pitch-prev.pose.pitch)*60<.35)
+      }
+      prev=s
+    }
+  }
+})
+
+test('guided bedroom visits leave the printer, Lion and Atlanta to free exploration',()=>{
+  for(const [title,t] of bedroom.cuts){
+    const {x,z}=shot(5,t)
+    assert.equal(locationLabel(5,z,x),title)
+  }
+  for(const plan of [browse,guide]){
+    const trip=plan(endpoint(4),4,5,true)
+    for(let i=0;i<trip.duration*60;i++){
+      const s={}
+      trip.sample(i/60,s)
+      if(s.zone!==5)continue
+      assert.doesNotMatch(locationLabel(5,s.pose.z,s.pose.x),/printer|Lion|Atlanta/)
+      assert.ok(![51,54,55].includes(bedroom.nearby(s.pose)))
+    }
+  }
+})
+
 test('reversing twice retraces the same path on either side of a world change',()=>{
   for(const [from,to] of [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]]){
     const start=endpoint(from),away=browse(start,zone(from),to,false)
@@ -157,6 +193,20 @@ test('scrolling harder accelerates in-flight motion with frame-rate-independent 
     return elapsed
   }
   near(run(30),run(120))
+})
+
+test('a repeat swipe eases into its boost at the same pace across frame rates',()=>{
+  function travel(hz){
+    const drive=scrollDrive()
+    assert.equal(drive.input(200,0,1,true),1)
+    assert.equal(drive.input(200,250,.1,true),0)
+    let elapsed=drive.step(1/hz)
+    assert.ok(elapsed*hz<1.15)
+    for(let i=1;i<hz;i++)elapsed+=drive.step(1/hz)
+    assert.ok(elapsed>1.35&&elapsed<1.55)
+    return elapsed
+  }
+  near(travel(30),travel(120))
 })
 
 test('continued wheel or touch input can carry into another chapter without idle time',()=>{

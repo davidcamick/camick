@@ -2,7 +2,7 @@ import { throughDoor } from './venues/bedroomPath.mjs'
 import { cabinZone, floors, inCar, onFloor, rideFrame } from './studio/elevator.mjs'
 import { useEffect, useRef, useState } from 'react'
 import { chapters, films, instagram, indexOfFilm } from './data/catalog.mjs'
-import { backstage, address, route, clamp, max } from './world/route.mjs'
+import { backstage, address, route, clamp, max, tourStep } from './world/route.mjs'
 import { homeViews, houseArea, bearing, elevation, panTelescope } from './studio/house.mjs'
 import { isPortrait, plan } from './studio/motion.mjs'
 import { atCollection, studioExit, browse, rewind, reverseFlight, guide, endpoint, shot, advance, crossing, nearby, locationLabel, isVenue, cuts } from './venues/routes.mjs'
@@ -12,6 +12,7 @@ import { createSound } from './world/sound'
 import { bootProgress,finishBoot } from './studio/boot'
 const current=()=>address(location.hash || location.pathname)
 const portrait=()=>isPortrait(innerWidth/innerHeight)
+const compactControls=()=>matchMedia('(pointer:coarse), (max-width:835px)')
 const overlook=place=>({
   ...(homeViews[place]||backstage.find(room=>room.id===place)?.pose),
   ...(place==='fireside'&&portrait()?{yaw:Math.PI-.105}:{})
@@ -53,6 +54,7 @@ export function useJourney(canvas){
   const [locked,setLocked]=useState(false),[focus,setFocus]=useState(-1)
   const [touring,setTouring]=useState(false),[zone,setZone]=useState(isVenue(initial)?initial:0)
   const [following,setFollowing]=useState(false)
+  const [compact,setCompact]=useState(()=>compactControls().matches)
   const [scoping,setScoping]=useState(false)
   const [summary,setSummary]=useState(!!initial&&!annex)
   const [scrollOnly,setScrollOnly]=useState(()=>!!initial&&matchMedia('(pointer:coarse)').matches)
@@ -196,7 +198,10 @@ export function useJourney(canvas){
   function go(i,method='pushState',replay=false,instant=false,scrolling=false){
     const fade=s.cut,dest=clamp(i),prior=s.tour
     const backwards=!prior&&!s.walking&&!s.social&&s.onTrack&&s.zone===dest+1
-    if(dest!==s.index&&dest!==0&&!s.walking&&matchMedia('(pointer:coarse)').matches){
+    if(!dest&&s.scrollOnly){
+      s.scrollOnly=false
+      setScrollOnly(false)
+    }else if(dest!==s.index&&dest!==0&&!s.walking&&matchMedia('(pointer:coarse)').matches){
       s.scrollOnly=true
       setScrollOnly(true)
     }
@@ -217,6 +222,21 @@ export function useJourney(canvas){
       setTouring(true)
     }
     change(dest,'',method)
+  }
+  function step(direction,scrolling=false){
+    const [dest,dialog]=tourStep(s.index,direction)
+    if(dialog){
+      // A second swipe can finish the flight. Never cover the film wall
+      // with a choice while the camera is still coming down the aisle.
+      if(s.tour){land(dest);if(scrolling)return}
+      open(dialog)
+    }else if(dest!==s.index)go(dest,'pushState',false,false,scrolling)
+  }
+  function exploreHere(){
+    s.scrollOnly=false
+    setScrollOnly(false)
+    close()
+    mode(true,true)
   }
   // Optional studio destinations share zone zero. A menu visit glides through
   // the real door, while a shared link starts at the view with walk enabled.
@@ -312,7 +332,10 @@ export function useJourney(canvas){
     else {s.selectedProject=code-40;open('gallery')}
   }
   function openPrint(hit){
-    if(hit?.keepsake!=null){detail(hit.keepsake);return true}
+    if(hit?.keepsake!=null){
+      if(!s.walking&&[51,54,55].includes(hit.keepsake))return false
+      detail(hit.keepsake);return true
+    }
     if(hit?.project!=null){detail(40+hit.project);return true}
     if(hit?.profile){
       unlock(s)
@@ -331,7 +354,7 @@ export function useJourney(canvas){
   function activate(){
     if(s.walking&&s.focus>=40){detail(s.focus);return}
     if(s.walking&&s.cabin)return
-    if(s.walking&&!s.zone&&(s.focus===5||s.focus===15)){
+    if(s.walking&&!s.zone&&s.focus===15){
       go(5)
       return
     }
@@ -339,7 +362,7 @@ export function useJourney(canvas){
       telescope(!s.telescope)
       return
     }
-    if(s.walking&&s.focus===8){
+    if(s.walking&&s.focus===8&&!compactControls().matches){
       mode(false)
       land(1)
       followGame(true)
@@ -368,6 +391,12 @@ export function useJourney(canvas){
     let disposed=false,raf,last=performance.now(),drag,wasPortrait=portrait()
     const node=canvas.current
     const query=matchMedia('(prefers-reduced-motion: reduce)')
+    const controls=compactControls()
+    const changeControls=()=>{
+      setCompact(controls.matches)
+      if(controls.matches&&s.followGame)followGame(false)
+      s.invalidate=true
+    }
     const invalidate=()=>s.invalidate=true
     const preference=()=>{
       s.sunrise=1
@@ -462,7 +491,7 @@ export function useJourney(canvas){
         const boarded=board()
         const portal=boarded?-1:crossing(s.zone,s.pose)
         if(portal>0&&(portal===15||s.zone===5||t-(s.crossed||0)>490))transfer(portal)
-        const atWindow=s.zone===1&&s.pose.z<1.76&&Math.cos(s.pose.yaw)>.72&&
+        const atWindow=s.zone===1&&!controls.matches&&s.pose.z<1.76&&Math.cos(s.pose.yaw)>.72&&
           s.pose.pitch<.12&&s.pose.pitch>-.93
         const hit=boarded?-1:atWindow?8:nearby(s.zone,s.pose,innerWidth/innerHeight<.635)
         const next=s.zone===5&&hit===10?-1:hit
@@ -472,7 +501,7 @@ export function useJourney(canvas){
         }
         if(!s.arrived&&atCollection(s.zone,s.pose)){
           s.arrived=true
-          overview(true)
+          if(s.zone!==1)overview(true)
         }
         s.sound?.step(s.speed)
       }else if(s.tour&&!s.page&&!s.loadingClub&&!s.boothOpen){
@@ -560,7 +589,8 @@ export function useJourney(canvas){
       if(e.repeat)return
       const forward=['ArrowDown','ArrowRight','PageDown'].includes(e.key)
       if(forward||['ArrowUp','ArrowLeft','PageUp'].includes(e.key)){
-        e.preventDefault();go(forward&&s.index===max?0:s.index+(forward?1:-1))
+        if(e.target.closest?.('.thumbs,.extras')&&['ArrowLeft','ArrowRight'].includes(e.key))return
+        e.preventDefault();step(forward?1:-1)
       }else if(e.key==='Home')go(0)
       else if(e.key==='End')go(max)
       else if(e.key==='Escape'&&s.overview)overview(false)
@@ -577,8 +607,7 @@ export function useJourney(canvas){
     const up=e=>s.keys.delete(e.code)
     function travel(delta,swipe=false){
       const dir=s.drive.input(delta,performance.now(),s.tour?s.progress:1,swipe)
-      const dest=dir>0&&s.index===max?0:clamp(s.index+dir)
-      if(dir&&dest!==s.index)go(dest,'pushState',false,false,true)
+      if(dir)step(dir,true)
     }
     function scroll(e){
       if(s.warming||(s.world&&!s.entered)||s.boothOpen||s.page||e.ctrlKey||Math.abs(e.deltaY)<Math.abs(e.deltaX))return
@@ -616,7 +645,7 @@ export function useJourney(canvas){
     function down(e){
       if(s.boothOpen||s.page||s.warming||e.button!==0)return
       if(e.target!==node){
-        if(!s.walking&&e.pointerType==='touch'&&e.target.closest?.('.collection-intro,.scroll-tip,.actions')){
+        if(!s.walking&&e.pointerType==='touch'&&e.target.closest?.('.collection-intro,.scroll-tip,.actions,.tour-nav')){
           drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,onPanel:true}
         }
         return
@@ -676,6 +705,7 @@ export function useJourney(canvas){
     document.addEventListener('pointerlockchange',lockChange)
     document.addEventListener('pointerlockerror',lockError)
     query.addEventListener('change',preference)
+    controls.addEventListener('change',changeControls)
     raf=requestAnimationFrame(tick)
     return ()=>{
       disposed=true;cancelAnimationFrame(raf)
@@ -685,8 +715,9 @@ export function useJourney(canvas){
       document.removeEventListener('pointerlockchange',lockChange)
       document.removeEventListener('pointerlockerror',lockError)
       query.removeEventListener('change',preference)
+      controls.removeEventListener('change',changeControls)
       unlock(s);s.world?.dispose();s.world=null;s.sound?.dispose();s.sound=null
     }
   },[])
-  return {cabin,chooseFloor,summary,overview,scrollOnly,visit,scoping,replaying:!!s.tour?.full,focusedTitle,following,followGame,clubView,preparing,openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking&&s.zone?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
+  return {compact,step,exploreHere,cabin,chooseFloor,summary,overview,scrollOnly,visit,scoping,replaying:!!s.tour?.full,focusedTitle,following,followGame,clubView,preparing,openPrint,selectedFilm:s.selectedFilm,social,showProfile,zone,spot,seek,touring,leaveWalk,backToStudio:()=>walking&&s.zone?transfer(10):go(0),finish:()=>land(s.index),replay:()=>go(s.index,'replaceState',true),index,chapter:chapters[index],page,open,close,go,mode,walking,audio,toggleSound,graphics,state:s,focus,locked,activate}
 }
