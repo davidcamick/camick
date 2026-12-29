@@ -25,7 +25,7 @@ test('mobile photo previews stay small and portable reviews reuse the originals'
   for(const photo of aboutPhotos)assert.equal(photoPreview(photo,true),photo.src)
 })
 
-test('each phone collection has local thumbnails and stays under 160 KiB',t=>{
+test('each phone collection reuses small posters and stays under 256 KiB',t=>{
   globalThis.window={}
   t.after(()=>{delete globalThis.window})
   const collections=[...chapters.filter(c=>c.films.length).map(c=>c.films.map(f=>f.poster)),
@@ -36,10 +36,12 @@ test('each phone collection has local thumbnails and stays under 160 KiB',t=>{
       const path=cardImage(src)
       const image=readFileSync('public'+path)
       assert.equal(image.toString('ascii',8,12),'WEBP',path)
+      if(src.startsWith('/assets/portfolio/')&&readFileSync('public'+src).length<=50*1024)
+        assert.equal(path,src,'reuse the original poster for '+src)
       assert.equal(cardImage(src,false),src)
       bytes+=image.length
     }
-    assert.ok(bytes<160*1024,sources[0]+' collection exceeds 160 KiB')
+    assert.ok(bytes<256*1024,sources[0]+' collection exceeds 256 KiB')
   }
   window.__camickFiles={}
   for(const src of collections.flat())assert.equal(cardImage(src),src)

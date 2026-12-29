@@ -17,7 +17,7 @@
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <style>
     html,body {margin:0;background:#0c0b0c}
-    #studio-cover {position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+    #studio-cover img {position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
     #first-light {
       color-scheme:light; color:#080808; background:#fff; position:fixed; inset:0; z-index:100;
       display:grid; place-items:center; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -83,6 +83,16 @@
   </template>
 </head>
 <body>
+  <!-- Match MobileStage's sources. Inert templates avoid speculative image
+       downloads on the desktop tour and on direct links to other rooms. -->
+  <template id="studio-template">
+    <picture id="studio-cover">
+      <source type="image/avif" media="(orientation:landscape)" srcset="/assets/tour/studio-wide.avif">
+      <source type="image/avif" srcset="/assets/tour/studio.avif">
+      <source media="(orientation:landscape)" srcset="/assets/tour/studio-wide.webp">
+      <img fetchpriority="high" src="/assets/tour/studio.webp" alt="">
+    </picture>
+  </template>
   <script>
     // Choose once, before fetching the application. A phone can paint the
     // actual opening shot while JS is still in flight. Skip it on deep links.
@@ -94,12 +104,7 @@
       document.documentElement.dataset.mobileTour = ''
       document.querySelector('meta[name="theme-color"]').content = '#141311'
       if (location.pathname === '/' && !location.hash) {
-        const cover = new Image()
-        cover.id = 'studio-cover'
-        cover.alt = ''
-        cover.fetchPriority = 'high'
-        cover.src = '/assets/tour/studio' + (innerWidth > innerHeight ? '-wide' : '') + '.webp'
-        document.body.prepend(cover)
+        document.body.prepend(document.getElementById('studio-template').content)
       }
     } else {
       document.body.prepend(template.content)

@@ -51,9 +51,12 @@ function inscription(value,w,h,y){
   return mesh
 }
 
-export function room(invalidate,entrances){
+export function room(invalidate,entrances,recording=false){
   const inside=new T.Group(), boxes=[], batches=new Map()
   const walls=standard(0xffffff,1,0,concrete()), slab=standard(0xffffff,1,0,concrete(true))
+  // Preserve the seams and trowel marks without sparkling highlights
+  // from subpixel bumps in the compressed mobile shots.
+  if(recording){walls.bumpScale=.22;slab.bumpScale=.12}
   const aluminum=standard(0x343431,.32,.65), shadow=standard(0x24221f), tie=standard(0x625e57)
   const amber=new T.MeshBasicMaterial({color:new T.Color(6,3.6,1.45)})
   const cedar=[0x865633,0x734727,0x674428,0x895c3d,0x7c4a2d].map(c=>standard(c,.41))

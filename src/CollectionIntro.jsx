@@ -16,7 +16,26 @@ const labOrder=[2,1,4,3,0]
 
 function PreviewStack({j}){
   const {chapter}=j
-  const start=useRef(null)
+  const start=useRef(null),list=useRef(null)
+  // Native lazy loading reaches well beyond this short scroll area. Keep
+  // unseen artwork off the connection if someone moves to the next room.
+  const defer=j.compact&&typeof IntersectionObserver!=='undefined'&&!window.__camickFiles
+  useEffect(()=>{
+    if(!defer)return
+    const observer=new IntersectionObserver(entries=>{
+      for(const {target,isIntersecting} of entries)if(isIntersecting){
+        target.src=target.dataset.preview
+        observer.unobserve(target)
+      }
+    },{root:list.current,rootMargin:'48px 0px'})
+    list.current.querySelectorAll('img[data-preview]').forEach(img=>observer.observe(img))
+    return ()=>observer.disconnect()
+  },[defer])
+  function artwork(path,first){
+    const src=asset(cardImage(path,j.compact))
+    if(first)return {src}
+    return defer ? {'data-preview':src} : {src,loading:'lazy'}
+  }
   // Let the browser pan the list. Only a fresh outward swipe that starts
   // at an edge can leave the chapter, never the swipe that reached it.
   function begin(e){
@@ -34,12 +53,12 @@ function PreviewStack({j}){
     if(Math.abs(dy)<64||Math.abs(dy)<Math.abs(dx)*1.4)return
     if(dy>0?from.bottom:from.top)j.step(Math.sign(dy),true)
   }
-  return <div className="preview-stack" role="group" aria-label={chapter.name+' previews'}
+  return <div ref={list} className="preview-stack" role="group" aria-label={chapter.name+' previews'}
       onTouchStart={begin} onTouchEnd={finish} onTouchCancel={()=>{start.current=null}}>
     {chapter.films.map((f,i)=>{
       const external=j.compact&&f.mobileExternal
       const preview=<>
-        <img src={asset(cardImage(f.poster,j.compact))} loading={i?'lazy':'eager'} decoding="async" alt="" draggable={false}/>
+        <img {...artwork(f.poster,i===0)} decoding="async" alt="" draggable={false}/>
         <span className="preview-caption"><i><Play size={15} fill="currentColor"/></i>
           <strong>{f.title}</strong>{f.duration&&<small>{f.duration}</small>}
           {external&&<ArrowUpRight size={16}/>}
@@ -52,14 +71,14 @@ function PreviewStack({j}){
     {chapter.id==='lab'&&labOrder.map(i=>{
       const [name,platform,summary]=projects[i]
       return <button key={name} aria-label={name} onClick={()=>j.openPrint({project:i})}>
-        <img src={asset(cardImage(projectScreens[i].src,j.compact))} loading={i===labOrder[0]?'eager':'lazy'} decoding="async" alt={projectScreens[i].alt} draggable={false}/>
+        <img {...artwork(projectScreens[i].src,i===labOrder[0])} decoding="async" alt={projectScreens[i].alt} draggable={false}/>
         <span className="preview-caption"><strong>{name}</strong><small>{platform}</small><ArrowUpRight size={17}/></span>
         {i===labOrder[0]&&<span className="project-summary">{summary}</span>}
       </button>
     })}
     {chapter.id==='camp'&&aboutPhotos.map((photo,i)=>
       <button key={photo.id} aria-label={'View '+photo.title} onClick={()=>j.openPrint({photo:i})}>
-        <img src={asset(cardImage(photo.src,j.compact))} loading={i?'lazy':'eager'} decoding="async" alt={photo.alt} draggable={false} style={{objectPosition:photo.focus}}/>
+        <img {...artwork(photo.src,i===0)} decoding="async" alt={photo.alt} draggable={false} style={{objectPosition:photo.focus}}/>
         <span className="preview-caption"><strong>{photo.title}</strong><Maximize2 size={16}/></span>
       </button>)}
   </div>

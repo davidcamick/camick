@@ -3,12 +3,25 @@
 // changes of direction always have a still frame to land on immediately.
 export const rooms = ['studio','football','live','films','lab','camp','faith']
 export const flights = [[0,1],[1,2],[2,3],[3,0],[0,4],[4,5],[5,6]]
-export const poster = (zone,wide) => '/assets/tour/'+rooms[zone]+(wide?'-wide':'')+'.webp'
-export const movie = (from,to) => '/assets/tour/'+rooms[from]+'-'+rooms[to]+'.mp4'
+export const poster = (zone,wide,format='webp') => '/assets/tour/'+rooms[zone]+(wide?'-wide':'')+'.'+format
+export const movie = (from,to,compact=false) =>
+  '/assets/tour/'+(compact?'compact/':'hd/')+rooms[from]+'-'+rooms[to]+'.mp4'
 
-export function flightFor(from,to,connection){
+export function flightFor(from,to,connection,still){
   if(connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType))return null
-  return flights.some(([a,b])=>a===from&&b===to) ? movie(from,to) : null
+  if(!flights.some(([a,b])=>a===from&&b===to))return null
+  // Safari has no Network Information API. Reuse the current shot's transfer
+  // time without a speed test. A cache hit says nothing about the connection.
+  const ms=still?.responseEnd-still?.responseStart
+  const mbps=still?.encodedBodySize>=30000&&still.transferSize>=still.encodedBodySize&&ms>0
+    ? still.encodedBodySize*8/(ms*1000) : connection?.downlink
+  // The compact stream alone can use 960 kbps. A slow poster transfer
+  // during another flight is inconclusive if the browser reports headroom.
+  if(mbps>0&&mbps<.96&&!(connection?.downlink>=1.2))return null
+  // Some browsers buffer the entire fragmented HD file before playback.
+  // At 8 Mbps even the longest shot takes about a second to transfer.
+  const compact=mbps>0 ? mbps<8 : connection?.effectiveType==='3g'
+  return movie(from,to,compact)
 }
 
 // Projected bounds of the tappable exhibits, measured in the original

@@ -28,8 +28,16 @@ export function photoPreview(photo,compact=true){
   return photo.preview||photo.src
 }
 
-// The collection lists use smaller crops than the full-screen viewers.
+// Most film posters already fit the gallery budget. Reuse them in the
+// player too, so the phone only downloads and decodes each image once.
+const largePosters=new Set([
+  '/assets/portfolio/uga-bama-wake-up-sm.webp',
+  '/assets/portfolio/revenge-sm.webp',
+  '/assets/portfolio/fsu-static-sm.webp'
+])
+
 export function cardImage(src,compact=true){
   if(!compact||globalThis.window?.__camickFiles)return src
+  if(src.startsWith('/assets/portfolio/')&&!largePosters.has(src))return src
   return src.replace('/assets/','/assets/cards/')
 }

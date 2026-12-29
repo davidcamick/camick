@@ -119,9 +119,15 @@ try {
           if(['football','live','museum'].includes(label)){
             assert.equal(await stack.locator('a[href^="https://drive.google.com/file/d/"][href$="/view"][target="_blank"][rel~="noopener"]').count(),previewCounts[label])
           }
-          await stack.evaluate(async el=>{
-            await Promise.all([...el.querySelectorAll('img')].map(img=>img.decode()))
-          })
+          // Check the first screen before scrolling through deferred artwork.
+          if(label==='live')assert.ok(await stack.locator('img:not([src])').count()>0)
+          const top=await stack.evaluate(el=>el.scrollTop)
+          for(const img of await stack.locator('img').all()){
+            await img.scrollIntoViewIfNeeded()
+            await p.waitForFunction(el=>el.naturalWidth>0,await img.elementHandle(),{timeout:5000})
+            await img.evaluate(el=>el.decode())
+          }
+          await stack.evaluate((el,y)=>{el.scrollTop=y},top)
           assert.ok(await stack.evaluate(el=>{
             const buttons=[...el.querySelectorAll('button,a')]
             const cards=buttons.map(b=>b.getBoundingClientRect())
@@ -129,7 +135,8 @@ try {
               /auto|scroll/.test(getComputedStyle(el).overflowY)&&el.scrollWidth<=el.clientWidth+1&&
               buttons.every((button,i)=>{
                 const images=button.querySelectorAll('img')
-                return images.length===1&&images[0].naturalWidth>0&&images[0].currentSrc.startsWith(location.origin+'/assets/cards/')&&
+                return images.length===1&&images[0].naturalWidth>=800&&
+                  ['cards','portfolio'].some(folder=>images[0].currentSrc.startsWith(location.origin+'/assets/'+folder+'/'))&&
                   cards[i].width>=el.clientWidth*.9&&cards[i].height>=80&&(!i||cards[i].top>=cards[i-1].bottom-1)
               })
           }),label+' has vertically stacked full-width previews with local thumbnails')
@@ -154,7 +161,7 @@ try {
     })
     if(mobile){
       assert.equal(await p.locator('canvas,#first-light,main[inert]').count(),0)
-      assert.equal(await still(),'/assets/tour/studio.webp')
+      assert.equal(await still(),'/assets/tour/studio.avif')
     }else{
       await canvas.waitFor()
       console.log('HDR target',await canvas.getAttribute('data-hdr'))
@@ -317,7 +324,7 @@ try {
       assert.ok(await p.locator('a.social-toggle[href*="instagram.com/davidcamick"]').isVisible())
       const loaded=await p.evaluate(()=>performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname))
       assert.deepEqual(loaded.filter(file=>/\.(mp3|mp4)$|\/(renderer|club|explore|Booth|audio|waves|sound)-/.test(file)),[])
-      assert.deepEqual(loaded.filter(file=>file.endsWith('.webp')),['/assets/tour/studio.webp'])
+      assert.deepEqual(loaded.filter(file=>/\.(webp|avif)$/.test(file)),['/assets/tour/studio.avif'])
       await button('Menu').tap()
       assert.equal(await p.locator('.house-links,.backstage-list').count(),0)
       await snap('menu')
@@ -367,7 +374,7 @@ try {
     await button('View 4 films').waitFor()
 
     await p.locator('.stage[data-zone="1"]').waitFor()
-    if(mobile)assert.equal(await still(),'/assets/tour/football.webp')
+    if(mobile)assert.equal(await still(),'/assets/tour/football.avif')
     else assert.ok(Number(await canvas.getAttribute('data-people'))>40000)
     await snap('football')
     if(mobile){
@@ -462,7 +469,7 @@ try {
     await button('View 7 films').waitFor()
     await p.locator('.stage[data-zone="2"]').waitFor()
     // The original scene's street and shop crowds are outside this route.
-    if(mobile)assert.equal(await still(),'/assets/tour/live.webp')
+    if(mobile)assert.equal(await still(),'/assets/tour/live.avif')
     else assert.equal(Number(await canvas.getAttribute('data-people')),2997)
     await snap('live')
     await button('Menu').click()
@@ -548,7 +555,7 @@ try {
         await p.waitForFunction(()=>document.querySelector('.stage video')?.currentTime>.25,null,{timeout:4000})
       }
       await stage.locator('video').waitFor({state:'detached',timeout:5000})
-      assert.equal(await still(),'/assets/tour/films.webp')
+      assert.equal(await still(),'/assets/tour/films.avif')
     }else{
       const aisle=await fly('aisle',()=>p.keyboard.press('ArrowDown'))
       for(const label of ['Film museum','Film collection','GTA 6 in real life','Dimes Baby'])assert.ok(aisle.includes(label),label)
@@ -591,7 +598,7 @@ try {
     }
     await choice.getByRole('button',{name:'Development'}).waitFor({timeout:180000})
     assert.equal(await stage.getAttribute('data-tour'),'still')
-    if(mobile)assert.equal(await still(),'/assets/tour/studio.webp')
+    if(mobile)assert.equal(await still(),'/assets/tour/studio.avif')
     else assert.ok((await canvas.getAttribute('data-pose')).startsWith('0.750,4.000,'))
     assert.equal(new URL(p.url()).hash,'#overlook/continue')
     await choice.getByRole('button',{name:'About me'}).waitFor()
@@ -760,10 +767,20 @@ try {
       await button('View 4 films').waitFor({timeout:3500})
       assert.equal(await p.locator('.stage video,#first-light').count(),0)
       await p.setViewportSize({width:height,height:width})
-      await p.waitForFunction(()=>document.querySelector('.stage img')?.currentSrc.endsWith('/football-wide.webp'))
+      await p.waitForFunction(()=>document.querySelector('.stage img')?.currentSrc.endsWith('/football-wide.avif'))
       await p.setViewportSize({width,height})
       await p.emulateMedia({reducedMotion:'reduce'})
       console.log('Passed stalled flight and rotation in the phone tour')
+      const studio='**/assets/tour/studio.avif'
+      await p.route(studio,r=>r.fulfill({contentType:'image/avif',body:'invalid image'}))
+      await p.goto(origin+'/?check=decode')
+      await p.waitForFunction(()=>{
+        const img=document.querySelector('.mobile-stage img')
+        return img?.currentSrc.endsWith('/studio.webp')&&img.naturalWidth===1296
+      },null,{timeout:10000})
+      await p.unroute(studio)
+      assert.equal(await p.locator('.mobile-stage .standby').count(),0)
+      console.log('Passed recovery from an unreadable AVIF studio shot')
     }
     await p.goto(origin+'/resume/')
     await p.locator('dialog a[href$=".pdf"]').waitFor()
