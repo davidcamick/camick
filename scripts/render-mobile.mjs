@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, parse } from 'node:path'
+import { dirname, join, parse } from 'node:path'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { flights, movie, poster, rooms } from '../src/world/mobileTour.mjs'
@@ -15,7 +15,7 @@ for (const name of requested) {
   if (!targets.includes(name)) throw new Error('Choose from ' + targets.join(', '))
 }
 const selected = name => !requested.length || requested.includes(name)
-const viewport = { width: 360, height: 780 }
+const viewport = { width: 720, height: 1560 }
 
 // Load the real renderer in isolation so the mobile app never needs to ship
 // Three.js or perform the lighting solve to play these shots.
@@ -32,7 +32,7 @@ async function setUpCamera(page, origin) {
     ])
     const canvas = document.querySelector('canvas')
     const noop = () => {}
-    const world = await createWorld(canvas, noop, () => { throw new Error('Lost WebGL context') }, noop, noop, true)
+    const world = await createWorld(canvas, noop, () => { throw new Error('Lost WebGL context') }, noop, noop, true, true)
     await world.warmUp()
     const state = {
       speed: 0, side: 0, walking: false, followGame: false, sunrise: 1,
@@ -46,7 +46,7 @@ async function setUpCamera(page, origin) {
     function draw(dt) {
       state.label = locationLabel(state.zone, state.pose.z, state.pose.x)
       world.frame(state, dt)
-      if (state.reduced) return canvas.toDataURL('image/webp', .88)
+      if (state.reduced) return canvas.toDataURL('image/png')
       return canvas.toDataURL('image/jpeg', .97)
     }
     window.capturePoster = zone => {
@@ -78,18 +78,31 @@ function save(file, dataURL) {
 }
 function encode(input, options, target) {
   console.log('Encoding', target)
+  mkdirSync(dirname(join('public', target)), { recursive: true })
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...input, ...options, join('public', target)], { stdio: 'inherit' })
 }
 
 async function render(page, dir) {
-  mkdirSync('public/assets/tour', { recursive: true })
   if (selected('posters')) {
-    const still = join(dir, 'still.webp')
-    for (const [width, height] of [[624, 1352], [1184, 666]]) {
+    const still = join(dir, 'still.png')
+    for (const [width, height] of [[1536, 3328], [2560, 1440]]) {
       await page.setViewportSize({ width, height })
       for (const zone of rooms.keys()) {
         save(still, await page.evaluate(i => window.capturePoster(i), zone))
-        encode(['-i', still], ['-c:v', 'libwebp', '-compression_level', '6', '-quality', '74'], poster(zone, width > height))
+        const wide = width > height
+        const outputWidth = wide ? 2048 : zone === 0 ? 1296 : 1200
+        // Remove isolated one-pixel noise after supersampling. Both encoders
+        // work from the same lossless master, never from the other codec.
+        const filter = full => 'scale=' + outputWidth + ':-2:flags=lanczos' +
+          (full ? ':out_range=full' : '') + ',format=yuv420p,removegrain=m0=1'
+        encode(['-i', still], [
+          '-vf', filter(false), '-c:v', 'libwebp', '-compression_level', '6',
+          '-quality', zone === 0 ? '85' : '82'
+        ], poster(zone, wide))
+        encode(['-i', still], [
+          '-vf', filter(true), '-color_range', 'pc', '-c:v', 'libaom-av1', '-cpu-used', '6',
+          '-threads', '2', '-row-mt', '1', '-crf', zone === 0 ? '22' : '27', '-still-picture', '1'
+        ], poster(zone, wide, 'avif'))
       }
     }
   }
@@ -98,18 +111,27 @@ async function render(page, dir) {
     const name = parse(file).name
     if (!selected(name)) continue
     const duration = await page.evaluate(pair => window.startFlight(pair), flights[index])
-    // Sample both endpoints at 24 fps of scene time. Playback at 36 fps
+    // Sample both endpoints at 20 fps of scene time. Playback at 30 fps
     // shortens the trip while keeping each step of the recorded camera path.
-    const count = Math.round(duration * 24)
+    const count = Math.round(duration * 20)
     console.log('Rendering', name, count + 1, 'frames')
     for (let i = 0; i <= count; i++) {
       const data = await page.evaluate(args => window.captureFrame(args), [i / count, duration / count])
       save(join(dir, name + '-' + i + '.jpg'), data)
     }
-    encode(['-framerate', '36', '-i', join(dir, name + '-%d.jpg')], [
-      '-vf', 'hqdn3d=3:2:4:3', '-c:v', 'libx264', '-preset', 'slow', '-crf', '25',
-      '-maxrate', '800k', '-bufsize', '400k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an'
-    ], file)
+    for (const compact of [false, true]) {
+      const scale = compact ? 'scale=540:1170:flags=lanczos,' : ''
+      // Small fragments keep WebKit playing the larger clips without
+      // buffering the entire file. Keep compact clips progressive.
+      const layout = compact ? ['-movflags', '+faststart'] : [
+        '-movflags', '+frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets', '-frag_duration', '350000'
+      ]
+      encode(['-framerate', '30', '-i', join(dir, name + '-%d.jpg')], [
+        '-vf', scale + 'hqdn3d=1.5:1.25:3:2', '-c:v', 'libx264', '-preset', 'slow',
+        '-crf', compact ? '23' : '20', '-maxrate', compact ? '960k' : '2450k',
+        '-bufsize', compact ? '360k' : '1100k', '-pix_fmt', 'yuv420p', ...layout, '-an'
+      ], movie(...flights[index], compact))
+    }
   }
 }
 
@@ -124,7 +146,8 @@ try {
     executablePath: process.env.CAMICK_EXECUTABLE,
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
   })
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
+  // Load full texture maps before switching to the portrait camera.
+  const page = await browser.newPage({ viewport: { width: 672, height: 378 }, deviceScaleFactor: 1 })
   await setUpCamera(page, server.resolvedUrls.local[0])
   await render(page, dir)
 } finally {

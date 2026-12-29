@@ -211,7 +211,12 @@ export function useJourney(canvas){
     const from=reverse||(!prior&&!s.walking&&!s.social)?s.index:null
     mode(false,false,scrolling)
     if(!scrolling)s.drive.reset(dest-s.index)
-    const clip=mobile&&!instant&&!prior&&!s.reduced&&portrait()&&flightFor(from,dest,navigator.connection)
+    let clip
+    if(mobile&&!instant&&!prior&&!s.reduced&&portrait()){
+      const source=canvas.current?.querySelector('img')?.currentSrc
+      const transfer=source&&performance.getEntriesByName(source,'resource').at(-1)
+      clip=flightFor(from,dest,navigator.connection,transfer)
+    }
     if(clip){
       s.tour={clip,from,arrival}
       setTouring(true)

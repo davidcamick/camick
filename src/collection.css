@@ -80,6 +80,7 @@
   box-shadow:inset 0 0 0 1px #ffffff24;pointer-events:none;
 }
 .preview-stack :is(button,a):focus-visible{outline-offset:-3px}
+.preview-stack img[data-preview]:not([src]){visibility:hidden}
 .preview-stack img{
   width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;
   transition:transform .7s var(--ease)

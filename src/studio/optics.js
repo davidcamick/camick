@@ -198,12 +198,14 @@ void main(){
   col=mix(vec3(dot(col,vec3(.24,.68,.08))),col,.91);
   col=clamp(col,0.,1.);
   col=mix(12.92*col,1.055*pow(col,vec3(1./2.4))-.055,step(vec3(.0031308),col));
+  #ifndef RECORDING
   float grain=hash(gl_FragCoord.xy+floor(time*23.97)*vec2(13.,31.))-.5;
   col+=grain*.009*(1.-.85*luminous);
+  #endif
   gl_FragColor=vec4(col,1.);
 }`
 
-export function optics(renderer,camera,light,type,mobile){
+export function optics(renderer,camera,light,type,mobile,recording=false){
   const {sun,dir}=light
   const image=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1)})
   const glow=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -218,7 +220,7 @@ export function optics(renderer,camera,light,type,mobile){
   }
   const pass=(fragmentShader,uniforms)=>new T.ShaderMaterial({
     vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false,
-    defines:{STEPS:mobile?13:23,TAPS:mobile?6:10}
+    defines:recording?{STEPS:28,TAPS:14,RECORDING:1}:{STEPS:mobile?13:23,TAPS:mobile?6:10}
   })
   const bright=pass(highlights,{picture:u.picture,px:u.px}), finish=pass(lens,u)
   return {

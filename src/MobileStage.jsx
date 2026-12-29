@@ -13,7 +13,9 @@ function Flight({trip,state,finish,prepareStill}){
     // A frozen connection must never block the next collection.
     const guard=()=>{
       clearTimeout(timer)
-      if(!document.hidden)timer=setTimeout(done,850)
+      // Allow one initial HD buffer, then bail out quickly on any stall.
+      const bufferingHD=!video.readyState&&trip.clip.includes('/hd/')
+      if(!document.hidden)timer=setTimeout(done,bufferingHD?1400:850)
     }
     const update=()=>{
       if(video.currentTime<=lastTime)return
@@ -51,6 +53,7 @@ function Flight({trip,state,finish,prepareStill}){
 
 export default function MobileStage({stage,journey:j}){
   const trip=j.state.tour
+  const [webpOnly,setWebpOnly]=useState(false)
   const [failed,setFailed]=useState(false)
   const [arriving,prepareStill]=useState(null)
   const zone=trip&&trip===arriving?j.index:j.zone
@@ -58,9 +61,19 @@ export default function MobileStage({stage,journey:j}){
   return <div ref={stage} className="stage mobile-stage" aria-hidden="true"
       data-zone={j.zone} data-tour={trip?'moving':'still'}>
     <picture>
+      {!webpOnly&&<>
+        <source type="image/avif" media="(orientation:landscape)" srcSet={poster(zone,true,'avif')}/>
+        <source type="image/avif" srcSet={poster(zone,false,'avif')}/>
+      </>}
       <source media="(orientation:landscape)" srcSet={poster(zone,true)}/>
-      <img src={poster(zone,false)} alt="" draggable="false"
-        onError={()=>setFailed(true)} onLoad={()=>setFailed(false)}/>
+      {/* A detached img with src starts a second download in WebKit before
+          React inserts it into this picture. Let the browser select one source. */}
+      <source srcSet={poster(zone,false)}/>
+      <img alt="" draggable="false" onLoad={()=>setFailed(false)} onError={e=>{
+        // Picture handles unsupported codecs but doesn't retry a broken file.
+        if(!webpOnly&&e.currentTarget.currentSrc.endsWith('.avif'))setWebpOnly(true)
+        else setFailed(true)
+      }}/>
     </picture>
     {failed&&<div className="standby"><strong>CAMICK</strong></div>}
     {trip&&<Flight key={trip.clip} trip={trip} state={j.state} finish={j.finishFlight} prepareStill={prepareStill}/>}

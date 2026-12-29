@@ -23,8 +23,10 @@ import { optics } from './optics.js'
 
 const nextFrame=()=>new Promise(done=>requestAnimationFrame(done))
 
-export async function createWorld(canvas,onReady,failed,invalidate,progress,tourOnly=false){
-  const mobile=mobileGraphics||tourOnly
+export async function createWorld(canvas,onReady,failed,invalidate,progress,tourOnly=false,recording=false){
+  // Offline captures keep the guided route, but use the full-resolution
+  // shadow maps, lighting and textures. Never adapt their output size to FPS.
+  const mobile=!recording&&(mobileGraphics||tourOnly)
   const explore=tourOnly?null:await import('./explore.js')
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false})
   const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
@@ -33,7 +35,7 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress,tour
   const scene=new T.Scene(), outside=horizon(mobile)
   progress(15)
   await nextFrame()
-  const studio=room(invalidate,explore?.entrances)
+  const studio=room(invalidate,explore?.entrances,recording)
   function withCar(space,i){
     if(!floors[i])return space
     const {x,z,angle}=floors[i]
@@ -207,7 +209,7 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress,tour
     disposeScene(space.scene)
   }
   const flight=flightLens(renderer,camera)
-  const film=optics(renderer,camera,light,type,mobile)
+  const film=optics(renderer,camera,light,type,mobile,recording)
   canvas.dataset.hdr=hdr?'float16':'standard'
   const lose=event=>{event.preventDefault();failed()}
   canvas.addEventListener('webglcontextlost',lose)
@@ -215,9 +217,10 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress,tour
   let scale=1,slow=0,fast=0,zoom=0,fieldOfView
   function resize(){
     width=Math.max(1,canvas.clientWidth);height=Math.max(1,canvas.clientHeight)
-    const dpr=Math.min(devicePixelRatio,Math.sqrt((mobile?800000:2300000)/(width*height)))*scale
+    const dpr=recording?1:Math.min(devicePixelRatio,Math.sqrt((mobile?800000:2300000)/(width*height)))*scale
     const w=Math.max(2,Math.floor(width*dpr)),h=Math.max(2,Math.floor(height*dpr))
     renderer.setSize(w,h,false)
+    if(recording)fieldOfView=null
     camera.aspect=width/height
     const tall=camera.aspect<.635
     if(explore&&profile?.userData.tall!==tall){
@@ -258,7 +261,7 @@ export async function createWorld(canvas,onReady,failed,invalidate,progress,tour
     }
     // A deliberately throttled frame behind a phone panel is not a
     // performance sample. Avoid reallocating targets mid-flight, too.
-    if(!s.reduced&&!s.page&&!(mobile&&(s.tour||s.overview))){
+    if(!recording&&!s.reduced&&!s.page&&!(mobile&&(s.tour||s.overview))){
       const budget=(s.walking||s.tour) ? .031:.044
       slow=dt>budget?slow+1:Math.max(0,slow-2)
       fast=dt<((s.walking||s.tour) ? .022:.036)?fast+1:0
