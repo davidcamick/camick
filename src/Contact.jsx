@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, Check, Copy, FileDown, Instagram, Mail, Messa
 import { asset } from './data/asset'
 import { email, instagram, resume } from './data/catalog.mjs'
 import { CONTACT } from './data/site'
-import { aboutPhotos } from './data/photos.mjs'
+import { aboutPhotos, photoPreview } from './data/photos.mjs'
 import { projectScreens } from './data/projectScreens.mjs'
 import './contact.css'
 
@@ -19,7 +19,7 @@ export function ContinueTour({j}){
     <div className="destination-paths">
       {destinations.map(({title,caption,image,chapter})=>
         <button key={title} onClick={()=>chapter?j.go(chapter):j.open('contact')} aria-label={title}>
-          <img src={asset(image.src)} alt="" draggable="false"/>
+          <img src={asset(photoPreview(image,j.compact))} decoding="async" alt="" draggable="false"/>
           <span className="destination-copy"><small className="mono">{caption}</small><strong>{title}</strong></span>
           <span className="destination-arrow"><ArrowUpRight size={24} strokeWidth={1.6}/></span>
         </button>)}
@@ -47,7 +47,7 @@ export default function Contact({j}){
 
   return <div className="contact">
     <figure>
-      <img src={asset(portrait.src)} alt={portrait.alt} style={{objectPosition:portrait.focus}}/>
+      <img src={asset(photoPreview(portrait,j.compact))} decoding="async" alt={portrait.alt} style={{objectPosition:portrait.focus}}/>
       <figcaption>David Camick<span className="mono"><i className="live-dot"/>{CONTACT.base}</span></figcaption>
     </figure>
     <section className="contact-copy">

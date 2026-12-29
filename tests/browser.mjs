@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 const server=await preview({preview:{host:'127.0.0.1',port:4173,strictPort:true}})
 const origin='http://127.0.0.1:4173'
 const angle=process.platform==='darwin'&&process.env.CAMICK_METAL==='1'?'metal':'swiftshader'
-const browser=await chromium.launch({channel:process.env.CAMICK_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--use-angle='+angle]})
+const browser=await chromium.launch({executablePath:process.env.CAMICK_EXECUTABLE,channel:process.env.CAMICK_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--use-angle='+angle]})
 await mkdir('review',{recursive:true})
 const errors=[]
 const viewport=process.env.CAMICK_VIEWPORT
@@ -84,7 +84,7 @@ try {
       faith:['Life Teen films','Get in touch']
     }
     const snap=async label=>{
-      await p.locator('canvas[data-tour=still]').waitFor()
+      await p.locator('.stage[data-tour=still]').waitFor()
       // The studio choice animates after the camera settles. Measure the
       // finished surface even when rendering on a slow software GPU.
       await p.locator('.collection-intro,dialog.panel[open]').evaluateAll(async elements=>{
@@ -145,9 +145,20 @@ try {
 
     }
     await p.locator('.journey.ready').waitFor()
+    const stage=p.locator('.stage')
     const canvas=p.locator('canvas[data-gi=ready]')
-    await canvas.waitFor()
-    console.log('HDR target',await canvas.getAttribute('data-hdr'))
+    const canPlay=await p.evaluate(()=>!!document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'))
+    const still=()=>stage.locator('img').evaluate(async img=>{
+      await img.decode()
+      return new URL(img.currentSrc).pathname
+    })
+    if(mobile){
+      assert.equal(await p.locator('canvas,#first-light,main[inert]').count(),0)
+      assert.equal(await still(),'/assets/tour/studio.webp')
+    }else{
+      await canvas.waitFor()
+      console.log('HDR target',await canvas.getAttribute('data-hdr'))
+    }
     // Observe real WebGL frames before the browser discards its back buffer.
     // Test motion separately from the reduced-motion views at each stop.
     async function enableMotion(){
@@ -285,10 +296,12 @@ try {
       await p.setViewportSize({width,height})
       console.log('Passed',name,room,'round trip through both sides of the door')
     }
-    assert.equal(await canvas.getAttribute('data-staged'),'6')
-    assert.equal(await canvas.getAttribute('data-primed'),'ready')
+    if(!mobile){
+      assert.equal(await canvas.getAttribute('data-staged'),'6')
+      assert.equal(await canvas.getAttribute('data-primed'),'ready')
+    }
     await snap('home')
-    const pose=async()=> (await canvas.getAttribute('data-pose')).split(',').map(Number)
+    const pose=async()=> mobile ? still() : (await canvas.getAttribute('data-pose')).split(',').map(Number)
     const start=await pose()
     await p.keyboard.press('w')
     await p.mouse.move(width*.7,height*.4)
@@ -302,9 +315,9 @@ try {
       assert.equal(await p.locator('.sound,.contact-button,.wave,[data-stick]').count(),0)
       assert.equal(await button('Explore').count(),0)
       assert.ok(await p.locator('a.social-toggle[href*="instagram.com/davidcamick"]').isVisible())
-      assert.equal(await canvas.getAttribute('data-doors'),null)
       const loaded=await p.evaluate(()=>performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname))
-      assert.deepEqual(loaded.filter(file=>/\.(mp3|mp4)$|\/(explore|Booth|audio|waves|sound)-/.test(file)),[])
+      assert.deepEqual(loaded.filter(file=>/\.(mp3|mp4)$|\/(renderer|club|explore|Booth|audio|waves|sound)-/.test(file)),[])
+      assert.deepEqual(loaded.filter(file=>file.endsWith('.webp')),['/assets/tour/studio.webp'])
       await button('Menu').tap()
       assert.equal(await p.locator('.house-links,.backstage-list').count(),0)
       await snap('menu')
@@ -353,15 +366,16 @@ try {
     }
     await button('View 4 films').waitFor()
 
-    await p.locator('canvas[data-zone="1"]').waitFor()
-    assert.ok(Number(await canvas.getAttribute('data-people'))>40000)
+    await p.locator('.stage[data-zone="1"]').waitFor()
+    if(mobile)assert.equal(await still(),'/assets/tour/football.webp')
+    else assert.ok(Number(await canvas.getAttribute('data-people'))>40000)
     await snap('football')
     if(mobile){
       assert.equal(await button('Walk').count(),0)
       const rect=await stack.boundingBox()
       await swipe(rect.y+rect.height*.75,rect.y+rect.height*.25,rect.x+rect.width/2)
       await p.waitForFunction(()=>document.querySelector('.collection-intro .preview-stack')?.scrollTop>0,null,{timeout:5000})
-      assert.equal(await canvas.getAttribute('data-zone'),'1')
+      assert.equal(await stage.getAttribute('data-zone'),'1')
       assert.equal(await p.locator('dialog[open]').count(),0)
     }else assert.equal(await stack.locator('button').count(),4)
     if(mobile){
@@ -381,7 +395,7 @@ try {
     if(mobile){
       await button('Show Alabama Football').tap()
       await swipeHeading(-1)
-      await p.locator('canvas[data-zone="0"]').waitFor()
+      await p.locator('.stage[data-zone="0"]').waitFor()
       await swipe(461,260)
       await button('View 4 films').waitFor()
     }else{
@@ -446,9 +460,10 @@ try {
       for(const label of ['Backstage','Production','Stage wing','DJ booth','Main stage'])assert.ok(locations.includes(label),label)
     }
     await button('View 7 films').waitFor()
-    await p.locator('canvas[data-zone="2"]').waitFor()
+    await p.locator('.stage[data-zone="2"]').waitFor()
     // The original scene's street and shop crowds are outside this route.
-    assert.equal(Number(await canvas.getAttribute('data-people')),2997)
+    if(mobile)assert.equal(await still(),'/assets/tour/live.webp')
+    else assert.equal(Number(await canvas.getAttribute('data-people')),2997)
     await snap('live')
     await button('Menu').click()
     if(mobile){
@@ -522,10 +537,24 @@ try {
     await button('View Tee Grizzley film').click()
     await currentFilm('tee-grizzley')
     await button('Close').click()
-    const aisle=await fly('aisle',()=>p.keyboard.press('ArrowDown'))
-    for(const label of ['Film museum','Film collection','GTA 6 in real life','Dimes Baby'])assert.ok(aisle.includes(label),label)
+    if(mobile){
+      await enableMotion()
+      await p.keyboard.press('ArrowDown')
+      if(canPlay){
+        const film=stage.locator('video.playing')
+        await film.waitFor({timeout:4000})
+        assert.match(await film.getAttribute('src'),/live-films\.mp4$/)
+        assert.ok(await film.evaluate(v=>v.muted&&v.playsInline))
+        await p.waitForFunction(()=>document.querySelector('.stage video')?.currentTime>.25,null,{timeout:4000})
+      }
+      await stage.locator('video').waitFor({state:'detached',timeout:5000})
+      assert.equal(await still(),'/assets/tour/films.webp')
+    }else{
+      const aisle=await fly('aisle',()=>p.keyboard.press('ArrowDown'))
+      for(const label of ['Film museum','Film collection','GTA 6 in real life','Dimes Baby'])assert.ok(aisle.includes(label),label)
+    }
     await button('View 3 films').waitFor()
-    await p.locator('canvas[data-zone="3"]').waitFor()
+    await p.locator('.stage[data-zone="3"]').waitFor()
     await snap('museum')
     await button('Hide overview').click()
     for(const [id,x] of [['dimes-baby',mobile?107:490],['gta-two-dimes',mobile?283:690]]){
@@ -548,26 +577,32 @@ try {
       await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.previews)>0)
       await p.keyboard.press('ArrowDown')
     }
-    await p.locator('canvas[data-zone="3"][data-tour=moving]').waitFor({timeout:25000})
-    assert.equal(await choice.count(),0)
-    await p.keyboard.press('ArrowDown')
-    if(!mobile)await p.setViewportSize(travelViewport)
-    await p.locator('canvas[data-zone="0"][data-tour=moving]').waitFor({timeout:150000})
-    assert.equal(await choice.count(),0)
-    if(!mobile)await p.setViewportSize({width,height})
+    if(!mobile||canPlay){
+      await p.locator('.stage[data-zone="3"][data-tour=moving]').waitFor({timeout:25000})
+      assert.equal(await choice.count(),0)
+      await p.keyboard.press('ArrowDown')
+      if(mobile)await stage.locator('video.playing').waitFor({timeout:4000})
+      else{
+        await p.setViewportSize(travelViewport)
+        await p.locator('canvas[data-zone="0"][data-tour=moving]').waitFor({timeout:150000})
+        await p.setViewportSize({width,height})
+      }
+      assert.equal(await choice.count(),0)
+    }
     await choice.getByRole('button',{name:'Development'}).waitFor({timeout:180000})
-    assert.equal(await canvas.getAttribute('data-tour'),'still')
-    assert.ok((await canvas.getAttribute('data-pose')).startsWith(mobile?'0.000,8.150,':'0.750,4.000,'))
+    assert.equal(await stage.getAttribute('data-tour'),'still')
+    if(mobile)assert.equal(await still(),'/assets/tour/studio.webp')
+    else assert.ok((await canvas.getAttribute('data-pose')).startsWith('0.750,4.000,'))
     assert.equal(new URL(p.url()).hash,'#overlook/continue')
     await choice.getByRole('button',{name:'About me'}).waitFor()
     await snap('studio-choice')
     await p.emulateMedia({reducedMotion:'reduce'})
     await choice.getByRole('button',{name:'Contact'}).click()
     await p.locator('.contact a[href^="mailto:"]').waitFor()
-    assert.equal(await canvas.getAttribute('data-zone'),'0')
+    assert.equal(await stage.getAttribute('data-zone'),'0')
     await button('Close').click()
     await p.goBack()
-    await p.locator('canvas[data-zone="3"][data-tour=still]').waitFor()
+    await p.locator('.stage[data-zone="3"][data-tour=still]').waitFor()
     await button('View 3 films').waitFor()
     if(!mobile){
       await p.emulateMedia({reducedMotion:'no-preference'})
@@ -577,9 +612,9 @@ try {
     }
     // Hit the actual in-world screen, check focus and pose restoration.
     await button('Hide overview').click()
-    const atScreen=await canvas.getAttribute('data-pose')
+    const atScreen=await pose()
     if(mobile){
-      assert.equal(await p.evaluate(()=>document.elementFromPoint(195,422)?.tagName),'CANVAS')
+      assert.ok(await p.evaluate(()=>document.elementFromPoint(195,422)?.matches('.mobile-stage')))
       await p.touchscreen.tap(195,422)
     }else await p.mouse.click(590,370)
     // Let any synthetic mouse events from this tap settle before checking
@@ -589,7 +624,7 @@ try {
     if(mobile)await p.waitForTimeout(400)
     assert.equal(await exhibit.getAttribute('data-film'),'byx-rush')
     await button('Close').click()
-    assert.equal(await canvas.getAttribute('data-pose'),atScreen)
+    assert.deepEqual(await pose(),atScreen)
     if(!mobile){
       // Walk to an actual projection in mouse-look mode. Opening a film
       // should release the cursor. WASD must reacquire it on every return.
@@ -636,7 +671,7 @@ try {
     else await p.mouse.wheel(0,350)
     await choice.getByRole('button',{name:'Development'}).click()
     await snap('lab')
-    await p.locator('canvas[data-zone="4"]').waitFor()
+    await p.locator('.stage[data-zone="4"]').waitFor()
     await stack.getByRole('button',{name:'Bama Line',exact:true}).click()
     await p.locator('#project-1:not([hidden])').waitFor()
     await p.waitForFunction(()=>document.querySelector('.project-capture img')?.naturalWidth>0)
@@ -667,7 +702,7 @@ try {
     await button('Close').click()
     await button('Show About me').click()
     await snap('story')
-    await p.locator('canvas[data-zone="5"]').waitFor()
+    await p.locator('.stage[data-zone="5"]').waitFor()
     assert.doesNotMatch(await p.locator('.collection-intro').innerText(),/printer|Atlanta|Lion/i)
     assert.equal(await button('Go to Lion').count(),0)
     await p.goto(origin+'/#faith/gallery')
@@ -676,11 +711,11 @@ try {
     await button('Close').click()
     await button('Show Faith & service').click()
     await snap('faith')
-    await p.locator('canvas[data-zone="6"]').waitFor()
+    await p.locator('.stage[data-zone="6"]').waitFor()
     if(mobile)await swipeHeading(1)
     else await p.mouse.wheel(0,390)
     await button('Back to start').click()
-    await p.locator('canvas[data-zone="0"]').waitFor()
+    await p.locator('.stage[data-zone="0"]').waitFor()
     console.log('Passed chapter loop from cathedral through contact to studio')
     if(!mobile){
       await checkLift(p,origin,snap)
@@ -712,11 +747,23 @@ try {
       await button('About me').waitFor()
       for(const [place,zone] of [['elevator',0],['backstage/fetty-wap',2],['balcony',0],['fireside',0]]){
         await p.goto(origin+'/#'+place)
-        await p.locator('canvas[data-zone="'+zone+'"]').waitFor()
+        await p.locator('.stage[data-zone="'+zone+'"]').waitFor()
         await p.keyboard.press('w')
         assert.equal(await p.locator('.walking,.walk-toggle,[data-stick],.finder').count(),0)
         assert.equal(await button('Explore').count(),0)
       }
+      // Low power mode can leave play() pending without reporting an error.
+      // Navigation must still finish, with no decoder or loader left behind.
+      await enableMotion()
+      await p.evaluate(()=>{HTMLMediaElement.prototype.play=()=>new Promise(()=>{})})
+      await button('Swipe up to browse').tap()
+      await button('View 4 films').waitFor({timeout:3500})
+      assert.equal(await p.locator('.stage video,#first-light').count(),0)
+      await p.setViewportSize({width:height,height:width})
+      await p.waitForFunction(()=>document.querySelector('.stage img')?.currentSrc.endsWith('/football-wide.webp'))
+      await p.setViewportSize({width,height})
+      await p.emulateMedia({reducedMotion:'reduce'})
+      console.log('Passed stalled flight and rotation in the phone tour')
     }
     await p.goto(origin+'/resume/')
     await p.locator('dialog a[href$=".pdf"]').waitFor()

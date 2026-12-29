@@ -17,6 +17,7 @@
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <style>
     html,body {margin:0;background:#0c0b0c}
+    #studio-cover {position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
     #first-light {
       color-scheme:light; color:#080808; background:#fff; position:fixed; inset:0; z-index:100;
       display:grid; place-items:center; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -82,7 +83,28 @@
   </template>
 </head>
 <body>
-  <script>document.body.prepend(document.getElementById('first-light-template').content)</script>
+  <script>
+    // Choose once, before fetching the application. A phone can paint the
+    // actual opening shot while JS is still in flight. Skip it on deep links.
+    const template = document.getElementById('first-light-template')
+    const options = new URLSearchParams(location.search)
+    if (matchMedia('(pointer:coarse), (max-width:835px)').matches &&
+        options.get('webgl') !== '1' && options.get('lite') !== '1') {
+      template.remove()
+      document.documentElement.dataset.mobileTour = ''
+      document.querySelector('meta[name="theme-color"]').content = '#141311'
+      if (location.pathname === '/' && !location.hash) {
+        const cover = new Image()
+        cover.id = 'studio-cover'
+        cover.alt = ''
+        cover.fetchPriority = 'high'
+        cover.src = '/assets/tour/studio' + (innerWidth > innerHeight ? '-wide' : '') + '.webp'
+        document.body.prepend(cover)
+      }
+    } else {
+      document.body.prepend(template.content)
+    }
+  </script>
   <div id="root"></div>
   <noscript><h1>David Camick</h1><p>Videographer, developer and student in Tuscaloosa, Alabama.</p><a href="https://drive.google.com/file/d/1W6gNDy5tgLfgEZT6KZJ6igLquwW3gAHJ/view">Cover reel</a> · <a href="/assets/other assets/David Camick - Resume 2026 (Video).pdf">Résumé</a> · <a href="mailto:david@camick.org">Contact</a></noscript>
   <script type="module" src="/src/main.jsx"></script>

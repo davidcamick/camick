@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Maximize2, Minimize2 } from 'lucide-react'
-import { aboutPhotos } from './data/photos.mjs'
+import { aboutPhotos, photoPreview } from './data/photos.mjs'
 import { asset } from './data/asset'
 import { padded } from './data/catalog.mjs'
 import './about.css'
 
 const count=aboutPhotos.length
 
-export default function AboutPhotos({initial,expanded,setExpanded}) {
+export default function AboutPhotos({initial,expanded,setExpanded,compact}) {
   const [index,select]=useState(initial??0)
   const photo=aboutPhotos[index]
   const frame=useRef(null), start=useRef(null), swiped=useRef(false)
@@ -49,7 +49,7 @@ export default function AboutPhotos({initial,expanded,setExpanded}) {
     if(Math.abs(dx)>38&&Math.abs(dx)>Math.abs(dy)*1.4)move(dx<0?1:-1)
   }
 
-  const src=asset(photo.src)
+  const src=asset(photoPreview(photo,compact&&!expanded))
   const title=expanded?'Return to bio':'Expand photo'
   return <section className="about-photos" data-photo={photo.id} aria-label="Photos of David Camick" aria-roledescription="carousel">
     <button ref={frame} className="photo-frame" aria-label={title} title={title} aria-expanded={expanded}
@@ -57,7 +57,7 @@ export default function AboutPhotos({initial,expanded,setExpanded}) {
       onPointerCancel={()=>{start.current=null}}
       onClick={e=>{if(!swiped.current||e.detail===0)setExpanded(!expanded)}}
       style={{'--photo-backdrop':'url("'+src+'")'}}>
-      <img key={photo.id} src={src} alt={photo.alt} draggable={false} style={{objectPosition:photo.focus}}/>
+      <img key={photo.id} src={src} decoding="async" alt={photo.alt} draggable={false} style={{objectPosition:photo.focus}}/>
       <span>{expanded?<><Minimize2 size={15}/>Back to bio</>:<Maximize2 size={16}/>}</span>
     </button>
     <div className="photo-caption">
@@ -73,7 +73,7 @@ export default function AboutPhotos({initial,expanded,setExpanded}) {
       {aboutPhotos.map((item,i)=>
         <button key={item.id} aria-label={'Show '+item.title} aria-current={i===index?'true':undefined}
           onClick={()=>select(i)}>
-          <img src={asset(item.src)} alt="" draggable={false} style={{objectPosition:item.focus}}/>
+          <img src={asset(photoPreview(item,compact))} decoding="async" alt="" draggable={false} style={{objectPosition:item.focus}}/>
         </button>)}
     </div>
   </section>

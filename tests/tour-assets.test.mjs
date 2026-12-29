@@ -1,11 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { createBackstage } from '../src/dimes/backstage.js'
 import { filmFaces, feeds, greenRooms } from '../src/dimes/backPath.mjs'
 import { createLiftCar } from '../src/studio/liftCar.js'
 import { createBedroom } from '../src/venues/bedroom.js'
-import { aboutPhotos } from '../src/data/photos.mjs'
+import { aboutPhotos, photoPreview } from '../src/data/photos.mjs'
+
+test('mobile photo previews stay small and portable reviews reuse the originals',t=>{
+  globalThis.window={}
+  t.after(()=>{delete globalThis.window})
+  const previews=aboutPhotos.map(photo=>photoPreview(photo,true))
+  assert.equal(new Set(previews).size,aboutPhotos.length)
+  for(const path of previews){
+    const image=readFileSync('public'+path)
+    assert.equal(image.toString('ascii',8,12),'WEBP')
+    assert.ok(image.length<110*1024,path+' should stay under 110 KiB')
+  }
+  for(const photo of aboutPhotos)assert.equal(photoPreview(photo,false),photo.src)
+  window.__camickFiles={}
+  for(const photo of aboutPhotos)assert.equal(photoPreview(photo,true),photo.src)
+})
 
 // Exercise real geometry and texture allocation without a browser or GPU.
 const noop=()=>{}

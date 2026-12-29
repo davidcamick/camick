@@ -11,9 +11,9 @@ import { projectScreens } from './data/projectScreens.mjs'
 import Contact, { ContinueTour } from './Contact'
 
 import AboutPhotos from './AboutPhotos'
-import { aboutPhotos } from './data/photos.mjs'
+import { aboutPhotos, photoPreview } from './data/photos.mjs'
 
-const portrait = aboutPhotos[0].src
+const fallbackPhoto=aboutPhotos.find(photo=>photo.id==='overlook')
 
 function ContactLinks() {
   return <div className="contact-links">
@@ -76,7 +76,7 @@ function Menu({j}) {
       </div>
     </div>
     <div className={'menu-preview'+(preview===4?' preview-lab':'')}>
-      <Preview key={preview} film={selected.films[0] || (preview?{poster:preview===4?projectScreens[2].src:portrait}:reel)}/>
+      <Preview key={preview} compact={j.compact} film={selected.films[0] || (preview?{poster:preview===4?projectScreens[2].src:photoPreview(aboutPhotos[0],j.compact)}:reel)}/>
       <div><em className="mono">{selected.category}</em>
         <button onClick={()=>jump(preview)}>
           {preview?'Open '+selected.name:'Watch the reel'}<ArrowRight size={22}/>
@@ -127,7 +127,7 @@ function Profile({j}) {
         <p>{c.intro}</p><p>{c.detail}</p>
         {about && <ContactLinks/>}
       </div>
-      {about && <AboutPhotos initial={j.state.selectedPhoto} expanded={expanded} setExpanded={setExpanded}/>}
+      {about && <AboutPhotos initial={j.state.selectedPhoto} expanded={expanded} setExpanded={setExpanded} compact={j.compact}/>}
     </div>
     {c.id==='lab' && <Software initial={j.state.selectedProject}/>}
     {!expanded && <Footer j={j}/>}
@@ -142,14 +142,15 @@ function ExternalLink({film}) {
 
 // Drive's cross-origin player can crop the video on phones while its audio
 // keeps playing. Always use the full viewer there, even on a direct film URL.
-function FilmScreen({film,external,play}) {
+function FilmScreen({film,compact,play}) {
+  const external=compact&&film.mobileExternal
   if(external)return <a className="showcase-play watch-external" aria-label={'Watch '+film.title+' in '+film.provider}
       href={film.href} target="_blank" rel="noopener noreferrer">
     <img src={asset(film.poster)} alt=""/>
     <span><Play size={15} fill="currentColor"/>Watch in {film.provider}<ArrowUpRight size={16}/></span>
     {film.duration&&<span className="film-duration mono">{film.duration}</span>}
   </a>
-  if(play)return <Poster film={film} play={play}/>
+  if(play)return <Poster film={film} play={play} compact={compact}/>
   return <iframe allowFullScreen title={film.title} src={film.embed}
     allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin"/>
 }
@@ -164,14 +165,14 @@ function Reel({compact}) {
       </div>
       <a className="pill primary" href={asset(resume)} target="_blank" rel="noreferrer"><Download size={16}/> 2026 résumé <small>PDF</small></a>
     </div>
-    <div className="screen" style={{backgroundImage:'url("'+asset(reel.poster)+'")'}}><FilmScreen film={reel} external={external}/></div>
+    <div className="screen" style={{backgroundImage:'url("'+asset(reel.poster)+'")'}}><FilmScreen film={reel} compact={compact}/></div>
     {!external&&<div className="player-foot"><ExternalLink film={reel}/></div>}
   </article>
 }
 
 // One silent decoder for the selected title. Keep the original still visible
 // until playback starts, including browsers that decline inline autoplay.
-function Preview({film,paused=false,onPlaying}) {
+function Preview({film,compact,paused=false,onPlaying}) {
   const [posterError,setPosterError]=useState(false)
   const [running,setRunning]=useState(false)
   const [allow,setAllow]=useState(false)
@@ -179,22 +180,22 @@ function Preview({film,paused=false,onPlaying}) {
   const [failed,setFailed]=useState(false)
   const video=useRef(null)
   useEffect(()=>{
+    if(compact)return
     const motion=matchMedia('(prefers-reduced-motion: reduce)')
-    const compact=matchMedia('(pointer:coarse), (max-width:835px)')
     const connection=navigator.connection
     const update=()=>{
       setHidden(document.hidden)
-      setAllow(!motion.matches&&!connection?.saveData&&!compact.matches)
+      setAllow(!motion.matches&&!connection?.saveData)
     }
     update()
     document.addEventListener('visibilitychange',update)
-    for(const q of [motion,compact,connection])q?.addEventListener?.('change',update)
+    for(const q of [motion,connection])q?.addEventListener?.('change',update)
     return ()=>{
       document.removeEventListener('visibilitychange',update)
-      for(const q of [motion,compact,connection])q?.removeEventListener?.('change',update)
+      for(const q of [motion,connection])q?.removeEventListener?.('change',update)
     }
-  },[])
-  const motion=allow&&film.preview&&!failed
+  },[compact])
+  const motion=!compact&&allow&&film.preview&&!failed
   useEffect(()=>{
     const node=video.current
     if(!node)return
@@ -209,19 +210,19 @@ function Preview({film,paused=false,onPlaying}) {
   useEffect(()=>{onPlaying?.(!!motion&&running)},[motion,running,onPlaying])
   return <>
     {posterError?<span className="poster-fallback mono">{film.provider==='YouTube'?'Life Teen · Camp Covecrest':film.kind}</span>:
-      <img src={asset(film.poster)} alt="" onError={()=>setPosterError(true)}/>}
+      <img src={asset(film.poster)} loading="lazy" decoding="async" alt="" onError={()=>setPosterError(true)}/>}
     {motion&&<video aria-hidden="true" ref={video} muted playsInline loop disablePictureInPicture
       src={asset(film.preview)} onPlaying={()=>setRunning(true)} onError={()=>setFailed(true)}
       className={running?'running':''}/>}
   </>
 }
 
-function Poster({film,play}) {
+function Poster({film,play,compact}) {
   const [paused,setPaused]=useState(false)
   const [motion,setMotion]=useState(false)
   return <>
     <button className="showcase-play" aria-label={'Play '+film.title} onClick={play}>
-      <Preview film={film} paused={paused} onPlaying={setMotion}/>
+      <Preview film={film} compact={compact} paused={paused} onPlaying={setMotion}/>
       <span className="play-icon"><Play size={22} fill="currentColor" strokeWidth={1}/></span>
       {film.duration&&<span className="film-duration mono">{film.duration}</span>}
     </button>
@@ -311,9 +312,9 @@ function Showcase({j,playing}) {
   return <article ref={holder} className="showcase" data-film={credits?undefined:film.id}
       onTouchStart={e=>{touch.current=e.touches.length===1&&!e.target.closest('.film-picker')?e.touches[0]:null}}
       onTouchEnd={swipe} onTouchCancel={()=>{touch.current=null}}>
-    {credits?<ArtistCredits chapter={c} select={step} back={()=>step(pos)}/>:<div className="showcase-main">
+    {credits?<ArtistCredits chapter={c} select={step} back={()=>step(pos)} compact={j.compact}/>:<div className="showcase-main">
       <div className="screen feature-screen" key={'frame-'+film.id}>
-        <FilmScreen film={film} external={external} play={playing?null:()=>j.open(film.id)}/>
+        <FilmScreen film={film} compact={j.compact} play={playing?null:()=>j.open(film.id)}/>
       </div>
       <div className="film-info" aria-live="polite" aria-atomic="true">
         <div key={film.id}>
@@ -339,7 +340,9 @@ function Showcase({j,playing}) {
         <span className="film-position mono">{padded(pos+1)} <span>/ {padded(list.length)}</span></span>
         <div className="film-picker">{list.map((f,i)=>
           <button key={f.id} onClick={()=>step(i)} aria-label={'Select '+f.title} title={f.title}
-            aria-current={i===pos?'true':undefined}>{j.compact?<><img src={asset(f.poster)} alt="" onError={e=>{const src=asset('/assets/about/overlook.webp');if(e.currentTarget.getAttribute('src')!==src)e.currentTarget.src=src}}/><span>{f.title}</span></>:<i/>}</button>)}</div>
+            aria-current={i===pos?'true':undefined}>{j.compact?<><img src={asset(f.poster)} loading="lazy" decoding="async" alt=""
+              onError={e=>{const src=asset(photoPreview(fallbackPhoto));if(e.currentTarget.getAttribute('src')!==src)e.currentTarget.src=src}}/>
+              <span>{f.title}</span></>:<i/>}</button>)}</div>
         <button className="round" aria-label="Next film" onClick={()=>step(pos+1)}><ArrowRight size={20}/></button>
       </nav>
     </div>}

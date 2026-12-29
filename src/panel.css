@@ -273,6 +273,7 @@
 /* On touch screens the selector is a native horizontal strip. Keep the
    two arrows outside so changing the selected film never moves them. */
 @media(max-width:835px),(pointer:coarse){
+  .panel{background-color:#101113f7;-webkit-backdrop-filter:none;backdrop-filter:none}
   /* Keep the inline YouTube surface clear of transformed or filtered ancestors. */
   .panel.playing[open],.playing .panel-content,.playing .feature-screen{animation:none}
   .panel.playing{background:#0a0c0ef5;-webkit-backdrop-filter:none;backdrop-filter:none}
