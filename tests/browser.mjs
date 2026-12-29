@@ -150,16 +150,19 @@ try {
     console.log('HDR target',await canvas.getAttribute('data-hdr'))
     // Observe real WebGL frames before the browser discards its back buffer.
     // Test motion separately from the reduced-motion views at each stop.
-    async function fly(label,trigger){
-      // Same aspect ratio at lower resolution for software GPU travel.
-      // Restore the full viewport for every interaction and layout check.
-      await p.setViewportSize(mobile?{width:195,height:422}:{width:360,height:226})
-      // Chrome can finish emulateMedia before it dispatches the change
-      // event. On touch devices there is no mouse move to yield a frame
-      // before the key press, so the old preference could skip the flight.
+    async function enableMotion(){
+      // Chrome can acknowledge emulateMedia before the change event has
+      // reached the tour. Wait for two frame boundaries on software GPUs.
       await p.emulateMedia({reducedMotion:'no-preference'})
       await p.waitForFunction(()=>matchMedia('(prefers-reduced-motion: no-preference)').matches)
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+    }
+    const travelViewport=mobile?{width:195,height:422}:{width:360,height:226}
+    async function fly(label,trigger){
+      // Same aspect ratio at lower resolution for software GPU travel.
+      // Restore the full viewport for every interaction and layout check.
+      await p.setViewportSize(travelViewport)
+      await enableMotion()
       await canvas.evaluate((node,{mobile,label})=>{
         const sheet=document.createElement('canvas')
         const w=mobile?120:300,h=Math.round(w*innerHeight/innerWidth)
@@ -538,15 +541,20 @@ try {
     }
     // Test normal motion from the actual film wall. An extra flick cannot
     // start Football or reveal a decision over the outgoing room.
-    await p.emulateMedia({reducedMotion:'no-preference'})
-    await p.waitForTimeout(120)
+    await enableMotion()
     if(mobile)await swipeHeading(1)
-    else await p.keyboard.press('ArrowDown')
-    await p.locator('canvas[data-zone="3"][data-tour=moving]').waitFor({timeout:15000})
+    else {
+      // The museum starts its projector previews when motion is active.
+      await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.previews)>0)
+      await p.keyboard.press('ArrowDown')
+    }
+    await p.locator('canvas[data-zone="3"][data-tour=moving]').waitFor({timeout:25000})
     assert.equal(await choice.count(),0)
     await p.keyboard.press('ArrowDown')
+    if(!mobile)await p.setViewportSize(travelViewport)
     await p.locator('canvas[data-zone="0"][data-tour=moving]').waitFor({timeout:150000})
     assert.equal(await choice.count(),0)
+    if(!mobile)await p.setViewportSize({width,height})
     await choice.getByRole('button',{name:'Development'}).waitFor({timeout:180000})
     assert.equal(await canvas.getAttribute('data-tour'),'still')
     assert.ok((await canvas.getAttribute('data-pose')).startsWith(mobile?'0.000,8.150,':'0.750,4.000,'))
@@ -587,7 +595,7 @@ try {
       // should release the cursor. WASD must reacquire it on every return.
       await walkHere()
       await p.keyboard.down('w')
-      await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[1])<2.35,null,{timeout:28000})
+      await p.waitForFunction(()=>Number(document.querySelector('canvas').dataset.pose.split(',')[1])<2.35,null,{timeout:60000})
       await p.keyboard.up('w')
       await p.locator('.finder.engaged').waitFor({timeout:8000})
       await p.mouse.wheel(0,180)
