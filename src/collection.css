@@ -122,6 +122,8 @@
 
 .journey .mobile-collection{
   --pad:clamp(12px,3.5vw,24px);--gap:12px;
+  /* Keep the dark wash without sampling and blurring the entire 3D frame. */
+  background-color:#101014;-webkit-backdrop-filter:none;backdrop-filter:none;
   gap:clamp(13px,1.9dvh,20px);
   padding-block:calc(var(--safe-top) + 9px) calc(var(--safe-bottom) + 12px);
   border-radius:25px

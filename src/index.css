@@ -17,6 +17,12 @@ button:active,a:active{transform:scale(.97)}
 .walking .stage{cursor:grab}
 .walking .stage:active{cursor:grabbing}
 .ready .stage{opacity:1}
+.mobile-stage{overflow:hidden;background:radial-gradient(ellipse at 25% 20%,#3a3029,transparent 75%),#101014}
+.mobile-stage>*{pointer-events:none}
+.mobile-stage img,.mobile-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mobile-stage video{opacity:0;transition:opacity .14s linear}
+.mobile-stage video.playing{opacity:1}
+.mobile-stage video::-webkit-media-controls{display:none}
 .grade{pointer-events:none;background:linear-gradient(180deg,#0806068c,transparent 20%,transparent 68%,#080604a3 100%)}
 .walking .grade{opacity:.62}
 .sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

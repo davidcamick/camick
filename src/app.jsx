@@ -2,8 +2,6 @@ import { asset } from './data/asset'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronsUp, Footprints, Play, X, RotateCcw, ArrowLeft, Instagram } from 'lucide-react'
 import { chapters, padded, instagram, profile, films } from './data/catalog.mjs'
-import { scriptPath, scriptViewBox, crimson } from './venues/alabamaMark.js'
-import { gameState } from './venues/drive.mjs'
 import { cuts, isVenue } from './venues/routes.mjs'
 import { floors } from './studio/elevator.mjs'
 import { max } from './world/route.mjs'
@@ -11,7 +9,9 @@ import { useJourney } from './useJourney'
 import { projects } from './data/catalog.mjs'
 import { keepsakes } from './venues/bedroomPath.mjs'
 import CollectionIntro from './CollectionIntro'
+import MobileStage from './MobileStage'
 import Panel from './Panel'
+const Broadcast=React.lazy(()=>import('./Broadcast'))
 const Booth=React.lazy(()=>import('./dimes/Booth'))
 
 function Location() {
@@ -25,21 +25,6 @@ function Waypoints({index,go}) {
     <button key={id} onClick={()=>go(i)} aria-label={name} aria-current={i===index?'step':undefined}>
       <span className="mono">{padded(i+1)} &nbsp; {name}</span><i/>
     </button>)}</nav>
-}
-function Broadcast({state}){
-  const [play,setPlay]=useState(()=>gameState(state.venueTime))
-  useEffect(()=>{
-    const id=setInterval(()=>{
-      const next=gameState(state.venueTime)
-      setPlay(last=>last.clock===next.clock&&last.down===next.down&&last.play===next.play?last:next)
-    },140)
-    return ()=>clearInterval(id)
-  },[state])
-  return <div className="game-clock mono" aria-label="Simulated game">
-    <span style={{background:crimson}}><svg className="tide-mark" aria-label="Alabama" role="img" viewBox={scriptViewBox}>
-      <path d={scriptPath} fill="currentColor"/></svg><b>{play.bama}</b></span><span>TEN <b>{play.tennessee}</b></span>
-    <span>Q4　{play.clock}</span><span>{play.down}</span>
-  </div>
 }
 function Controls({journey:j}) {
   const {index,chapter,walking,mode,open,go}=j
@@ -97,7 +82,7 @@ function Controls({journey:j}) {
         aria-current={title===j.spot||(title==='Game view'&&j.spot==='Saban Field')?'step':undefined}><span>{title}</span></button>)}
     </nav>}
     {j.following&&<>
-      <Broadcast state={j.state}/>
+      <React.Suspense fallback={null}><Broadcast state={j.state}/></React.Suspense>
       <button className="game-view mono" onClick={()=>j.followGame(false)}>
         <ArrowLeft size={15}/>Back to suite
       </button>
@@ -122,7 +107,7 @@ function Controls({journey:j}) {
       <RotateCcw size={14}/>Full tour
     </button>}
     <footer className="bottom">
-      {j.scoping?<span className="scope-hint mono">{j.locked?'Move mouse':'Drag'} to pan</span>:walking?<span className="move-hint mono">WASD move &nbsp; / &nbsp; {j.locked?"Mouse":"Drag"} look &nbsp; / &nbsp; Shift run &nbsp; / &nbsp; Esc exit</span>:<Location/>}
+      {j.scoping?<span className="scope-hint mono">{j.locked?'Move mouse':'Drag'} to pan</span>:walking?<span className="move-hint mono">WASD move &nbsp; / &nbsp; {j.locked?"Mouse":"Drag"} look &nbsp; / &nbsp; Shift run &nbsp; / &nbsp; Esc exit</span>:!j.scrollOnly&&<Location/>}
       {!walking&&!j.compact&&!j.state.tour?.arrival && <button className="scroll-tip mono" onClick={()=>j.step(1)}>
         <i className="mouse"/>
         <span>Scroll {index===max?'to contact':index===3?'to choose':'to browse'}</span>
@@ -141,7 +126,7 @@ export default function App() {
   const {index,page,graphics,walking}=j
   return <main inert={graphics==='loading'?'':undefined} className={'journey '+graphics+(walking?' walking':'')+(index?' chapter':'')+(page?' presenting':'')+(j.following?' broadcast':'')}>
     <a className="skip" href="#menu" onClick={e=>{e.preventDefault();j.open('menu')}}>Skip to portfolio index</a>
-    <canvas ref={canvas} aria-hidden="true" className="stage"/>
+    {j.state.mobile?<MobileStage stage={canvas} journey={j}/>:<canvas ref={canvas} aria-hidden="true" className="stage"/>}
     <div className="grade"/>
     <h1 className="sr">{index?j.chapter.title:'David Camick — Videographer, developer and student'}</h1>
     <Controls journey={j}/>

@@ -10,7 +10,7 @@ Use Node 22 or later. Run `npm ci`, then `npm run dev`. For production, use `npm
 
 ## Explore
 
-- On desktop, select **Explore** in the studio or **Walk here** in a chapter’s menu for mouse look. Use WASD to walk relative to the camera and Shift to run. Opening a film releases the pointer. After closing the player, press W, A, S or D to capture it again. Drag to look around in browsers where pointer lock is unavailable. Escape returns to browsing. Phones use the guided tour. The mobile renderer skips the walk-only rooms and audio, and the Instagram icon links to the profile directly.
+- On desktop, select **Explore** in the studio or **Walk here** in a chapter’s menu for mouse look. Use WASD to walk relative to the camera and Shift to run. Opening a film releases the pointer. After closing the player, press W, A, S or D to capture it again. Drag to look around in browsers where pointer lock is unavailable. Escape returns to browsing. Phones use the guided tour, and the Instagram icon links to the profile directly.
 - On the left, approach the glass beside the lounge. The panels slide apart as you reach the balcony. Follow the railing around the corner to another entrance beside the editing desk. At the brass telescope, press **E** or tap **Look through telescope** to pan across the valley. Press **E** again or tap **Leave telescope** to step back.
 - Behind you, the walnut doors beside About open into a listening room overlooking the mountains. Switch on Sound to hear the fire, wind and changing footsteps. The menu also has shortcuts to both rooms. Press **B** or tap **Studio** to return.
 - Walk into any of the three illuminated doors on the right. Crimson leads to a midfield suite at Bryant-Denny. Blue goes straight from backstage to the Two Dimes DJ booth. Amber leads to a museum of original films. Walk back through the entrance or press B to return to the studio.
@@ -29,7 +29,15 @@ The short previews are silent H.264 clips at 768 × 432. They play on visible sc
 
 Update `src/data/catalog.mjs` to replace the 2025 reel with the 2027 edit when available. The résumé is the existing 2026 PDF. Posters and selected hover clips come from the earlier cinema branch. Players link to the supplied Drive and YouTube originals. Avoid committing source masters.
 
-## Rendering
+## Mobile tour
+
+The hosted site chooses the mobile tour at entry for coarse pointers and windows up to 835 CSS pixels wide. The home page starts loading one studio image before React mounts. Phones use the same menus, chapters, viewers, URLs and swipe controls as the live tour. They skip Three.js, lighting, audio and scene construction. The default phone tour holds a still image at each stop. The portable HTML keeps the original live renderer, which is also available on the hosted site with `?webgl=1`.
+
+Moving forward in portrait plays a short, silent recording of the corresponding 3D camera path. Tap during a flight to finish it. Backward navigation, landscape, reduced motion, Save-Data and reported 2G connections go directly to the destination. A rejected or stalled video also lands on the destination. No flight is fetched on page load. The mobile collection lists use small WebP thumbnails. After changing film posters, screenshots or photos, run `node scripts/render-cards.mjs` with FFmpeg to refresh `public/assets/cards`. Photo previews in `public/assets/about/mobile` are 768-pixel WebPs. Expanding a photo loads the original.
+
+The assets in `public/assets/tour` are checked in. After changing the rooms or camera paths, run `node scripts/render-mobile.mjs` with Playwright Chromium and FFmpeg (libx264 and libwebp). To regenerate a subset, pass `posters` or one or more clip names, for example `node scripts/render-mobile.mjs studio-football`. If the screen positions change, recheck the tap bounds in `src/world/mobileTour.mjs` and test both orientations. Normal site builds need no video tools.
+
+## Live rendering
 
 All scenery is generated in the browser. `src/studio/room.js` describes the architecture in metres. The oak and concrete finishes, trees, ridges, sky, equipment, and furniture are built by the adjacent modules. The gallery uses real project frames and David’s portrait. Movement uses a swept disc with sliding collisions. The automatic tour computes a clear path from the visitor’s current position and rounds corners where space permits.
 
@@ -60,4 +68,4 @@ The club uses David’s Two Dimes Bodycam backup-v9 build at commit `edece95eb2f
 
 ## Verify
 
-`npm test` checks catalog links, movement, guide paths, material maps, and light transport. After building, run `npx playwright install chromium` and `node tests/browser.mjs` for desktop and phone-size browser checks. Review screenshots in `review/`. The browser suite stubs third-party frames to avoid authenticated requests or increased view counts. Before going live, check performance on real phones and verify Drive and YouTube playback on the intended domain.
+`npm test` checks catalog links, movement, guide paths, mobile asset sizes and tap targets, material maps, and light transport. After building, run `npx playwright install chromium` and `node tests/browser.mjs` for desktop and phone-size browser checks. Use `CAMICK_VIEWPORT=phone` to run just the mobile checks. Both the browser tests and the mobile render script accept `CAMICK_EXECUTABLE` for a local Chromium executable. Review screenshots in `review/`. The browser suite stubs third-party frames to avoid authenticated requests or increased view counts. Before going live, check performance on real phones and verify Drive and YouTube playback on the intended domain.
