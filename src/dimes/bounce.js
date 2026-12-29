@@ -6,7 +6,7 @@ import { pit, insidePit } from './stairs.js'
 // wall share one half-float volume. Each architectural cell has its own set
 // of receivers. Opaque partitions (especially the long public-restroom wall)
 // prevent light from crossing between sets, including on the second bounce.
-export function bakeVolume() {
+export function bakeVolume(withSuites=true) {
   const hall = []
   const timber = [0.38, 0.25, 0.15, 0.26],
     masonry = [0.33, 0.21, 0.15, 0.23],
@@ -102,17 +102,19 @@ export function bakeVolume() {
     terrace = room(-12, 31, 24, 32, 3.6, 7.3, tungsten)
   // Each dressing room solves its own two-bounce transport inside the
   // shared volume. The openings borrow a little colour from the transoms.
-  const suites=greenRooms.map(({x,color})=>{
-    const cell=room(x-2,x+2,rearZ,doorZ,1.25,4.65,[4.8,3.15,2.04,0])
+  const suites=[]
+  for(const {x,color} of greenRooms){
     const rgb=new T.Color(color).toArray()
     const spill=rgb.map(v=>.22+.98*v).concat(0)
+    patch(service,x,4.03,doorZ+.19,0,0,1,1.39,null,spill)
+    if(!withSuites)continue
+    const cell=room(x-2,x+2,rearZ,doorZ,1.25,4.65,[4.8,3.15,2.04,0])
     patch(cell,x-1.738,2.89,-19.19,1,0,0,1.85,null,[2.18,1.35,.67,0])
     patch(cell,x,2.98,rearZ+.3,0,0,1,3.55,null,spill)
     patch(cell,x,4.03,doorZ-.19,0,0,-1,1.39,null,spill)
-    patch(service,x,4.03,doorZ+.19,0,0,1,1.39,null,spill)
     for(const d of [-1,1])patch(cell,x+d*1.45,4.45,-21.1,0,-1,0,.98,null,spill)
-    return cell
-  })
+    suites.push(cell)
+  }
   for(const [,x,y,z,angle,w] of filmFaces){
     const targets=x>27.7&&Math.abs(z+12.09)<w*.5?[service,arrival]:[z> -12.09?arrival:service]
     for(const target of targets)
@@ -126,7 +128,7 @@ export function bakeVolume() {
     if (x >= 15 && y > 3.45 && z >= 7 && z < 25) return office
     if (z >= 24) return y > 3.45 ? terrace : shop
     if (x < 12) return hall
-    if (z < doorZ) return suites[Math.floor((32-x)/4)]
+    if (z < doorZ) return suites[Math.floor((32-x)/4)]??null
     if (z < -6.8) return x>27.7 && z> -12.09 ? arrival : service
     if (z < 14) return x < 15 ? corridor : publicBath
     return y > 3.45 ? terrace : foyer
@@ -179,6 +181,7 @@ export function bakeVolume() {
       for (let i = 0; i < W; i++) {
         const x = i - 11.5, y = (j + 0.5) * (10.35 / H) - 1.35, z = k - 25.5
         const cell = cellAt(x, y, z)
+        if(!cell){index+=4;continue}
         const a = transfer(x, y, z, 0, 0, 0, false, cell, cell === hall)
         for (const v of a) values[index++] = T.DataUtils.toHalfFloat(Math.min(v, 12))
       }
@@ -219,9 +222,9 @@ function reflections() {
   tex.needsUpdate = true
   return tex
 }
-export function wireRadiance(scene, sources) {
+export function wireRadiance(scene, sources, withSuites=true) {
   const uniforms = {
-    bounceVolume: { value: bakeVolume() },
+    bounceVolume: { value: bakeVolume(withSuites) },
     displayLight: { value: new T.Color() },
     floorTint: { value: new T.Color() },
     shafts: { value: sources },

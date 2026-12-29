@@ -17,8 +17,9 @@ const {outputFiles}=await build({
   entryPoints:['src/main.jsx'],bundle:true,format:'iife',write:false,minify:true,
   outfile:'bundle.js',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'}
 })
-const cssName=(await readdir('dist/assets')).find(f=>f.endsWith('.css'))
-const css=await readFile('dist/assets/'+cssName,'utf8')
+// Desktop-only controls have their own stylesheet in the hosted build.
+const cssFiles=(await readdir('dist/assets')).filter(f=>f.endsWith('.css'))
+const css=(await Promise.all(cssFiles.map(f=>readFile('dist/assets/'+f,'utf8')))).join('\n')
 const script=outputFiles[0].text.replace(/<\/script/ig,'<\\/script')
 if(script.includes('./index.css')) throw new Error('Unexpected external CSS import in review build')
 const init=`window.__camickFiles={};
@@ -27,8 +28,12 @@ function unpack(data){
   for(let i=0;i<bytes.length;i++)out[i]=bytes.charCodeAt(i)
   return out
 }
-for(const [key,[type,body]] of Object.entries(${JSON.stringify(data)})){
-  window.__camickFiles[key]=URL.createObjectURL(new Blob([unpack(body)],{type}))
+for(const [key,file] of Object.entries(${JSON.stringify(data)})){
+  Object.defineProperty(window.__camickFiles,key,{enumerable:true,configurable:true,get(){
+    const url=URL.createObjectURL(new Blob([unpack(file[1])],{type:file[0]}))
+    Object.defineProperty(window.__camickFiles,key,{enumerable:true,value:url})
+    return url
+  }})
 }`
 const head=(await readFile('index.html','utf8')).split('</head>')[0].replace(/<link [^>]+>/g,'')
 await writeFile(process.argv[2]||'dist/Camick-2027.html',

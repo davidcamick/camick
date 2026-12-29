@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { stampMark } from './geometry.js'
 import { textureCanvas, mobileGraphics } from '../world/textureCanvas.js'
-import { BINS_PER_BEAT } from './waves.js'
+import { BINS_PER_BEAT } from './waveFormat.js'
 
 // The laptop and all four LCDs share one texture upload. Decks 2 and 3
 // always occupy the same lanes when master changes from left to right.

@@ -159,7 +159,7 @@ function desktop(code,rnd){
   return surface
 }
 
-export function createBedroom(mobile,invalidate=()=>{}){
+export function createBedroom(mobile,invalidate=()=>{},tourOnly=false){
   let seed=38677
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const scene=new T.Scene()
@@ -371,50 +371,52 @@ export function createBedroom(mobile,invalidate=()=>{}){
   label('MY EDITING DESK',-2.571,.763,3.91,.46,west,50)
   shadow(-2.70,3.93,2.64,2.82)
 
-  // The moving gantry follows the exact outer contour of the vase. A lathed
-  // surface is progressively revealed one ring at a time under the hot end.
-  const printerX=-3.05,printerZ=5.32
-  box(metal,iron,printerX,.854,printerZ,.57,.106,.58,.013)
-  box(metal,0x9f7d49,printerX,.913,printerZ,.397,.01,.406)
-  for(const s of [-1,1])for(const u of [-1,1]){
-    box(metal,iron,printerX+s*.255,1.155,printerZ+u*.267,.037,.56,.037)
-    tube(metal,gold,printerX+s*.222,1.155,printerZ+u*.235,.006,.549)
+  if(!tourOnly){
+    // The moving gantry follows the exact outer contour of the vase. A lathed
+    // surface is progressively revealed one ring at a time under the hot end.
+    const printerX=-3.05,printerZ=5.32
+    box(metal,iron,printerX,.854,printerZ,.57,.106,.58,.013)
+    box(metal,0x9f7d49,printerX,.913,printerZ,.397,.01,.406)
+    for(const s of [-1,1])for(const u of [-1,1]){
+      box(metal,iron,printerX+s*.255,1.155,printerZ+u*.267,.037,.56,.037)
+      tube(metal,gold,printerX+s*.222,1.155,printerZ+u*.235,.006,.549)
+    }
+    box(metal,0x424748,printerX,1.445,printerZ,.568,.057,.58,.012)
+    box(glow,ice,printerX,1.414,printerZ,.407,.006,.012)
+    tube(paint,0xc47c40,printerX,1.626,printerZ,.143,.127,west)
+    for(const s of [-1,1])tube(metal,iron,printerX+s*.072,1.626,printerZ,.153,.02,west)
+    tube(metal,gold,printerX,1.626,printerZ,.034,.182,west)
+    const vase=(u)=>.072+.038*sin(u*6.14)-.009*cos(11*u)
+    const levels=100,steps=48
+    const shape=Array.from({length:levels+1},(_,i)=>new T.Vector2(vase(i/levels),.253*i/levels))
+    const clay=new T.LatheGeometry(shape,steps)
+    // LatheGeometry indexes each angular column first. Order by layer instead.
+    const source=clay.index.array,index=[]
+    for(let i=0;i<levels;i++)for(let j=0;j<steps;j++){
+      const k=(j*levels+i)*6
+      for(let n=0;n<6;n++)index.push(source[k+n])
+    }
+    clay.setIndex(index)
+    const model=add(new T.Mesh(clay,new T.MeshStandardMaterial({color:0xe47a2e,emissive:0x723412,side:T.DoubleSide})),printerX,.918,printerZ)
+    model.name='Printing a vase'
+    const rails=add(new T.Group(),printerX,.918,printerZ)
+    root=rails
+    for(const s of [-1,1])box(metal,0xb5bbc1,0,.054,s*.032,.495,.012,.012)
+    const head=add(new T.Group(),0,0,0,rails)
+    root=head
+    box(paint,0xa8afb0,0,.063,0,.101,.083,.104,.012)
+    tube(metal,gold,0,.011,0,.003,.022,0,.014)
+    box(glow,ice,.053,.074,0,.003,.011,.066)
+    root=scene
+    updates.push((t,reduced)=>{
+      const phase=reduced?.61:.04+.96*((t%70)/70),layer=Math.floor(phase*levels)
+      clay.setDrawRange(0,Math.floor(phase*levels*steps)*6)
+      const a=phase*levels*tau,r=vase(phase)
+      rails.position.y=.918+(layer+1)*.253/levels
+      head.position.x=r*sin(a);rails.position.z=printerZ+r*cos(a)
+    })
+    label('3D PRINTER',-2.571,.763,5.32,.44,west,51)
   }
-  box(metal,0x424748,printerX,1.445,printerZ,.568,.057,.58,.012)
-  box(glow,ice,printerX,1.414,printerZ,.407,.006,.012)
-  tube(paint,0xc47c40,printerX,1.626,printerZ,.143,.127,west)
-  for(const s of [-1,1])tube(metal,iron,printerX+s*.072,1.626,printerZ,.153,.02,west)
-  tube(metal,gold,printerX,1.626,printerZ,.034,.182,west)
-  const vase=(u)=>.072+.038*sin(u*6.14)-.009*cos(11*u)
-  const levels=100,steps=48
-  const shape=Array.from({length:levels+1},(_,i)=>new T.Vector2(vase(i/levels),.253*i/levels))
-  const clay=new T.LatheGeometry(shape,steps)
-  // LatheGeometry indexes each angular column first. Order by layer instead.
-  const source=clay.index.array,index=[]
-  for(let i=0;i<levels;i++)for(let j=0;j<steps;j++){
-    const k=(j*levels+i)*6
-    for(let n=0;n<6;n++)index.push(source[k+n])
-  }
-  clay.setIndex(index)
-  const model=add(new T.Mesh(clay,new T.MeshStandardMaterial({color:0xe47a2e,emissive:0x723412,side:T.DoubleSide})),printerX,.918,printerZ)
-  model.name='Printing a vase'
-  const rails=add(new T.Group(),printerX,.918,printerZ)
-  root=rails
-  for(const s of [-1,1])box(metal,0xb5bbc1,0,.054,s*.032,.495,.012,.012)
-  const head=add(new T.Group(),0,0,0,rails)
-  root=head
-  box(paint,0xa8afb0,0,.063,0,.101,.083,.104,.012)
-  tube(metal,gold,0,.011,0,.003,.022,0,.014)
-  box(glow,ice,.053,.074,0,.003,.011,.066)
-  root=scene
-  updates.push((t,reduced)=>{
-    const phase=reduced?.61:.04+.96*((t%70)/70),layer=Math.floor(phase*levels)
-    clay.setDrawRange(0,Math.floor(phase*levels*steps)*6)
-    const a=phase*levels*tau,r=vase(phase)
-    rails.position.y=.918+(layer+1)*.253/levels
-    head.position.x=r*sin(a);rails.position.z=printerZ+r*cos(a)
-  })
-  label('3D PRINTER',-2.571,.763,5.32,.44,west,51)
 
   // David at the edit. The posture is modelled around real points of contact
   // with the keys, armrests, seat and floor rather than a standing rig.
@@ -484,9 +486,11 @@ export function createBedroom(mobile,invalidate=()=>{}){
   box(metal,iron,1.954,.877,2.92,.016,.272,.403,.008,0,-.196)
   const laptop=print(desktop(true,rnd),1.944,.88,2.92,.383,.222,east,1.38)
   laptop.rotation.order='ZXY';laptop.rotation.z=-.196;laptop.userData.keepsake=52
-  box(wood,coffee,3.395,2.1,2.27,.10,1.29,2.065)
-  box(paint,ivory,3.334,2.1,2.27,.04,1.209,1.971)
-  print(atlanta(rnd),3.307,2.1,2.27,1.82,1.11,east,.678).userData.keepsake=54
+  if(!tourOnly){
+    box(wood,coffee,3.395,2.1,2.27,.10,1.29,2.065)
+    box(paint,ivory,3.334,2.1,2.27,.04,1.209,1.971)
+    print(atlanta(rnd),3.307,2.1,2.27,1.82,1.11,east,.678).userData.keepsake=54
+  }
   box(wood,oak,3.043,.365,3.84,.693,.73,.708,.02)
   for(let i=0;i<3;i++){
     box(wood,coffee,2.695,.19+.205*i,3.84,.029,.195,.668)
@@ -497,41 +501,43 @@ export function createBedroom(mobile,invalidate=()=>{}){
   tube(glow,butter,3.05,1.203,3.84,.209,.31,0,.134,36)
   tube(metal,gold,3.05,1.05,3.84,.211,.012)
   shadow(3.05,3.84,1.34,1.18)
-  // Lion. A soft halo of individually tapered tufts breaks up the outline
-  // around the folded paws, wiry beard, ears and curled tail.
-  shadow(.76,2.28,1.29,1.62,.022)
-  oval(wool,0x655041,.76,.077,2.28,.361,.075,.463,0,0,32)
-  part(wool,0x957454,new T.TorusGeometry(.36,.07,10,36).rotateX(-west).scale(.856,1,1.147),.76,.122,2.28)
-  const lion=add(new T.Group(),.76,.123,2.28)
-  lion.name='Lion, sound asleep';root=lion
-  const blonde=0xe7b461,cream=0xffda91
-  oval(wool,blonde,.046,.13,-.061,.157,.124,.248,-.1,.12,20)
-  oval(wool,0xc6964c,.105,.123,-.166,.145,.119,.129)
-  cord(wool,blonde,.043,[[.14,.11,-.203],[.027,.081,-.28],[-.091,.078,-.219],[-.118,.113,-.08]])
-  for(const s of [-1,1]){
-    oval(wool,cream,-.145+s*.042,.058,.195,.044,.039,.102)
-    const x=-.042+s*.086
-    tube(wool,blonde,x,.244,.127,.053,.145,-s*.19,.006,8)
-    tube(wool,0xb17d48,x,.256,.15,.034,.094,-s*.19,.004,8)
+  if(!tourOnly){
+    // Lion. A soft halo of individually tapered tufts breaks up the outline
+    // around the folded paws, wiry beard, ears and curled tail.
+    shadow(.76,2.28,1.29,1.62,.022)
+    oval(wool,0x655041,.76,.077,2.28,.361,.075,.463,0,0,32)
+    part(wool,0x957454,new T.TorusGeometry(.36,.07,10,36).rotateX(-west).scale(.856,1,1.147),.76,.122,2.28)
+    const lion=add(new T.Group(),.76,.123,2.28)
+    lion.name='Lion, sound asleep';root=lion
+    const blonde=0xe7b461,cream=0xffda91
+    oval(wool,blonde,.046,.13,-.061,.157,.124,.248,-.1,.12,20)
+    oval(wool,0xc6964c,.105,.123,-.166,.145,.119,.129)
+    cord(wool,blonde,.043,[[.14,.11,-.203],[.027,.081,-.28],[-.091,.078,-.219],[-.118,.113,-.08]])
+    for(const s of [-1,1]){
+      oval(wool,cream,-.145+s*.042,.058,.195,.044,.039,.102)
+      const x=-.042+s*.086
+      tube(wool,blonde,x,.244,.127,.053,.145,-s*.19,.006,8)
+      tube(wool,0xb17d48,x,.256,.15,.034,.094,-s*.19,.004,8)
+    }
+    oval(wool,blonde,-.072,.156,.148,.124,.097,.115,0,0,18)
+    oval(wool,cream,-.13,.118,.221,.078,.063,.064)
+    for(let i=0;i<(mobile?155:299);i++){
+      const a=i*2.399,b=rnd(),r=Math.sqrt(1-b*b),head=i%2
+      const x=head?-.072+.114*r*sin(a):.046+.149*r*sin(a)
+      const y=head?.156+.089*b:.132+.115*b
+      const z=head?.148+.105*r*cos(a):-.056+.229*r*cos(a)
+      oval(wool,i%4?blonde:cream,x,y,z,.011,.024+rnd()*.026,.013,-1.84+b*1.45,a-PI/2,6)
+    }
+    for(const s of [-1,1]){
+      const x=-.13+.046*s,z=.24+.027*s
+      cord(paint,0x4e2b18,.005,[[x-.017,.181,z-.009],[x,.174,z],[x+.016,.181,z+.009]])
+    }
+    oval(paint,ink,-.166,.127,.268,.026,.02,.017,0,-.54)
+    root=scene
+    updates.push((t,reduced)=>lion.scale.y=1+(reduced?0:.024*sin(2.04*t)))
+    box(wool,0xb12a24,.76,.14,2.76,.23,.097,.018,.008)
+    label('LION',.76,.142,2.771,.209,0,55)
   }
-  oval(wool,blonde,-.072,.156,.148,.124,.097,.115,0,0,18)
-  oval(wool,cream,-.13,.118,.221,.078,.063,.064)
-  for(let i=0;i<(mobile?155:299);i++){
-    const a=i*2.399,b=rnd(),r=Math.sqrt(1-b*b),head=i%2
-    const x=head?-.072+.114*r*sin(a):.046+.149*r*sin(a)
-    const y=head?.156+.089*b:.132+.115*b
-    const z=head?.148+.105*r*cos(a):-.056+.229*r*cos(a)
-    oval(wool,i%4?blonde:cream,x,y,z,.011,.024+rnd()*.026,.013,-1.84+b*1.45,a-PI/2,6)
-  }
-  for(const s of [-1,1]){
-    const x=-.13+.046*s,z=.24+.027*s
-    cord(paint,0x4e2b18,.005,[[x-.017,.181,z-.009],[x,.174,z],[x+.016,.181,z+.009]])
-  }
-  oval(paint,ink,-.166,.127,.268,.026,.02,.017,0,-.54)
-  root=scene
-  updates.push((t,reduced)=>lion.scale.y=1+(reduced?0:.024*sin(2.04*t)))
-  box(wool,0xb12a24,.76,.14,2.76,.23,.097,.018,.008)
-  label('LION',.76,.142,2.771,.209,0,55)
 
   // Camera cabinet with a viewfinder, grip, lens mount, ribbed focus rings,
   // glass elements at different depths and the cream 70–200 zoom.
@@ -640,7 +646,7 @@ export function createBedroom(mobile,invalidate=()=>{}){
   const hidden=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false})
   hidden.visible=false
   for(const [code,x,y,z,w,h,d] of memories){
-    if(code<50)continue
+    if(code<50||tourOnly&&[51,54,55].includes(code))continue
     const o=add(new T.Mesh(new T.BoxGeometry(w,h,d),hidden),x,y,z)
     o.userData.keepsake=code
   }

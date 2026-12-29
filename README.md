@@ -1,6 +1,6 @@
 # CAMICK · 2027
 
-David Camick’s portfolio is a first-person studio, stadium suite, music venue and cinema gallery built with React, Vite, and Three.js. The redesign branch runs checks only. The production branch, Pages source, and domain settings stay separate during review.
+David Camick’s portfolio is a first-person studio, stadium suite, music venue and cinema gallery built with React, Vite, and Three.js. The redesign branch runs checks and publishes a Cloudflare Pages preview. The production branch, Pages source, and domain settings stay separate during review.
 
 ## Run
 
@@ -10,22 +10,22 @@ Use Node 22 or later. Run `npm ci`, then `npm run dev`. For production, use `npm
 
 ## Explore
 
-- Select **Explore** for mouse look. Use WASD to walk relative to the camera and Shift to run. Opening a film releases the pointer. After closing the player, press W, A, S or D to capture it again. Drag to look around in browsers where pointer lock is unavailable. Escape returns to browsing. On phones, drag the joystick and swipe elsewhere to look around.
+- On desktop, select **Explore** in the studio or **Walk here** in a chapter’s menu for mouse look. Use WASD to walk relative to the camera and Shift to run. Opening a film releases the pointer. After closing the player, press W, A, S or D to capture it again. Drag to look around in browsers where pointer lock is unavailable. Escape returns to browsing. Phones use the guided tour. The mobile renderer skips the walk-only rooms and audio, and the Instagram icon links to the profile directly.
 - On the left, approach the glass beside the lounge. The panels slide apart as you reach the balcony. Follow the railing around the corner to another entrance beside the editing desk. At the brass telescope, press **E** or tap **Look through telescope** to pan across the valley. Press **E** again or tap **Leave telescope** to step back.
 - Behind you, the walnut doors beside About open into a listening room overlooking the mountains. Switch on Sound to hear the fire, wind and changing footsteps. The menu also has shortcuts to both rooms. Press **B** or tap **Studio** to return.
 - Walk into any of the three illuminated doors on the right. Crimson leads to a midfield suite at Bryant-Denny. Blue goes straight from backstage to the Two Dimes DJ booth. Amber leads to a museum of original films. Walk back through the entrance or press B to return to the studio.
 - At the suite window select **Watch game** for a tighter, ball-tracking lens. **Back to suite** or Escape returns to the room. The three-play simulation repeats every 42 seconds. Switch sound on for the crowd and touchdown celebration.
-- Approach a display and face it until the action appears. Press E or tap the prompt to open the work. Film screens open on the corresponding selection. Use the arrow keys, buttons, or a horizontal swipe to browse one film at a time. The Life Teen films have a separate Faith & service exhibit behind the main sign.
+- Approach a display and face it until the action appears. Press E or tap the prompt to open the work. Film screens open on the corresponding selection. Use the arrow keys, buttons, or a horizontal swipe to browse one film at a time. The Life Teen films are at the entrance to the chapel.
 - Select the Instagram icon to frame the glass display by the lounge. The portrait, public bio, highlights and rounded follower count are a local snapshot in `src/data/catalog.mjs` and `src/studio/social.js`. The three tiles use stills from the portfolio and open the films. The handle links to David’s current Instagram profile.
-- Scroll, swipe vertically, use arrow keys, or pick a chapter from the menu. The camera flies through the studio doorway and suite corridor, turns through backstage, then travels the length of the museum aisle without stopping at each display. Keep scrolling to accelerate or reverse direction to retrace a flight. **Full tour** plays the longer route through a venue. The bars jump to individual stops and **Skip tour** goes to the last shot. WASD or Walk lets you take control anywhere on the route.
-- M opens the index. Home and End jump to the first and last chapters. Reduced motion skips automatic travel and holds the moving effects still. Optional sound mixes synthesized footsteps, venue acoustics, crowd ambience and a stage rhythm. The index provides access to the films, résumé and contact links without WebGL.
+- Scroll, swipe vertically, use arrow keys, or pick a chapter from the menu. The camera flies through the studio doorway and suite corridor, turns through backstage, then travels the length of the museum aisle without stopping at each display. Keep scrolling to accelerate or reverse direction to retrace a flight. **Full tour** plays the longer route through a venue. On desktop the bars jump to individual stops. Use Escape to finish a flight. After Original films the camera returns to the studio for a choice of Development, About me or Contact.
+- M opens the index. Home and End jump to the first and last chapters. Reduced motion skips automatic travel and holds the moving effects still. Optional desktop sound mixes synthesized footsteps, venue acoustics, crowd ambience and a stage rhythm. The index provides access to the films, résumé and contact links without WebGL.
 - Deep links include `/#balcony`, `/#fireside`, `/#football/gallery`, `/#live`, `/#lab/gallery`, `/#faith/gallery`, and `/#fsu-static`.
 
 ## Portfolio
 
 The live showcase opens with Fetty Wap, Tee Grizzley and Congress the Band. Choose **Artist credits** at any time, or go past the seventh film to see all eight artists and jump back to a performance.
 
-The short previews are silent H.264 clips at 768 × 432. They play on visible screens and in the viewer. Reduced motion and data saving keep the posters static. Covecrest weeks 5 and 6 use thumbnails only. Viewing a project or film keeps the camera in place, with a translucent viewer above it. Full films use the original providers.
+The short previews are silent H.264 clips at 768 × 432. They play on visible screens and in the viewer. Reduced motion and data saving keep the posters static. Covecrest weeks 5 and 6 use thumbnails only. Viewing a project or film keeps the camera in place, with a translucent viewer above it. Full films use the original providers. On phones, Drive films open in the full viewer in another tab. The X on a section or viewer returns to the scene.
 
 Update `src/data/catalog.mjs` to replace the 2025 reel with the 2027 edit when available. The résumé is the existing 2026 PDF. Posters and selected hover clips come from the earlier cinema branch. Players link to the supplied Drive and YouTube originals. Avoid committing source masters.
 

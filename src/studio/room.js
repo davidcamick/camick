@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
-import { entrances } from './entrances.js'
 import { lobby } from './elevator.mjs'
 import { doors } from './house.mjs'
 import { concrete } from './materials.js'
@@ -52,7 +51,7 @@ function inscription(value,w,h,y){
   return mesh
 }
 
-export function room(invalidate){
+export function room(invalidate,entrances){
   const inside=new T.Group(), boxes=[], batches=new Map()
   const walls=standard(0xffffff,1,0,concrete()), slab=standard(0xffffff,1,0,concrete(true))
   const aluminum=standard(0x343431,.32,.65), shadow=standard(0x24221f), tie=standard(0x625e57)
@@ -123,9 +122,13 @@ export function room(invalidate){
   proxy(1.65,1.305,11.1,1.96,2.61,.065,oak)
   for(const [a,b] of [[-8.25,shaftLeft],[shaftRight,jambL],[jambR,left],[right,8.25]])
     box(walls,(a+b)/2,2.7,11.19,b-a,5.4,.38,cast)
-  box(walls,den.x,(5.4+den.height)/2,11.19,den.width,5.4-den.height,.38,cast)
-  box(walls,den.x,-.16,11.19,den.width,.31,.39)
-  box(aluminum,den.x,-.016,11.19,den.width,.03,.396)
+  // Continue the cladding and window mullions where the desktop-only
+  // wings would open. No sliding tracks, placards or gaps into empty space.
+  if(entrances){
+    box(walls,den.x,(5.4+den.height)/2,11.19,den.width,5.4-den.height,.38,cast)
+    box(walls,den.x,-.16,11.19,den.width,.31,.39)
+    box(aluminum,den.x,-.016,11.19,den.width,.03,.396)
+  }else box(walls,den.x,2.7,11.19,den.width,5.4,.38,cast)
   box(walls,0,2.7,-11.19,4.9,5.4,.38,cast)
   // Continue the window sill and cast-concrete joints across the north pier.
   box(aluminum,0,.09,-11,4.84,.18,.22)
@@ -137,12 +140,12 @@ export function room(invalidate){
   proxy(-.1,-.17,-12.525,15.8,.3,3.05,cast)
   for(const side of [-1,1]){
     box(walls,7.88*side,2.7,-10.93,.34,5.4,.4,cast)
-    if(side===1)box(aluminum,5.22,.09,-11,5.6,.18,.22)
+    if(side===1||!entrances)box(aluminum,side*5.22,.09,-11,5.6,.18,.22)
     else for(const [a,b] of [[-8,north.x-north.width/2],[north.x+north.width/2,-2.45]])
       box(aluminum,(a+b)/2,.09,-11,b-a,.18,.22)
     box(aluminum,side*5.22,3.94,-11,5.6,.09,.18)
     for(let i=0;i<5;i++){
-      const cropped=side===-1&&i===2
+      const cropped=entrances&&side===-1&&i===2
       box(aluminum,side*(2.5+i*1.355),cropped?4.67:2.7,-11,.062,cropped?1.46:5.4,.18,iron)
     }
   }
@@ -153,7 +156,7 @@ export function room(invalidate){
       box(walls,-7.98,2.7,z,.52,5.4,.38,cast)
       box(walls,0,5.17,z,16,.46,.38,cast)
       for(let k=0;k<5;k++)form(-7.718,.55+k*1.06,z,Math.PI/2)
-    }else if(z===west.z){
+    }else if(entrances&&z===west.z){
       box(aluminum,-8.02,4.61,z,.17,1.58,.055,iron)
     }else{
       box(aluminum,-8.02,2.7,z,.17,5.4,.055,iron)
@@ -161,7 +164,8 @@ export function room(invalidate){
     }
   }
   for(const y of [3.83,5.3])box(aluminum,-8.01,y,0,.24,.09,22,iron)
-  for(const [a,b] of [[-11,west.z-west.width/2],[west.z+west.width/2,11]])
+  const sills=entrances?[[-11,west.z-west.width/2],[west.z+west.width/2,11]]:[[-11,11]]
+  for(const [a,b] of sills)
     box(aluminum,-8.01,.09,(a+b)/2,.24,.18,b-a,iron)
   for(let i=0;i<7;i++)box(aluminum,-8.18,4+i*.19,0,.45,.026,22)
   for(let z=-10.5;z<=11;z+=2.75)box(aluminum,-8.34,4.6,z,.036,1.47,.035)
@@ -182,7 +186,7 @@ export function room(invalidate){
   // Recess the moving panels behind the fixed cedar cladding.
   for(let i=0;i<44;i++){
     const x=3.12+.11*i
-    const low=x>left-.05&&x<right+.05?den.height:0
+    const low=entrances&&x>left-.05&&x<right+.05?den.height:0
     box(cedar[(i*i+1)%5],x,(5.39+low)/2,10.918,.102,5.39-low,.076,oak)
   }
 
@@ -233,7 +237,7 @@ export function room(invalidate){
   }
   add(tree(4),-5.85,-3.65)
   proxy(-5.85,.34,-3.65,.66,.68,.66)
-  inside.add(exhibits(invalidate))
+  inside.add(exhibits(invalidate,!!entrances))
   inside.traverse(o=>{
     if(o.isMesh){
       o.receiveShadow=true
@@ -241,7 +245,7 @@ export function room(invalidate){
       o.material.shadowSide=T.DoubleSide
     }
   })
-  const doorsGroup=entrances()
-  inside.add(doorsGroup)
-  return {inside,boxes,floor,slab,update:doorsGroup.userData.update}
+  const doorsGroup=entrances?.()
+  if(doorsGroup)inside.add(doorsGroup)
+  return {inside,boxes,floor,slab,update:doorsGroup?.userData.update}
 }

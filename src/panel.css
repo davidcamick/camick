@@ -2,10 +2,8 @@
    surface is frosted, leaving the visitor's exact viewpoint in frame. */
 .panel{
   --inset:clamp(20px,2.5vw,46px);
-  --edge:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));
-  --safe-y:max(18px,env(safe-area-inset-top),env(safe-area-inset-bottom));
-  position:fixed;inset:0;margin:auto;padding:0;width:min(83vw,1030px);height:fit-content;
-  max-width:calc(100vw - 2 * var(--edge));max-height:min(89dvh,100dvh - 2 * var(--safe-y));
+  position:fixed;inset:0;margin:auto;width:calc(100vw - 2 * var(--page-x));height:calc(100dvh - 2 * var(--page-y));
+  max-width:none;max-height:none;padding:var(--safe-top) var(--safe-side) var(--safe-bottom);
   overflow:hidden;border-radius:clamp(18px,2vw,32px);border:1px solid #fff3;
   color:var(--paper);color-scheme:dark;
   background:linear-gradient(120deg,#e7bd8e0d,transparent 52%),#101113df;
@@ -13,6 +11,7 @@
   box-shadow:inset 0 1px #ffffff15,0 30px 100px #0006,0 6px 26px #0004;
   touch-action:auto;user-select:text
 }
+.panel.pane-memory{height:fit-content;max-height:95dvh}
 .panel[open]{display:flex;flex-direction:column;animation:lift-in .43s var(--ease) both}
 .panel::backdrop{background:#0506075e;animation:veil-in .38s ease both}
 @keyframes veil-in{from{background-color:transparent}}
@@ -29,7 +28,7 @@
 }
 .panel-chapter i{background:var(--amber);height:5px;width:5px;border-radius:50%;box-shadow:0 0 11px #ffaa4caa}
 .panel-content{
-  min-height:0;padding:0 var(--inset) var(--inset);overflow:auto;overscroll-behavior:contain;
+  flex:1 1 auto;min-height:0;padding:0 var(--inset) var(--inset);overflow:auto;overscroll-behavior:contain;
   scrollbar-color:#ffffff4d transparent;scrollbar-width:thin;animation:rise .42s var(--ease)
 }
 .panel-content:focus-visible{outline:1px solid #ffad5599;outline-offset:-2px}
@@ -42,7 +41,8 @@
 .panel .round{padding:0}
 
 /* Profile and projects */
-.pane-camp{width:min(76vw,960px)}
+.pane-camp .panel-content{display:flex;flex-direction:column}
+.pane-camp .description{flex:1}
 .description{padding:9px clamp(0px,.65vw,12px)}
 .bio{display:grid;grid-template-columns:1.45fr 1fr;align-items:center;gap:clamp(24px,4vw,66px)}
 .self{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 38%;border-radius:13px}
@@ -51,7 +51,7 @@
 .gallery-tail{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #ffffff38;padding-top:12px;margin-top:20px;margin-bottom:-8px}
 .gallery-tail button{min-height:44px;font-size:15px}
 .gallery-tail button:first-child{color:#c9c7c3}
-.pane-lab{width:min(73vw,800px)}
+
 .pane-lab h2{font-size:clamp(38px,4vw,63px)}
 .pane-lab .description p{display:inline}
 .pane-lab .description p+p::before{content:' '}
@@ -67,7 +67,9 @@
 .project p:not(.mono){font-size:16px}
 
 /* Chapter index */
-.index-grid{display:grid;grid-template-columns:1.06fr .94fr;align-items:stretch;gap:4vw}
+.index-grid{min-height:100%;display:grid;grid-template-columns:1.06fr .94fr;align-items:stretch;gap:4vw}
+.index-nav{display:flex;flex-direction:column}
+.index-entry{flex:1}
 .index-nav .eyebrow{margin-bottom:12px}
 .index-entry{display:flex;align-items:center;gap:12px;border-bottom:1px solid #ffffff30}
 .index-row{
@@ -87,19 +89,22 @@
 .menu-preview img,.menu-preview video,.showcase-play,.showcase-play img,.showcase-play video{
   position:absolute;inset:0;width:100%;height:100%;border:none;object-fit:cover
 }
+.menu-preview.preview-lab img{object-position:90% center}
 .menu-preview div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:24px;background:linear-gradient(transparent 45%,#060707ef)}
 .menu-preview em{margin-bottom:6px;color:#ffbe81}
 .menu-preview button{font-size:clamp(18px,1.86vw,29px);letter-spacing:-.04em;text-align:left;min-height:44px}
 .menu-preview button::after{content:"";position:absolute;inset:0}
 
 /* The professional reel retains an uninterrupted 16:9 frame. */
-.panel.film{width:min(90vw,110dvh,1220px);background:#101114f2}
+.panel.film{background:#101114f2}
+.player{display:flex;flex-direction:column;min-height:100%;justify-content:center}
+.player .screen{width:min(100%,max(340px,calc((95dvh - 266px) * 16 / 9)));align-self:center}
+.player .screen:has(.watch-external){flex:1;width:100%;aspect-ratio:auto;min-height:170px}
 .player-head,.player-foot{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .player-head{margin-bottom:20px}
 .player-head h2{font-size:clamp(29px,3.1vw,60px);margin:8px 0 0}
 .player-head small{font-family:var(--mono);opacity:.7;font-size:.78em}
 .player-foot{margin-top:14px}
-.player-foot p:not(.mono){font-size:15px}
 .screen{position:relative;aspect-ratio:16/9;background:center / cover #08090b;width:100%;overflow:hidden;border-radius:12px}
 .screen iframe{position:absolute;inset:0;display:block;border:0;width:100%;height:100%}
 .film-link,.context-link{font-size:14px;min-height:44px;flex-shrink:0;gap:6px;letter-spacing:-.01em}
@@ -107,8 +112,9 @@
 
 /* The exhibit expands into a screening surface, then retracts in place.
    The underlying camera and its surrounding light remain visible. */
-.panel.cinema{width:min(86vw,184dvh,1450px);--inset:clamp(17px,1.9vw,34px)}
+.panel.cinema{--inset:clamp(17px,1.9vw,34px)}
 .cinema .panel-content{padding-bottom:calc(var(--inset) - 4px)}
+.showcase{display:grid;align-items:center;min-height:100%}
 .showcase-main{
   display:grid;grid-template-columns:minmax(0,2.08fr) minmax(0,1fr);
   grid-template-areas:"screen info" "controls info";align-items:center;gap:14px clamp(23px,3vw,52px);
@@ -157,7 +163,10 @@
 .film-picker button{height:46px;flex:1;min-width:0;padding:0 3px}
 .film-picker i{display:block;background:#fff5;height:3px;border-radius:3px;width:100%;transition:background-color .25s,transform .32s var(--ease)}
 .film-picker [aria-current] i{background:var(--amber);box-shadow:0 0 9px #ffb5715e}
-.panel.playing{width:min(86vw,120dvh,1380px);background-color:#0a0c0edb}
+.panel.playing{background-color:#0a0c0edb}
+.playing .showcase-main{
+  width:min(100%,max(600px,calc((95dvh - 217px) * 16 / 9)));margin-inline:auto
+}
 .playing .showcase-main{grid-template-columns:1fr 1fr;grid-template-areas:"screen screen" "info controls";gap:14px 22px}
 .playing .film-info{display:flex;flex-direction:column;padding:0}
 .playing .film-info :is(.eyebrow,p){display:none}
@@ -174,8 +183,7 @@
   .panel .film-link:hover{color:var(--paper)}
 }
 @media(max-width:900px),(orientation:portrait){
-  .panel{width:min(89vw,760px)}
-  .panel.cinema{width:min(90vw,680px)}
+  .cinema .showcase-main{width:100%}
   .cinema .showcase-main{
     grid-template-columns:minmax(0,1fr);grid-template-areas:"screen" "controls" "info";gap:12px
   }
@@ -187,12 +195,11 @@
   .playing .film-link{min-height:44px}
 }
 @media(max-width:760px){
-  .panel{width:100%;--inset:19px;max-height:min(92dvh,100dvh - 2 * var(--safe-y))}
-  .panel.cinema{width:min(100%,620px);--inset:10px}
+  .panel{--inset:17px}
+  .panel.cinema{--inset:12px}
   .panel-bar{padding:8px 12px 8px 18px}
   .panel-bar button.mono{gap:6px;font-size:10px;letter-spacing:.045em}
   .panel-chapter{position:static;translate:none;gap:7px;font-size:10px;letter-spacing:.04em}
-  .panel-bar .round{height:42px;width:42px}
   .panel h2{font-size:clamp(34px,8.8vw,47px)}
   .bio{grid-template-columns:1fr;gap:19px}
   .self{grid-row:1;aspect-ratio:2/1;object-position:50% 29%}
@@ -200,15 +207,16 @@
   .contact-links a{font-size:14px}
   .gallery-tail{padding-top:9px;margin-top:14px}
   .gallery-tail button{font-size:13px}
-  .index-grid{display:block}
+  .index-grid{display:grid;grid-template-columns:minmax(0,1fr)}
+  .index-nav{gap:0}
   .index-row{font-size:clamp(20px,5.65vw,34px);gap:10px;min-height:clamp(48px,6.9svh,72px)}
   .index-row svg,.menu-preview{display:none}
   .index-shortcut{display:flex;color:#ffbc77;min-height:44px;gap:4px;font-size:10px}
   .quick{gap:0 18px}
   .quick button{font-size:14px}
-  .player-head,.player-foot{flex-direction:column;align-items:flex-start;gap:8px}
-  .player-head .pill{font-size:13px;height:43px;margin-top:5px}
-  .player-head h2{font-size:28px}
+  .player-head{gap:10px}
+  .player-head .pill{font-size:13px;height:44px;padding:0 12px;gap:7px}
+  .player-head h2{font-size:clamp(27px,8vw,44px)}
   .project h3 button{grid-template-columns:20px 1fr 18px;gap:4px 7px;padding:12px 0}
   .project small{grid-column:2;font-size:9px}
   .project h3 svg{grid-area:1/3/3/4}
@@ -228,6 +236,9 @@
   .playing .film-info{flex-direction:column;align-items:flex-start;gap:0}
   .playing .film-info h2{font-size:21px}
 }
+@media(max-width:760px) and (orientation:portrait){
+  .feature-screen:has(.watch-external){aspect-ratio:auto;height:clamp(164px,min(37dvh,90vw),420px)}
+}
 @media(max-width:420px){
   .panel-chapter{font-size:9px;letter-spacing:.02em}
   .panel-bar{gap:6px}
@@ -241,10 +252,8 @@
   .film-links :is(button,a){font-size:12px}
 }
 @media(max-height:540px) and (orientation:landscape){
-  .panel{--safe-y:6px;max-height:calc(100dvh - 2 * var(--safe-y))}
   .panel-bar{padding:3px 12px}
-  .panel-bar .round{width:38px;height:38px}
-  .panel.cinema{width:min(91vw,212dvh);--inset:12px}
+  .panel.cinema{--inset:12px}
   .cinema .showcase-main{
     grid-template-columns:minmax(0,1.79fr) minmax(0,1fr);grid-template-areas:"screen info" "controls info";gap:5px 18px
   }
@@ -257,7 +266,6 @@
   .player-head{flex-direction:row}
   .film-nav .round{width:39px;height:39px}
   .film-position{font-size:9px}
-  .panel.playing{width:min(92vw,174dvh)}
   .playing .showcase-main{grid-template-columns:minmax(0,1fr);grid-template-areas:"screen" "controls" "info"}
   .playing .feature-screen{width:min(100%,(100dvh - 82px) * 16 / 9);justify-self:center}
   .playing .film-info{display:flex;justify-content:space-between;flex-direction:row;align-items:center}

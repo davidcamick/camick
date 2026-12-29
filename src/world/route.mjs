@@ -20,13 +20,13 @@ export function tourStep(index,direction){
   if(direction>0&&index===max)return [max,'contact']
   return [clamp(index+Math.sign(direction)),'']
 }
-export function address(raw) {
+export function address(raw, tourOnly=false) {
   const [slug, page] = raw.replace(/^[/#]+/, '').split('/')
   if(slug==='backstage'){
     const room=backstage.find(room=>room.id==='backstage/'+page)
-    if(room)return [2,'',room.id]
+    if(room)return tourOnly?[2,'']:[2,'',room.id]
   }
-  if(slug==='room-door'||slug==='elevator'||slug==='balcony'||slug==='fireside')return [0,'',slug]
+  if(slug==='room-door'||slug==='elevator'||slug==='balcony'||slug==='fireside')return tourOnly?[slug==='room-door'?5:0,'']:[0,'',slug]
   if (Object.hasOwn(legacy, slug)) return legacy[slug]
   const film = films.find(f => f.id === slug)
   if (film) return [indexOfFilm(film), film.id]

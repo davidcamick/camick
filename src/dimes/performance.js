@@ -1,6 +1,6 @@
 import { DJ_BEAT, DJ_BPM, moves, eqCuts } from './decks.js'
 import { scratchPosition, shouldScratch } from './scratch.js'
-import { BINS_PER_BEAT } from './waves.js'
+import { BINS_PER_BEAT } from './waveFormat.js'
 
 const clamp=x=>Math.max(0,Math.min(1,x))
 function ramp(x,a,b) {

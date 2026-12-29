@@ -7,26 +7,24 @@ import { aboutPhotos } from './data/photos.mjs'
 import { projectScreens } from './data/projectScreens.mjs'
 import './contact.css'
 
+const destinations=[
+  {title:'Development',caption:'Apps & editing tools',image:projectScreens[2],chapter:4},
+  {title:'About me',caption:'My story',image:aboutPhotos[0],chapter:5},
+  {title:'Contact',caption:'Bookings & inquiries',image:aboutPhotos[4]}
+]
+
 export function ContinueTour({j}){
-  return <div className="destinations">
-    <span className="eyebrow mono">Back in the studio</span>
-    <h2>Where to next?</h2>
-    <button onClick={()=>j.go(4)} aria-label="Development">
-      <img src={asset(projectScreens[0].src)} alt=""/>
-      <span><strong>Development</strong>Explore my apps and editing tools.</span>
-      <ArrowRight size={22}/>
-    </button>
-    <button onClick={()=>j.go(5)} aria-label="About me">
-      <img src={asset(aboutPhotos[0].src)} alt=""/>
-      <span><strong>About me</strong>Visit my room and see what I do off the field.</span>
-      <ArrowRight size={22}/>
-    </button>
-    <button onClick={()=>j.open('contact')} aria-label="Contact">
-      <img src={asset(aboutPhotos[1].src)} alt=""/>
-      <span><strong>Contact</strong>Get in touch about a project.</span>
-      <ArrowRight size={22}/>
-    </button>
-  </div>
+  return <section className="destinations">
+    <h2>Where to next<span>?</span></h2>
+    <div className="destination-paths">
+      {destinations.map(({title,caption,image,chapter})=>
+        <button key={title} onClick={()=>chapter?j.go(chapter):j.open('contact')} aria-label={title}>
+          <img src={asset(image.src)} alt="" draggable="false"/>
+          <span className="destination-copy"><small className="mono">{caption}</small><strong>{title}</strong></span>
+          <span className="destination-arrow"><ArrowUpRight size={24} strokeWidth={1.6}/></span>
+        </button>)}
+    </div>
+  </section>
 }
 
 export default function Contact({j}){

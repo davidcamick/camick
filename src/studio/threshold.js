@@ -86,17 +86,17 @@ export function createThreshold(renderer,studioScene,bedroomScene,den,type,mobil
     opposite.quaternion.premultiply(turn)
     opposite.updateMatrixWorld(true)
     const previous=renderer.getRenderTarget(),face=renderer.getActiveCubeFace()
-    const mip=renderer.getActiveMipmapLevel(),showDen=den.visible
+    const mip=renderer.getActiveMipmapLevel(),showDen=den?.visible
     try{
       // The listening room is across this same structural wall. Exclude it
       // from the return view. Both sampling surfaces stay hidden during the
       // nested pass so the target can never be sampled while attached.
-      if(fromRoom)den.visible=false
+      if(fromRoom&&den)den.visible=false
       renderer.setRenderTarget(target)
       renderer.render(fromRoom?studioScene:bedroomScene,opposite)
     }finally{
       renderer.setRenderTarget(previous,face,mip)
-      den.visible=showDen
+      if(den)den.visible=showDen
     }
     pane.visible=true
   }

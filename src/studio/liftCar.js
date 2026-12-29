@@ -168,7 +168,7 @@ function buttonFaces({clear,ctx:c,type},zone){
   }
 }
 
-export function createLiftCar(zone=0){
+export function createLiftCar(zone=0,tourOnly=false){
   const car=new T.Group()
   car.name='Through lift • Studio / Development / Chapel'
   const pieces=[]
@@ -197,8 +197,8 @@ export function createLiftCar(zone=0){
   }
   const sides=[-1,1]
   car.userData.buttons=[]
-  const screen=enamel(1024,224),buttons=enamel(512,600)
-  const indicate=annunciator(screen),illuminate=buttonFaces(buttons,zone)
+  const screen=enamel(1024,224),buttons=tourOnly?null:enamel(512,600)
+  const indicate=annunciator(screen),illuminate=buttons&&buttonFaces(buttons,zone)
 
   // Honed stone floor, inset bronze edge, coffered ceiling and luminous raft.
   box(stone,0,-.036,1.6,2.88,.096,3.2)
@@ -227,6 +227,7 @@ export function createLiftCar(zone=0){
     add(bronze,new T.CylinderGeometry(.038,.038,2.56,16).rotateX(Math.PI/2),s*1.249,.922,1.6)
     box(bronze,s*1.388,1.446,1.6,.04,2.48,.372)
     box(black,s*1.367,1.446,1.6,.026,2.452,.338)
+    if(tourOnly)continue
     box(bronze,s*1.349,1.55,1.6,.067,1.075,.889)
     box(black,s*1.314,1.55,1.6,.016,1.039,.853)
     for(let i=0;i<3;i++){
@@ -298,8 +299,8 @@ export function createLiftCar(zone=0){
   car.userData.update=({entry,exit,height,level},aim)=>{
     gap.set(entry,exit)
     uniforms.floorHeight.value=height
-    indicate(height,level)
-    illuminate(level,aim)
+    indicate(height,level??(tourOnly?zone:null))
+    illuminate?.(level,aim)
   }
   car.userData.update({entry:0,exit:0,height:floors[zone].level,level:null})
   return car

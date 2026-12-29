@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { createBackstage } from '../src/dimes/backstage.js'
+import { dressRooms } from '../src/dimes/greenRooms.js'
 import { clubInside, clubLabel, clubNearby, clubTrack, greenRooms, greenFaces, greenPrints, filmFaces, feeds, doorZ, rearZ, captionSize } from '../src/dimes/backPath.mjs'
 import { advance, atCollection } from '../src/venues/routes.mjs'
 import { chapters } from '../src/data/catalog.mjs'
@@ -53,7 +54,7 @@ test('the sightline to each real screen and its caption clears the room fixtures
   globalThis.Image=class {}
   const scene=new T.Scene()
   try {
-    const wing=createBackstage(scene,()=>new T.MeshStandardMaterial(),{word:{image:{width:320,height:92}}},noop)
+    const wing=createBackstage(scene,()=>new T.MeshStandardMaterial(),{word:{image:{width:320,height:92}}},noop,dressRooms)
     wing.update(1,.02,{beat:.5,motion:true,color:new T.Color()})
     scene.updateMatrixWorld(true)
     const objects=[]

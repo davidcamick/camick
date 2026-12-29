@@ -1,19 +1,66 @@
-.panel.pane-continue{width:min(545px,94vw)}
-.destinations{padding:0 4px 10px}
-.destinations button{
-  display:grid;grid-template-columns:90px 1fr auto;align-items:center;gap:19px;text-align:left;
-  width:100%;padding:17px 0;border-top:1px solid #fff3
+/* The studio junction uses the same inset and close control as the films.
+   Each destination is a single target, with its own photographic crop. */
+.pane-continue .panel-content,.pane-contact .panel-content{display:flex;flex-direction:column}
+.destinations{display:flex;flex-direction:column;flex:1}
+.panel .destinations h2{
+  margin:0 0 clamp(22px,4.6dvh,58px);
+  font-size:clamp(48px,min(7vw,11dvh),126px);letter-spacing:-.065em;font-weight:550
 }
-.destinations button:last-child{padding-bottom:0}
-.destinations img{width:100%;height:72px;object-fit:cover;border-radius:11px}
-.destinations button:last-child img{object-position:50% 30%}
-.destinations button span{font-size:14px;line-height:1.35;color:#ddd}
-.destinations button strong{font-size:24px;font-weight:500;letter-spacing:-.035em;display:block;color:var(--paper);margin-bottom:4px}
-.destinations svg,.contact h2 span,.direct-lines a svg:first-child,.contact-work small{color:var(--amber)}
-.destinations button:hover strong,.direct-lines a:hover,.contact-tail button:hover{color:var(--amber)}
+.destinations h2 span,.contact h2 span,.direct-lines a svg:first-child,.contact-work small{color:var(--amber)}
+.destination-paths{
+  display:grid;flex:1;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(12px,1.4vw,32px)
+}
+.destination-paths button{
+  position:relative;isolation:isolate;display:flex;align-items:flex-end;justify-content:space-between;
+  min-height:265px;padding:clamp(18px,2vw,34px);border-radius:clamp(15px,1.45vw,28px);
+  text-align:left;overflow:hidden;color:white;background:#181716
+}
+.destination-paths img,.destination-paths button:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.destination-paths img{object-fit:cover;object-position:50% 46%;transition:transform .9s var(--ease)}
+.destination-paths button:first-child img{object-position:89% center}
+.destination-paths button:last-child img{object-position:50% 58%}
+.destination-paths button:after{
+  content:"";box-shadow:inset 0 0 0 1px #ffffff24;border-radius:inherit;
+  background:linear-gradient(0deg,rgba(6,6,7,.98),rgba(6,6,7,.55) 24%,transparent 59%)
+}
+.destination-copy{display:grid;gap:10px}
+.destination-copy small{font-size:clamp(10px,.85vw,14px);letter-spacing:.09em;color:#ffcd96}
+.destination-copy strong{font-size:clamp(26px,3.05vw,70px);font-weight:500;letter-spacing:-.048em;line-height:1.02}
+.destination-arrow{
+  display:grid;place-items:center;border:1px solid #ffffff75;flex:none;
+  width:clamp(38px,3.3vw,58px);aspect-ratio:1;border-radius:50%;transition:color .28s,background .28s
+}
+.destination-paths button:is(:hover,:focus-visible) img{transform:scale(1.046)}
+.destination-paths button:is(:hover,:focus-visible) .destination-arrow{background:var(--paper);color:#100f10}
+@media(max-width:980px) and (orientation:landscape){
+  .destination-paths button{min-height:180px;padding:13px}
+  .destination-arrow{position:absolute;right:12px;top:12px;background:#14141466}
+  .destination-copy{gap:6px}
+  .destination-copy strong{font-size:clamp(19px,3vw,29px)}
+  .panel .destinations h2{font-size:clamp(32px,8dvh,60px);margin-bottom:15px}
+}
+@media(orientation:portrait),(max-width:590px){
+  .panel .destinations h2{font-size:clamp(34px,10.5vw,84px);margin:0 0 clamp(16px,3dvh,36px)}
+  .destination-paths{grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(107px,1fr));gap:clamp(10px,1.55dvh,26px)}
+  .destination-paths button{min-height:0;padding:clamp(15px,5vw,34px)}
+  .destination-copy{gap:7px}
+  .destination-copy strong{font-size:clamp(25px,7.5vw,56px)}
+  .destination-paths button:after{background:linear-gradient(22deg,#070708ed 3%,#07070877 47%,transparent 74%)}
+  .destination-paths button:first-child{background:radial-gradient(ellipse at 80% 85%,#734320,transparent 64%),#1c1b1b}
+  .destination-paths button:first-child img{
+    object-fit:contain;object-position:right center;width:auto;left:auto;right:-3%;
+    -webkit-mask-image:linear-gradient(90deg,transparent 52%,black 65%);
+    mask-image:linear-gradient(90deg,transparent 52%,black 65%)
+  }
+  .destination-paths button:nth-child(2) img{object-position:50% 43%}
+  .destination-paths button:last-child img{object-position:50% 50%}
+  .destination-arrow{position:static;background:#0a080940}
+}
+.direct-lines a:hover,.contact-tail button:hover{color:var(--amber)}
 
-.panel.pane-contact{width:min(93vw,1030px);background:linear-gradient(110deg,#201c1c,#141414ed 72%);--inset:clamp(17px,2vw,30px)}
-.pane-contact .contact{display:grid;grid-template-columns:minmax(0,1fr) 1.2fr;gap:clamp(24px,4vw,62px);padding:0}
+.panel.pane-contact{background:linear-gradient(110deg,#201c1c,#141414ed 72%);--inset:clamp(17px,2vw,30px)}
+.pane-contact .contact{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 1.2fr;gap:clamp(24px,4vw,62px);padding:0}
 .contact figure{position:relative;margin:0;border-radius:16px;overflow:hidden;isolation:isolate}
 .contact figure img{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-1;animation:portrait-in .96s var(--ease)}
 @keyframes portrait-in{from{transform:scale(1.065)}}
@@ -23,7 +70,7 @@
   background:linear-gradient(0deg,#090706da,transparent 48%)
 }
 .contact figcaption span{display:flex;align-items:center;gap:10px}
-.contact-copy{min-width:0;padding:8px 1.3vw 0 0}
+.contact-copy{align-self:center;min-width:0;padding:8px 1.3vw 0 0}
 .panel .contact h2{font-size:clamp(48px,5.75vw,86px);margin:0 0 16px;letter-spacing:-.068em}
 .contact-copy .direct-lines{margin-top:26px;border-block:1px solid #fff3}
 .direct-lines>div{display:flex;align-items:center;gap:14px}
@@ -43,8 +90,8 @@
 .contact-tail button{font-size:14px;letter-spacing:-.015em;min-height:44px}
 .contact-tail button:first-child{color:#ccc}
 @media(max-width:760px){
-  .pane-contact .contact{grid-template-columns:1fr;gap:18px}
-  .contact figure{height:clamp(110px,22dvh,230px);border-radius:13px}
+  .pane-contact .contact{grid-template-columns:1fr;grid-template-rows:minmax(110px,1fr) auto;gap:18px}
+  .contact figure{height:100%;min-height:110px;border-radius:13px}
   .contact figcaption{padding:14px;font-size:23px;gap:4px;text-shadow:0 1px 5px #0008;background:linear-gradient(35deg,#060404c9,transparent 68%)}
   .contact-copy{padding:0}
   .panel .contact h2{font-size:clamp(37px,10.3vw,58px);margin-bottom:10px}
@@ -56,12 +103,8 @@
   .contact-work>*{flex:1;font-size:14px;gap:7px;white-space:nowrap;padding:0 7px}
   .contact-tail{margin-top:10px}
   .contact-tail button{font-size:13px;gap:4px}
-  .destinations button{grid-template-columns:68px 1fr auto;gap:13px}
-  .destinations button strong{font-size:21px}
-  .destinations button span{font-size:13px}
 }
 @media(max-width:375px){
-  .destinations button{grid-template-columns:1fr auto}
-  .destinations img,.direct-lines>div a svg:last-child,.contact-work small{display:none}
+  .direct-lines>div a svg:last-child,.contact-work small{display:none}
   .contact-tail button{font-size:12px}
 }

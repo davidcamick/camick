@@ -43,6 +43,6 @@ export default function ProjectDetail({ index }) {
         </button>
       </figcaption>
     </figure>
-    {story.map(line => <p key={line}>{line}</p>)}
+    <div>{story.map(line => <p key={line}>{line}</p>)}</div>
   </div>
 }

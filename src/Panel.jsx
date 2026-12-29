@@ -59,24 +59,24 @@ function Menu({j}) {
         <button onClick={()=>j.visit('room-door')}><DoorOpen size={17}/>David’s room</button>
         <button onClick={()=>j.visit('fireside')}><Disc3 size={17}/>Listening room</button>
       </div>}
-      {j.graphics==='ready'&&j.compact&&!j.walking&&j.zone!==0&&<div className="house-links">
+      {j.graphics==='ready'&&!j.scrollOnly&&!j.walking&&j.zone!==0&&<div className="house-links">
         <button onClick={j.exploreHere}><DoorOpen size={17}/>Walk here</button>
       </div>}
-      {j.index===2&&j.graphics==='ready'&&<div className="house-links">
-        <button onClick={()=>{j.state.launchDecks=true;j.close()}}><Disc3 size={17}/>DJ booth</button>
+      {j.index===2&&j.graphics==='ready'&&!j.scrollOnly&&<div className="house-links">
+        <button onClick={()=>{j.state.launchDecks=true;j.dismiss()}}><Disc3 size={17}/>DJ booth</button>
         <FlashControl j={j}/>
       </div>}
-      {j.index===2&&j.graphics==='ready'&&<details className="backstage-list">
+      {j.index===2&&j.graphics==='ready'&&!j.scrollOnly&&<details className="backstage-list">
         <summary>Artist green rooms</summary>
         {backstage.map(room=><button key={room.id} onClick={()=>j.visit(room.id)}>{room.name}<ArrowUpRight size={15}/></button>)}
       </details>}
       <div className="quick">
-        <button onClick={()=>j.open('reel')}>Cover reel + résumé <Play size={14} fill="currentColor"/></button>
+        <button onClick={()=>j.open('reel')}>Cover Reel + résumé <Play size={14} fill="currentColor"/></button>
         <button onClick={()=>j.open('contact')}>Contact <ArrowUpRight size={18}/></button>
       </div>
     </div>
-    <div className="menu-preview">
-      <Preview key={preview} film={selected.films[0] || (preview?{poster:preview===4?projectScreens[0].src:portrait}:reel)}/>
+    <div className={'menu-preview'+(preview===4?' preview-lab':'')}>
+      <Preview key={preview} film={selected.films[0] || (preview?{poster:preview===4?projectScreens[2].src:portrait}:reel)}/>
       <div><em className="mono">{selected.category}</em>
         <button onClick={()=>jump(preview)}>
           {preview?'Open '+selected.name:'Watch the reel'}<ArrowRight size={22}/>
@@ -110,8 +110,8 @@ function Software({initial=0}) {
 function Footer({j}) {
   const next=chapters[j.index+1]
   return <div className="gallery-tail">
-    <button onClick={j.close}>Return to scene</button>
-    <button onClick={()=>j.step(1)}>{j.index===4?'More about me':next?.name || 'Get in touch'}<ArrowRight size={20}/></button>
+    <button onClick={j.dismiss}>Return to scene</button>
+    {!j.walking&&<button onClick={()=>{j.close();j.step(1)}}>{j.index===4?'More about me':next?.name || 'Get in touch'}<ArrowRight size={20}/></button>}
   </div>
 }
 
@@ -165,7 +165,7 @@ function Reel({compact}) {
       <a className="pill primary" href={asset(resume)} target="_blank" rel="noreferrer"><Download size={16}/> 2026 résumé <small>PDF</small></a>
     </div>
     <div className="screen" style={{backgroundImage:'url("'+asset(reel.poster)+'")'}}><FilmScreen film={reel} external={external}/></div>
-    <div className="player-foot"><p>{reel.note}</p>{!external&&<ExternalLink film={reel}/>}</div>
+    {!external&&<div className="player-foot"><ExternalLink film={reel}/></div>}
   </article>
 }
 
@@ -373,16 +373,17 @@ export default function Panel({journey:j}) {
     const b=panel.current.getBoundingClientRect()
     return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom
   }
+  const backToChapter=j.summary&&!j.walking&&(showcase||page==='gallery')
   const variant=showcase?(viewing?'cinema playing':'cinema'):film?'film':'pane-'+section
   return <dialog className={'panel '+variant} ref={panel}
-    onPointerDown={e=>{outside.current=beyond(e)}} onClick={e=>{if(outside.current&&beyond(e))j.close()}}
-    onCancel={e=>{e.preventDefault();j.close()}} aria-label={label}>
+    onPointerDown={e=>{outside.current=beyond(e)}} onClick={e=>{if(outside.current&&beyond(e))j.dismiss()}}
+    onCancel={e=>{e.preventDefault();j.dismiss()}} aria-label={label}>
     <div className="panel-bar">
-      <button className="mono" onClick={()=>viewing?j.open('gallery'):page!=='menu'?j.open('menu'):j.close()}>
-        <ArrowLeft size={16}/>{viewing?'Films':page==='menu'?'Return':'All sections'}
+      <button className="mono" onClick={()=>backToChapter||page==='menu'?j.close():viewing?j.open('gallery'):j.open('menu')}>
+        <ArrowLeft size={16}/>{backToChapter?(showcase?'Films':'Overview'):viewing?'Films':page==='menu'?'Return':'All sections'}
       </button>
       {showcase&&<span className="panel-chapter mono"><i/>{j.chapter.name}</span>}
-      <button ref={close} className="round" aria-label="Close" onClick={j.close}><X size={20}/></button>
+      <button ref={close} className="round" aria-label="Close" onClick={j.dismiss}><X size={20}/></button>
     </div>
     <div className="panel-content" key={section} role="region" aria-label={label} tabIndex={0}>
       {page==='menu'?<Menu j={j}/>:page==='contact'?<Contact j={j}/>:page==='continue'?<ContinueTour j={j}/>

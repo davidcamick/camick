@@ -184,7 +184,7 @@ function hang(group, prints, invalidate) {
   face.addEventListener('dispose', cancel)
 }
 
-export function exhibits(invalidate = () => {}) {
+export function exhibits(invalidate = () => {},livePreviews=true) {
   const root = new T.Group()
   root.name = 'Portfolio exhibitions'
   for (const [row, selection] of selections.entries()) {
@@ -208,9 +208,11 @@ export function exhibits(invalidate = () => {}) {
     plaque.position.set(0,1.58,-3.49)
     hang(group, prints, invalidate)
     for(const {film,x,y,w,h} of prints){
-      const display=filmScreen(film,w,h,invalidate)
-      display.position.set(x,y,.109)
-      group.add(display)
+      if(livePreviews){
+        const display=filmScreen(film,w,h,invalidate)
+        display.position.set(x,y,.109)
+        group.add(display)
+      }
       filmPlate(group,film,x,.224,.033,w)
     }
     heading(group, index, 5.88, 3.25)

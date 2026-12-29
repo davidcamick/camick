@@ -1,11 +1,6 @@
 import encoded from './waves-data.js'
-
-// Seventy-six beats span the 8-beat pickup, the audible 64 and the
-// 4-beat release. Cue zero is at sample 512 in the display envelope.
-export const BINS_PER_BEAT = 64
-const BINS = 76 * BINS_PER_BEAT
-const STRIDE = 4
-const SIZE = BINS * STRIDE
+import { BINS_PER_BEAT, BINS, STRIDE, SIZE } from './waveFormat.js'
+export { BINS_PER_BEAT }
 
 let club
 export function loadClubWaves() {

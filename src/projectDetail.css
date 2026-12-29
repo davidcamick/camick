@@ -11,6 +11,11 @@
 .project-detail figcaption button{min-height:46px;flex-shrink:0;gap:6px;color:var(--paper);font-size:14px}
 .project-detail figcaption button:hover{color:var(--amber)}
 .pane-lab .project-detail p:not(.mono){max-width:68ch}
+@media(min-width:960px){
+  .project-detail{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(22px,2.8vw,60px)}
+  .project-detail figure{min-width:0}
+  .project-capture.zoomed img{width:max(1200px,150%)}
+}
 @media(max-width:660px){
   .pane-lab .project>div{margin-inline:0}
   .project-detail figcaption{font-size:12px}

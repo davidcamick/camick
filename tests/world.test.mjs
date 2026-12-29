@@ -21,6 +21,15 @@ test('sequential navigation returns to the studio for a decision after Original 
   assert.deepEqual(address('#football/continue'),[1,''])
 })
 
+test('phone bookmarks always land in a guided scene, including old walk-only links',()=>{
+  for(const place of ['balcony','fireside','elevator'])assert.deepEqual(address('#'+place,true),[0,''])
+  assert.deepEqual(address('#room-door',true),[5,''])
+  assert.deepEqual(address('#backstage/fetty-wap',true),[2,''])
+  assert.deepEqual(address('#elevator'),[0,'','elevator'])
+  for(const path of ['#live','#camp/gallery','#overlook/continue','#faith','#fetty-wap','/resume'])
+    assert.deepEqual(address(path,true),address(path))
+})
+
 test('each project has a distinct, locally bundled screen and a detailed description',()=>{
   assert.equal(projectScreens.length,projects.length)
   assert.equal(new Set(projectScreens.map(p=>p.src)).size,projects.length)
@@ -46,7 +55,7 @@ test('filmography and providers',()=>{
     }else assert.match(f.embed,/^https:\/\/www.youtube-nocookie.com\/embed\//)
   }
   assert.equal(readFileSync('public'+resume).subarray(0,4).toString(),'%PDF')
-  assert.ok(reel.title.includes('2025'))
+  assert.equal(reel.title,'Cover Reel')
 })
 
 // The preview exports are small, unfragmented MP4s with 32-bit box sizes.

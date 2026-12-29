@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { face, graphic, lit, metal, stampMark, workshop } from './geometry.js'
-import { walls, filmFaces, feeds, greenFaces, greenPrints, captionSize } from './backPath.mjs'
-import { dressRooms } from './greenRooms.js'
+import { walls, filmFaces, feeds, greenRooms, greenFaces, greenPrints, captionSize, doorZ, doorHalf } from './backPath.mjs'
 import { filmScreen } from '../world/filmScreen.js'
 import { chapters } from '../data/catalog.mjs'
 
@@ -39,7 +38,7 @@ function stripMaterial(){
   })
 }
 
-export function createBackstage(scene,tex,marks,invalidate){
+export function createBackstage(scene,tex,marks,invalidate,dressRooms){
   const root=new T.Group()
   root.name='Two Dimes • production and artist access'
   scene.add(root)
@@ -99,6 +98,7 @@ export function createBackstage(scene,tex,marks,invalidate){
   }
 
   for(const [l,r,n,s] of walls){
+    if(!dressRooms&&n<doorZ)continue
     const x=(l+r)/2,z=(n+s)/2,w=r-l,d=s-n
     B(brick[w+d>8?2:w+d>4?1:0],x,1.7,z,w||.16,3.4,d||.16)
     for(const [y,h,t,m] of [[.52,1.04,.185,panel],[.072,.144,.212,iron],[1.044,.033,.208,gold],[3.19,.24,.223,iron]])
@@ -224,19 +224,36 @@ export function createBackstage(scene,tex,marks,invalidate){
   }
   filmFaces.forEach(spec=>monitor(spec,false))
   feeds.forEach(spec=>monitor(spec,true))
-  const roomScreens=new Map(greenFaces.map(spec=>[spec[0],monitor(spec,false)]))
-  // A frame from David’s actual cut over the sofa. Reuse the immutable
-  // title/poster texture so the print stays still while the TV is playing.
-  for(const [id,x,y,z,yaw,w] of greenPrints){
-    const map=roomScreens.get(id).userData.display.still
-    const h=w*9/16
-    box(gold,x+.055,y,z,.078,h+.134,w+.134)
-    box(iron,x+.022,y,z,.032,h+.105,w+.105)
-    const print=face(root,new T.MeshBasicMaterial({map,color:0xd7cbc0}),x,y,z,w,h,yaw)
-    print.userData.film=id
-    print.name='Framed live still • '+films.get(id).title
+  let rooms
+  if(dressRooms){
+    const roomScreens=new Map(greenFaces.map(spec=>[spec[0],monitor(spec,false)]))
+    // A frame from David’s actual cut over the sofa. Reuse the immutable
+    // title/poster texture so the print stays still while the TV is playing.
+    for(const [id,x,y,z,yaw,w] of greenPrints){
+      const map=roomScreens.get(id).userData.display.still
+      const h=w*9/16
+      box(gold,x+.055,y,z,.078,h+.134,w+.134)
+      box(iron,x+.022,y,z,.032,h+.105,w+.105)
+      const print=face(root,new T.MeshBasicMaterial({map,color:0xd7cbc0}),x,y,z,w,h,yaw)
+      print.userData.film=id
+      print.name='Framed live still • '+films.get(id).title
+    }
+    rooms=dressRooms(root,{iron,panel,black,steel,alloy,gold,oak,paper,contact,goldWash,slats})
+  }else{
+    // The guided camera passes the doors but never enters the suites.
+    // Retain the artists' marquees without loading the five interiors.
+    for(const [i,{x,name,color}] of greenRooms.entries()){
+      const accent=lit(color,1.34)
+      B(iron,x,1.7,doorZ,2*doorHalf+.24,3.4,.21)
+      for(const side of [-1,1]){
+        B(oak,x+side*doorHalf*.5,1.215,doorZ+.12,doorHalf-.025,2.43,.05)
+        B(gold,x+side*.112,1.177,doorZ+.175,.041,.62,.052)
+        B(accent,x+side*doorHalf,1.226,doorZ+.173,.024,2.45,.018)
+      }
+      B(accent,x,2.45,doorZ+.173,2*doorHalf,.026,.018)
+      plaque(x,2.91,doorZ+.21,0,3.24,.63,name.toUpperCase(),'G R E E N   R O O M    /    0'+(i+1))
+    }
   }
-  const rooms=dressRooms(root,{iron,panel,black,steel,alloy,gold,oak,paper,contact,goldWash,slats})
 
   // Relocate the console as one physical assembly from the original
   // production room into a shallow bay opposite the film wall.
@@ -323,7 +340,7 @@ export function createBackstage(scene,tex,marks,invalidate){
   root.add(key,fill)
   return {
     update(t,dt,state){
-      rooms.update(t,state)
+      rooms?.update(t,state)
       const beat=state?.beat||0
       const current=Math.floor(t*.51)%6
       indicators.forEach((v,i)=>v.visible=i===current)

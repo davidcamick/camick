@@ -33,8 +33,8 @@ function mission(number, key) {
 }
 
 // Swap this single entry when the 2027 film is released. Keep the edition separate.
-export const reel = drive('cover-reel', '2025 cover reel', '1W6gNDy5tgLfgEZT6KZJ6igLquwW3gAHJ', '1:14',
-  'Showreel', 'My previous reel, while I cut the 2027 edition.')
+export const reel = drive('cover-reel', 'Cover Reel', '1W6gNDy5tgLfgEZT6KZJ6igLquwW3gAHJ', '1:14',
+  'Showreel', '')
 
 export const chapters = [
   { id: 'overlook', name: 'Studio', title: 'Camick', category: 'Portfolio', films: [] },

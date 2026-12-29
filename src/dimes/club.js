@@ -17,16 +17,21 @@ import { createVenue, surfaces } from './venue.js'
 import { cue, createShow } from './show.js'
 import { wireRadiance } from './bounce.js'
 import { makePerformance, simulatedStatus } from './performance.js'
-import { fallbackOrder } from './audio.js'
+import { setlist } from './setlist.js'
 import { createDropCaller } from './cues.js'
 import { optics } from './post.js'
 
-export async function prepareClub(){
-  const [materials,marks]=await Promise.all([surfaces(),loadMarks()])
-  return (renderer,camera,mobile,invalidate)=>build(renderer,camera,mobile,invalidate,materials,marks)
+export async function prepareClub(explore){
+  // The silent stage only needs track metadata for the simulated DJ.
+  // There is no audio engine or waveform bank to initialize on phones.
+  const [materials,marks,audio]=await Promise.all([
+    surfaces(),loadMarks(),explore?import('./audio.js').catch(()=>null):null
+  ])
+  return (renderer,camera,mobile,invalidate)=>build(renderer,camera,mobile,invalidate,materials,marks,
+    explore?.dressRooms,audio?.fallbackOrder??setlist)
 }
 
-function build(renderer,camera,mobile,invalidate,materials,marks) {
+function build(renderer,camera,mobile,invalidate,materials,marks,dressRooms,fallbackOrder) {
   const scene=new T.Scene()
   scene.fog=new T.FogExp2(0x180b1f,.036)
   scene.background=new T.Color(0x070510)
@@ -44,11 +49,11 @@ function build(renderer,camera,mobile,invalidate,materials,marks) {
   const show=createShow(scene), crowd=createCrowd(scene,marks), effects=createEffects(scene)
   const venue=createVenue(scene,materials)
   for(const add of [createGallery,createUpper,createDecor])add(scene,materials,marks)
-  const backstage=createBackstage(scene,materials,marks,invalidate)
+  const backstage=createBackstage(scene,materials,marks,invalidate,dressRooms)
   bakeShadows(scene,renderer,mobile)
   const post=optics(renderer,show.atmosphere)
   const reflect=varnish(renderer,scene,venue,post.half)
-  const gi=wireRadiance(scene,show.pools)
+  const gi=wireRadiance(scene,show.pools,!!dressRooms)
   let width=0,height=0,lastX
   return {
     scene,effects,people:crowd.slammedCount,
