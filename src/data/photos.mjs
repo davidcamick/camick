@@ -21,9 +21,15 @@ export const aboutPhotos = [
   }
 ].map(photo=>({...photo,src:'/assets/about/'+photo.id+'.webp',preview:'/assets/about/mobile/'+photo.id+'.webp'}))
 
-// The portable build already embeds the originals. On phones the wall,
-// cards and photo strip share a 768px-wide WebP of each photograph.
+// The portable build already embeds the originals. Hosted phones only
+// need 768px-wide previews until the visitor expands a photograph.
 export function photoPreview(photo,compact=true){
   if(!compact||globalThis.window?.__camickFiles)return photo.src
   return photo.preview||photo.src
+}
+
+// The collection lists use smaller crops than the full-screen viewers.
+export function cardImage(src,compact=true){
+  if(!compact||globalThis.window?.__camickFiles)return src
+  return src.replace('/assets/','/assets/cards/')
 }

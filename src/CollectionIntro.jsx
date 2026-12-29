@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import { ArrowRight, ArrowUpRight, ChevronsUp, Maximize2, Play, X } from 'lucide-react'
 import { chapters, padded, projects } from './data/catalog.mjs'
 import { projectScreens } from './data/projectScreens.mjs'
-import { aboutPhotos, photoPreview } from './data/photos.mjs'
+import { aboutPhotos, cardImage } from './data/photos.mjs'
 import { asset } from './data/asset.js'
 
 const editions=[
@@ -39,7 +39,7 @@ function PreviewStack({j}){
     {chapter.films.map((f,i)=>{
       const external=j.compact&&f.mobileExternal
       const preview=<>
-        <img src={asset(f.poster)} loading={i?'lazy':'eager'} decoding="async" alt="" draggable={false}/>
+        <img src={asset(cardImage(f.poster,j.compact))} loading={i?'lazy':'eager'} decoding="async" alt="" draggable={false}/>
         <span className="preview-caption"><i><Play size={15} fill="currentColor"/></i>
           <strong>{f.title}</strong>{f.duration&&<small>{f.duration}</small>}
           {external&&<ArrowUpRight size={16}/>}
@@ -52,14 +52,14 @@ function PreviewStack({j}){
     {chapter.id==='lab'&&labOrder.map(i=>{
       const [name,platform,summary]=projects[i]
       return <button key={name} aria-label={name} onClick={()=>j.openPrint({project:i})}>
-        <img src={asset(projectScreens[i].src)} loading={i===labOrder[0]?'eager':'lazy'} decoding="async" alt={projectScreens[i].alt} draggable={false}/>
+        <img src={asset(cardImage(projectScreens[i].src,j.compact))} loading={i===labOrder[0]?'eager':'lazy'} decoding="async" alt={projectScreens[i].alt} draggable={false}/>
         <span className="preview-caption"><strong>{name}</strong><small>{platform}</small><ArrowUpRight size={17}/></span>
         {i===labOrder[0]&&<span className="project-summary">{summary}</span>}
       </button>
     })}
     {chapter.id==='camp'&&aboutPhotos.map((photo,i)=>
       <button key={photo.id} aria-label={'View '+photo.title} onClick={()=>j.openPrint({photo:i})}>
-        <img src={asset(photoPreview(photo,j.compact))} loading={i?'lazy':'eager'} decoding="async" alt={photo.alt} draggable={false} style={{objectPosition:photo.focus}}/>
+        <img src={asset(cardImage(photo.src,j.compact))} loading={i?'lazy':'eager'} decoding="async" alt={photo.alt} draggable={false} style={{objectPosition:photo.focus}}/>
         <span className="preview-caption"><strong>{photo.title}</strong><Maximize2 size={16}/></span>
       </button>)}
   </div>

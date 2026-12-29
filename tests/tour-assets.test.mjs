@@ -6,7 +6,9 @@ import { createBackstage } from '../src/dimes/backstage.js'
 import { filmFaces, feeds, greenRooms } from '../src/dimes/backPath.mjs'
 import { createLiftCar } from '../src/studio/liftCar.js'
 import { createBedroom } from '../src/venues/bedroom.js'
-import { aboutPhotos, photoPreview } from '../src/data/photos.mjs'
+import { chapters } from '../src/data/catalog.mjs'
+import { projectScreens } from '../src/data/projectScreens.mjs'
+import { aboutPhotos, cardImage, photoPreview } from '../src/data/photos.mjs'
 
 test('mobile photo previews stay small and portable reviews reuse the originals',t=>{
   globalThis.window={}
@@ -21,6 +23,26 @@ test('mobile photo previews stay small and portable reviews reuse the originals'
   for(const photo of aboutPhotos)assert.equal(photoPreview(photo,false),photo.src)
   window.__camickFiles={}
   for(const photo of aboutPhotos)assert.equal(photoPreview(photo,true),photo.src)
+})
+
+test('each phone collection has local thumbnails and stays under 160 KiB',t=>{
+  globalThis.window={}
+  t.after(()=>{delete globalThis.window})
+  const collections=[...chapters.filter(c=>c.films.length).map(c=>c.films.map(f=>f.poster)),
+    projectScreens.map(s=>s.src),aboutPhotos.map(p=>p.src)]
+  for(const sources of collections){
+    let bytes=0
+    for(const src of sources){
+      const path=cardImage(src)
+      const image=readFileSync('public'+path)
+      assert.equal(image.toString('ascii',8,12),'WEBP',path)
+      assert.equal(cardImage(src,false),src)
+      bytes+=image.length
+    }
+    assert.ok(bytes<160*1024,sources[0]+' collection exceeds 160 KiB')
+  }
+  window.__camickFiles={}
+  for(const src of collections.flat())assert.equal(cardImage(src),src)
 })
 
 // Exercise real geometry and texture allocation without a browser or GPU.

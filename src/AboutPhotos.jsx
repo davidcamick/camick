@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Maximize2, Minimize2 } from 'lucide-react'
-import { aboutPhotos, photoPreview } from './data/photos.mjs'
+import { aboutPhotos, cardImage, photoPreview } from './data/photos.mjs'
 import { asset } from './data/asset'
 import { padded } from './data/catalog.mjs'
 import './about.css'
@@ -73,7 +73,7 @@ export default function AboutPhotos({initial,expanded,setExpanded,compact}) {
       {aboutPhotos.map((item,i)=>
         <button key={item.id} aria-label={'Show '+item.title} aria-current={i===index?'true':undefined}
           onClick={()=>select(i)}>
-          <img src={asset(photoPreview(item,compact))} decoding="async" alt="" draggable={false} style={{objectPosition:item.focus}}/>
+          <img src={asset(cardImage(item.src,compact))} decoding="async" alt="" draggable={false} style={{objectPosition:item.focus}}/>
         </button>)}
     </div>
   </section>

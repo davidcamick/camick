@@ -11,7 +11,7 @@ import { projectScreens } from './data/projectScreens.mjs'
 import Contact, { ContinueTour } from './Contact'
 
 import AboutPhotos from './AboutPhotos'
-import { aboutPhotos, photoPreview } from './data/photos.mjs'
+import { aboutPhotos, cardImage, photoPreview } from './data/photos.mjs'
 
 const fallbackPhoto=aboutPhotos.find(photo=>photo.id==='overlook')
 
@@ -340,7 +340,7 @@ function Showcase({j,playing}) {
         <span className="film-position mono">{padded(pos+1)} <span>/ {padded(list.length)}</span></span>
         <div className="film-picker">{list.map((f,i)=>
           <button key={f.id} onClick={()=>step(i)} aria-label={'Select '+f.title} title={f.title}
-            aria-current={i===pos?'true':undefined}>{j.compact?<><img src={asset(f.poster)} loading="lazy" decoding="async" alt=""
+            aria-current={i===pos?'true':undefined}>{j.compact?<><img src={asset(cardImage(f.poster))} loading="lazy" decoding="async" alt=""
               onError={e=>{const src=asset(photoPreview(fallbackPhoto));if(e.currentTarget.getAttribute('src')!==src)e.currentTarget.src=src}}/>
               <span>{f.title}</span></>:<i/>}</button>)}</div>
         <button className="round" aria-label="Next film" onClick={()=>step(pos+1)}><ArrowRight size={20}/></button>

@@ -129,7 +129,7 @@ try {
               /auto|scroll/.test(getComputedStyle(el).overflowY)&&el.scrollWidth<=el.clientWidth+1&&
               buttons.every((button,i)=>{
                 const images=button.querySelectorAll('img')
-                return images.length===1&&images[0].naturalWidth>0&&new URL(images[0].currentSrc).origin===location.origin&&
+                return images.length===1&&images[0].naturalWidth>0&&images[0].currentSrc.startsWith(location.origin+'/assets/cards/')&&
                   cards[i].width>=el.clientWidth*.9&&cards[i].height>=80&&(!i||cards[i].top>=cards[i-1].bottom-1)
               })
           }),label+' has vertically stacked full-width previews with local thumbnails')

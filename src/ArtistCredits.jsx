@@ -1,7 +1,7 @@
 import React from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { asset } from './data/asset'
-import { aboutPhotos, photoPreview } from './data/photos.mjs'
+import { aboutPhotos, cardImage, photoPreview } from './data/photos.mjs'
 import './artistCredits.css'
 
 const photo=aboutPhotos.find(p=>p.id==='live')
@@ -21,7 +21,7 @@ export default function ArtistCredits({chapter,select,back,compact}){
       <h3 className="eyebrow mono">Featured films<i/></h3>
       {chapter.films.map((film,i)=>film.artist&&
         <button key={film.id} onClick={()=>select(i)} aria-label={'View '+film.artist+' film'}>
-          <img src={asset(film.poster)} alt=""/>
+          <img src={asset(cardImage(film.poster,compact))} alt=""/>
           <span>{film.artist}</span>
           <small className="mono">{film.duration}</small>
           <ArrowRight size={17}/>
