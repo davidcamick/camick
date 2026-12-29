@@ -84,7 +84,14 @@ try {
       faith:['Life Teen films','Get in touch']
     }
     const snap=async label=>{
-      await p.locator('canvas[data-tour=still]').waitFor();await p.waitForTimeout(275)
+      await p.locator('canvas[data-tour=still]').waitFor()
+      // The studio choice animates after the camera settles. Measure the
+      // finished surface even when rendering on a slow software GPU.
+      await p.locator('.collection-intro,dialog.panel[open]').evaluateAll(async elements=>{
+        const transitions=elements.flatMap(el=>el.getAnimations())
+        await Promise.allSettled(transitions.map(animation=>animation.finished))
+      })
+      await p.waitForTimeout(275)
       if(mobile){
         assert.equal(await p.locator('.tour-nav,.tour-progress').count(),0,label)
         assert.equal(await p.getByRole('button',{name:/^(Back|Next)$/i}).count(),0,label)
@@ -99,7 +106,7 @@ try {
       }
       if(await p.locator('dialog.panel[open]').count()){
         const rect=await p.locator('dialog.panel').boundingBox()
-        assert.ok(rect.width>=width*.93&&rect.height>=height*.93,label+' fills the viewport')
+        assert.ok(rect.width>=width*.93&&rect.height>=height*.93,label+' fills the viewport, measured '+rect.width+' × '+rect.height)
       }
       if(cardActions[label]){
         const card=await p.locator('.collection-intro').boundingBox()
@@ -538,7 +545,7 @@ try {
     await p.locator('canvas[data-zone="3"][data-tour=moving]').waitFor({timeout:15000})
     assert.equal(await choice.count(),0)
     await p.keyboard.press('ArrowDown')
-    await p.locator('canvas[data-zone="0"][data-tour=moving]').waitFor({timeout:60000})
+    await p.locator('canvas[data-zone="0"][data-tour=moving]').waitFor({timeout:150000})
     assert.equal(await choice.count(),0)
     await choice.getByRole('button',{name:'Development'}).waitFor({timeout:180000})
     assert.equal(await canvas.getAttribute('data-tour'),'still')

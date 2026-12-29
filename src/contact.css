@@ -18,7 +18,14 @@
 }
 .destination-paths img,.destination-paths button:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 .destination-paths img{object-fit:cover;object-position:50% 46%;transition:transform .9s var(--ease)}
-.destination-paths button:first-child img{object-position:89% center}
+.destination-paths button:first-child{background:radial-gradient(ellipse at 80% 85%,#734320,transparent 64%),#1c1b1b}
+/* Centre the phone within the wider Soar artwork, keeping the wordmark
+   outside the frame even when a landscape screen makes the tile short. */
+.destination-paths button:first-child img{
+  width:auto;left:50%;right:auto;translate:-76.5% 0;
+  -webkit-mask-image:linear-gradient(90deg,transparent 52%,black 65%);
+  mask-image:linear-gradient(90deg,transparent 52%,black 65%)
+}
 .destination-paths button:last-child img{object-position:50% 58%}
 .destination-paths button:after{
   content:"";box-shadow:inset 0 0 0 1px #ffffff24;border-radius:inherit;
@@ -47,12 +54,7 @@
   .destination-copy{gap:7px}
   .destination-copy strong{font-size:clamp(25px,7.5vw,56px)}
   .destination-paths button:after{background:linear-gradient(22deg,#070708ed 3%,#07070877 47%,transparent 74%)}
-  .destination-paths button:first-child{background:radial-gradient(ellipse at 80% 85%,#734320,transparent 64%),#1c1b1b}
-  .destination-paths button:first-child img{
-    object-fit:contain;object-position:right center;width:auto;left:auto;right:-3%;
-    -webkit-mask-image:linear-gradient(90deg,transparent 52%,black 65%);
-    mask-image:linear-gradient(90deg,transparent 52%,black 65%)
-  }
+  .destination-paths button:first-child img{left:auto;right:-3%;translate:none}
   .destination-paths button:nth-child(2) img{object-position:50% 43%}
   .destination-paths button:last-child img{object-position:50% 50%}
   .destination-arrow{position:static;background:#0a080940}
